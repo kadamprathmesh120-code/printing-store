@@ -687,6 +687,24 @@
       width: 100%;
     }
 
+    .giant-countdown-button.pending-mode {
+      background: linear-gradient(135deg, #78350f 0%, #92400e 50%, #b45309 100%);
+      border: 3px solid #fbbf24;
+      box-shadow: 0 8px 24px rgba(180, 83, 9, 0.35), inset 0 0 16px rgba(251, 191, 36, 0.2);
+      font-size: clamp(1.1rem, 1.6vw, 1.65rem);
+      color: #fffbeb;
+      letter-spacing: 0;
+    }
+
+    .giant-countdown-button.standby-mode {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
+      border: 2px solid #64748b;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+      font-size: clamp(1.15rem, 1.7vw, 1.85rem);
+      color: #94a3b8;
+      letter-spacing: 0;
+    }
+
     .bracket-arrow {
       color: #00f0b5;
       font-size: clamp(1.4rem, 1.8vw, 2rem);
@@ -1193,7 +1211,7 @@
                     <div style="font-family:var(--font-body);font-size:0.75rem;font-weight:700;color:#b45309;">Complete payment on your phone to print</div>
                   </div>
                 </div>
-                <span style="font-family:var(--font-display);font-size:0.72rem;font-weight:800;background:#f59e0b;color:#78350f;padding:3px 10px;border-radius:12px;white-space:nowrap;">PAY ON PHONE</span>
+                <span style="font-family:var(--font-display);font-size:0.72rem;font-weight:800;background:#f59e0b;color:#78350f;padding:3px 10px;border-radius:12px;white-space:nowrap;">AWAITING PAYMENT</span>
               </div>
             </div>
             <!-- Customer -->
@@ -1256,14 +1274,14 @@
             </div>
 
             <!-- Giant Countdown Timer Pill (Exact match) -->
-            <div class="giant-countdown-button">
-              <span class="bracket-arrow">&lt;</span>
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <div class="giant-countdown-button" id="countdownPillContainer">
+              <span class="bracket-arrow" id="bracketArrowLeft">&lt;</span>
+              <svg id="pillClockIcon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
                 <polyline points="12 6 12 12 16 14"></polyline>
               </svg>
               <span id="timerTextBadge">Ready to Print</span>
-              <span class="bracket-arrow">&gt;</span>
+              <span class="bracket-arrow" id="bracketArrowRight">&gt;</span>
             </div>
           </div>
         </div>
@@ -1468,6 +1486,15 @@
 
         if (pendingNotice) pendingNotice.style.display = 'none';
 
+        const pillContainer = document.getElementById('countdownPillContainer');
+        const leftArrow = document.getElementById('bracketArrowLeft');
+        const rightArrow = document.getElementById('bracketArrowRight');
+        const pillClock = document.getElementById('pillClockIcon');
+        if (pillContainer) pillContainer.className = 'giant-countdown-button';
+        if (leftArrow) leftArrow.style.display = 'inline';
+        if (rightArrow) rightArrow.style.display = 'inline';
+        if (pillClock) pillClock.style.display = 'block';
+
         // Check if this is a newly starting job
         if (currentActiveId !== data.activeJob.id) {
           currentActiveId = data.activeJob.id;
@@ -1499,7 +1526,7 @@
           const p = pendingList[0];
           document.getElementById('panelHeadingText').textContent = 'AWAITING PAYMENT';
           document.getElementById('custName').textContent = p.customerName || 'Customer';
-          document.getElementById('custOrderNum').textContent = p.fileCount > 1 ? `(${p.fileCount} Files Uploaded)` : '(Pay on Phone)';
+          document.getElementById('custOrderNum').textContent = p.fileCount > 1 ? `(${p.fileCount} Files Uploaded)` : '(Awaiting Payment)';
           document.getElementById('docName').textContent = p.fileName || 'Uploaded Document';
           document.getElementById('docPages').textContent = `${p.pages} Page${p.pages !== 1 ? 's' : ''}`;
           document.getElementById('docDuplex').textContent = p.printType === 'color' ? 'Color' : 'B&W';
@@ -1517,12 +1544,21 @@
           }
 
           document.getElementById('progressBarFill').style.width = '0%';
-          document.getElementById('progressPctText').textContent = '0%';
+          document.getElementById('progressPctText').textContent = 'Pending';
           const progLbl = document.getElementById('progressLabel');
-          if (progLbl) progLbl.textContent = 'Payment Required';
+          if (progLbl) progLbl.textContent = 'Payment Status';
+
+          const pillContainer = document.getElementById('countdownPillContainer');
+          const leftArrow = document.getElementById('bracketArrowLeft');
+          const rightArrow = document.getElementById('bracketArrowRight');
+          const pillClock = document.getElementById('pillClockIcon');
+          if (pillContainer) pillContainer.className = 'giant-countdown-button pending-mode';
+          if (leftArrow) leftArrow.style.display = 'none';
+          if (rightArrow) rightArrow.style.display = 'none';
+          if (pillClock) pillClock.style.display = 'none';
 
           const timerBadge = document.getElementById('timerTextBadge');
-          if (timerBadge) timerBadge.textContent = 'Pay on Phone';
+          if (timerBadge) timerBadge.innerHTML = '📱 Complete Payment on Phone to Print';
 
           if (pendingNotice) {
             pendingNotice.style.display = 'block';
@@ -1548,6 +1584,15 @@
           document.getElementById('progressPctText').textContent = 'Ready';
           const progLbl = document.getElementById('progressLabel');
           if (progLbl) progLbl.textContent = 'Printer Status';
+
+          const pillContainer = document.getElementById('countdownPillContainer');
+          const leftArrow = document.getElementById('bracketArrowLeft');
+          const rightArrow = document.getElementById('bracketArrowRight');
+          const pillClock = document.getElementById('pillClockIcon');
+          if (pillContainer) pillContainer.className = 'giant-countdown-button standby-mode';
+          if (leftArrow) leftArrow.style.display = 'none';
+          if (rightArrow) rightArrow.style.display = 'none';
+          if (pillClock) pillClock.style.display = 'block';
 
           const timerBadge = document.getElementById('timerTextBadge');
           if (timerBadge) timerBadge.textContent = 'Ready to Print';
@@ -1653,11 +1698,19 @@
         }
         if (queueDisplay) queueDisplay.innerHTML = `${nextText}${queuedText}`;
       } else if (pendingList.length > 0) {
-        const pSummary = pendingList.map(p => {
-          const fStr = p.fileCount > 1 ? `${p.fileCount} files, ` : '';
-          return `${p.customerName} (${fStr}${p.pages}p)`;
-        }).join(' &nbsp;|&nbsp; ');
-        if (queueDisplay) queueDisplay.innerHTML = `<span style="color:#b45309;font-weight:800;">⏳ Awaiting Payment on Phone: ${pSummary}</span>`;
+        if (pendingList.length === 1) {
+          // The single customer is ALREADY shown prominently on the main card as Awaiting Payment.
+          // Do NOT repeat his name in the footer Queue ticker!
+          if (queueDisplay) queueDisplay.innerHTML = `<span style="color:#577793;font-weight:700;">No orders in queue &nbsp;•&nbsp; Complete payment on phone to print</span>`;
+        } else {
+          // If more than 1 customer is awaiting payment, show the OTHER customers waiting in line:
+          const otherPending = pendingList.slice(1);
+          const pSummary = otherPending.map(p => {
+            const fStr = p.fileCount > 1 ? `${p.fileCount} files, ` : '';
+            return `${p.customerName} (${fStr}${p.pages}p)`;
+          }).join(' &nbsp;|&nbsp; ');
+          if (queueDisplay) queueDisplay.innerHTML = `<span style="color:#b45309;font-weight:800;">⏳ Also Waiting for Payment: ${pSummary}</span>`;
+        }
       } else {
         if (queueDisplay) queueDisplay.innerHTML = `<span style="color:#577793;font-weight:700;">No orders in queue &nbsp;•&nbsp; Scan QR with your phone to upload &amp; print</span>`;
       }
@@ -1719,6 +1772,15 @@
       const progressPct = document.getElementById('progressPctText');
       const progressBar = document.getElementById('progressBarFill');
       const engineTitle = document.getElementById('startupEngineTitle');
+
+      const pillContainer = document.getElementById('countdownPillContainer');
+      const leftArrow = document.getElementById('bracketArrowLeft');
+      const rightArrow = document.getElementById('bracketArrowRight');
+      const pillClock = document.getElementById('pillClockIcon');
+      if (pillContainer) pillContainer.className = 'giant-countdown-button';
+      if (leftArrow) leftArrow.style.display = 'inline';
+      if (rightArrow) rightArrow.style.display = 'inline';
+      if (pillClock) pillClock.style.display = 'block';
 
       if (banner) banner.style.display = 'block';
       if (engineTitle) engineTitle.textContent = `Preparing ${printerName || 'Laser Engine'}…`;
