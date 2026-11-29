@@ -1473,7 +1473,9 @@
           currentActiveId = data.activeJob.id;
           currentActiveName = data.activeJob.customerName || 'Customer';
           const printSec = Math.max(3, parseInt(data.activeJob.remainingPrintSec, 10) || 12);
-          triggerStartup(printSec, data.activeJob.printerName);
+          const totalPages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 1;
+          const warmupSec = data.activeJob.warmupSec || (totalPages >= 5 ? 7.0 : 10.0);
+          triggerStartup(printSec, data.activeJob.printerName, warmupSec);
         } else if (!isStartupRunning) {
           // Progress calculation during active printing
           const pct = Math.max(5, Math.min(100, data.activeJob.percent || 5));
@@ -1670,6 +1672,9 @@
       clearInterval(completionInterval);
       clearInterval(countdownTimer);
       clearInterval(startupInterval);
+      isStartupRunning = false;
+      const banner = document.getElementById('startupBanner');
+      if (banner) banner.style.display = 'none';
 
       playPickupAudio();
 
@@ -1699,11 +1704,12 @@
     }
 
     // -------------------------------------------------------------
-    // 8.0-SECOND STARTUP / WARMUP TIMER (Kyocera First Page Out)
+    // DYNAMIC STARTUP / WARMUP TIMER (7s for 5+ pages, 10s for small orders)
     // -------------------------------------------------------------
-    function triggerStartup(printDurationSec, printerName) {
+    function triggerStartup(printDurationSec, printerName, customWarmup) {
       isStartupRunning = true;
-      startupCountdown = 8.0;
+      const targetSec = customWarmup ? parseFloat(customWarmup) : 10.0;
+      startupCountdown = targetSec;
       clearInterval(startupInterval);
       clearInterval(countdownTimer);
 
@@ -1716,8 +1722,9 @@
 
       if (banner) banner.style.display = 'block';
       if (engineTitle) engineTitle.textContent = `Preparing ${printerName || 'Laser Engine'}…`;
-      if (badge) badge.textContent = '8.0s';
-      if (timerBadge) timerBadge.textContent = '8.0s Startup';
+      const initialFmt = targetSec.toFixed(1) + 's';
+      if (badge) badge.textContent = initialFmt;
+      if (timerBadge) timerBadge.textContent = `${initialFmt} Startup`;
       if (progressPct) progressPct.textContent = 'Starting…';
       if (progressBar) {
         progressBar.style.width = '100%';
@@ -1740,9 +1747,9 @@
           }
           if (progressPct) progressPct.textContent = '10%';
 
-          // Switch to live countdown of continuous print duration (minus 8.0s startup)
+          // Switch to live countdown of continuous print duration (minus startup)
           const rawSec = parseInt(printDurationSec, 10) || 12;
-          localSeconds = Math.max(2, Math.round(rawSec > 8.0 ? (rawSec - 8.0) : rawSec));
+          localSeconds = Math.max(2, Math.round(rawSec > targetSec ? (rawSec - targetSec) : rawSec));
           startCountdown();
         }
       }, 500);

@@ -185,7 +185,7 @@ async function resolvePrinterName(targetName, isColor) {
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-function getPrinterTimingInfo(printerName, printType, isDuplex) {
+function getPrinterTimingInfo(printerName, printType, isDuplex, pageCount) {
   const pName = String(printerName || '').toLowerCase();
   const isColor = printType === 'color' || pName.includes('epson') || pName.includes('l6370') || pName.includes('hp') || pName.includes('smart tank');
   if (isColor) {
@@ -209,11 +209,14 @@ function getPrinterTimingInfo(printerName, printType, isDuplex) {
       isBw: true
     };
   }
+  // Kyocera ECOSYS MA4000x: 7s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
+  const pages = Math.max(1, parseInt(pageCount, 10) || 1);
+  const warmupSec = (pages >= 5) ? 7.0 : 10.0;
   return {
     name: 'Kyocera ECOSYS MA4000x KX',
     displayName: 'Kyocera ECOSYS MA4000x',
     ppm: duplex ? 20 : 40,
-    firstPrintSec: 8.0,
+    firstPrintSec: warmupSec,
     isBw: true
   };
 }
@@ -2320,13 +2323,15 @@ app.get('/api/kiosk/status', async (req, res) => {
         speedText: `${jobPpm} PPM`,
         printerName: getFriendlyName(first.printer_name || machine),
         printerModel: machine,
+        warmupSec: (totalPdfPages >= 5) ? 7.0 : 10.0,
         remainingPrintSec: (first.estimated_print_time_sec != null) ? first.estimated_print_time_sec : Math.max(2, Math.round((totalPdfPages / jobPpm) * 60)),
         pagesPrinted: pagesPrinted,
         totalPages: totalPages,
         percent: percent
       };
 
-      let runningWaitSec = Math.max(3, activeJob.remainingPrintSec || 12) + 5;
+      const activeWarmup = (totalPdfPages >= 5) ? 7 : 10;
+      let runningWaitSec = Math.max(3, activeJob.remainingPrintSec || 12) + activeWarmup;
       for (let i = 1; i < distinctBatches.length; i++) {
         const qOrders = batchMap.get(distinctBatches[i]);
         const qFirst = qOrders[0];
@@ -2342,6 +2347,7 @@ app.get('/api/kiosk/status', async (req, res) => {
         const qMachine = isColor ? colorPrinter : bwPrinter;
         const qPpm = qFirst.printer_ppm || (qMachine.toLowerCase().includes('konica') ? (isDuplex ? 15 : 20) : (isDuplex ? 20 : 40));
         const thisJobSec = Math.max(3, Math.round((qPages / qPpm) * 60));
+        const qWarmup = (qPages >= 5) ? 7 : 10;
 
         queue.push({
           batchId: distinctBatches[i],

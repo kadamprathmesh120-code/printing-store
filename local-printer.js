@@ -263,7 +263,7 @@ async function resolvePrinterName(targetName) {
 
 const sleep = function(ms) { return new Promise(function(resolve) { setTimeout(resolve, ms); }); };
 
-function getPrinterTimingInfo(printerName, printType, isDuplex) {
+function getPrinterTimingInfo(printerName, printType, isDuplex, pageCount) {
   var pName = String(printerName || '').toLowerCase();
   var isColor = printType === 'color' || pName.includes('epson') || pName.includes('l6370') || pName.includes('hp') || pName.includes('smart tank');
   if (isColor) {
@@ -283,15 +283,18 @@ function getPrinterTimingInfo(printerName, printType, isDuplex) {
       name: 'KONICA MINOLTA 205i(36:33:9E)',
       displayName: 'Konica Minolta bizhub 205i',
       ppm: duplex ? 15 : 20,
-      firstPrintSec: 0,
+      firstPrintSec: 6.5,
       isBw: true
     };
   }
+  // Kyocera ECOSYS MA4000x: 7s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
+  var pages = Math.max(1, parseInt(pageCount, 10) || 1);
+  var warmupSec = (pages >= 5) ? 7.0 : 10.0;
   return {
     name: BW_PRINTER_DEFAULT,
     displayName: 'Kyocera ECOSYS MA4000x',
     ppm: duplex ? 20 : 40,
-    firstPrintSec: 8.0,
+    firstPrintSec: warmupSec,
     isBw: true
   };
 }
@@ -403,7 +406,6 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     }
 
     var isDuplex = (order.print_side === 'both');
-    var printerInfo = getPrinterTimingInfo(resolvedPrinter, order.print_type, isDuplex);
     var copyNum = Math.max(1, parseInt(order.copies) || 1);
     var pdfPages = Math.max(1, parseInt(order.effective_pages || order.page_count) || 1) * copyNum;
 
@@ -419,6 +421,7 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
       } catch (pe) {}
     }
 
+    var printerInfo = getPrinterTimingInfo(resolvedPrinter, order.print_type, isDuplex, pdfPages);
     var printTimeSec = (pdfPages / printerInfo.ppm) * 60 + printerInfo.firstPrintSec;
     var printTimeMs = printTimeSec * 1000;
 
@@ -455,22 +458,33 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     }
 
     var jobStartTime = Date.now();
-    while (Date.now() - jobStartTime < printTimeMs) {
-      var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
-      if (currentJobCheck && currentJobCheck.pagesPrinted > 0) {
-        postJson(RENDER_URL + '/api/orders/' + order.id + '/progress', {
-          pagesPrinted: currentJobCheck.pagesPrinted,
-          totalPages: currentJobCheck.totalPages || pdfPages
-        }).catch(function(){});
-      }
-      var remainingWait = printTimeMs - (Date.now() - jobStartTime);
-      await sleep(Math.min(2000, Math.max(500, remainingWait)));
-    }
+    var hasSeenActiveJob = false;
+    var maxTimeoutMs = Math.max(15000, printTimeMs + 10000);
 
-    while (true) {
-      var jobInfo = await checkWindowsPrintJob(resolvedPrinter);
-      if (jobInfo.activeCount <= 0) break;
-      await sleep(1500);
+    // Smart Queue Check: Finish immediately once Windows spooler clears job!
+    while (Date.now() - jobStartTime < maxTimeoutMs) {
+      await sleep(1000);
+      var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
+      if (currentJobCheck) {
+        if (currentJobCheck.activeCount > 0) {
+          hasSeenActiveJob = true;
+          if (currentJobCheck.pagesPrinted > 0) {
+            postJson(RENDER_URL + '/api/orders/' + order.id + '/progress', {
+              pagesPrinted: currentJobCheck.pagesPrinted,
+              totalPages: currentJobCheck.totalPages || pdfPages
+            }).catch(function(){});
+          }
+        } else if (hasSeenActiveJob && currentJobCheck.activeCount === 0) {
+          console.log(logPrefix + ' Windows print job cleared queue for ' + resolvedPrinter + ' in ' + Math.round((Date.now() - jobStartTime)/1000) + 's.');
+          break;
+        }
+      }
+
+      if (Date.now() - jobStartTime >= printTimeMs) {
+        if (!currentJobCheck || currentJobCheck.activeCount <= 0) {
+          break;
+        }
+      }
     }
 
     console.log(logPrefix + ' Printed:', order.file_name, 'to', resolvedPrinter);
@@ -556,7 +570,7 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
 
     var combineRes = await combiner.combineBatchFilesToPdf(downloadedItems, mergedBatchPath, { isDuplex: isDuplex });
     var totalJobPages = combineRes.totalPages * copyNum;
-    var printerInfo = getPrinterTimingInfo(resolvedPrinter, firstOrder.print_type, isDuplex);
+    var printerInfo = getPrinterTimingInfo(resolvedPrinter, firstOrder.print_type, isDuplex, totalJobPages);
 
     var printTimeSec = (totalJobPages / printerInfo.ppm) * 60 + printerInfo.firstPrintSec;
     var printTimeMs = printTimeSec * 1000;
@@ -577,24 +591,35 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
     await printPdfSilent(mergedBatchPath, pdfOpts);
 
     var jobStartTime = Date.now();
-    while (Date.now() - jobStartTime < printTimeMs) {
-      var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
-      if (currentJobCheck && currentJobCheck.pagesPrinted > 0) {
-        batchFiles.forEach(function(o) {
-          postJson(RENDER_URL + '/api/orders/' + o.id + '/progress', {
-            pagesPrinted: currentJobCheck.pagesPrinted,
-            totalPages: currentJobCheck.totalPages || totalJobPages
-          }).catch(function(){});
-        });
-      }
-      var remainingWait = printTimeMs - (Date.now() - jobStartTime);
-      await sleep(Math.min(2000, Math.max(500, remainingWait)));
-    }
+    var hasSeenActiveJob = false;
+    var maxTimeoutMs = Math.max(15000, printTimeMs + 10000);
 
-    while (true) {
-      var jobInfo = await checkWindowsPrintJob(resolvedPrinter);
-      if (jobInfo.activeCount <= 0) break;
-      await sleep(1500);
+    // Smart Queue Check: Finish immediately once Windows spooler clears job!
+    while (Date.now() - jobStartTime < maxTimeoutMs) {
+      await sleep(1000);
+      var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
+      if (currentJobCheck) {
+        if (currentJobCheck.activeCount > 0) {
+          hasSeenActiveJob = true;
+          if (currentJobCheck.pagesPrinted > 0) {
+            batchFiles.forEach(function(o) {
+              postJson(RENDER_URL + '/api/orders/' + o.id + '/progress', {
+                pagesPrinted: currentJobCheck.pagesPrinted,
+                totalPages: currentJobCheck.totalPages || totalJobPages
+              }).catch(function(){});
+            });
+          }
+        } else if (hasSeenActiveJob && currentJobCheck.activeCount === 0) {
+          console.log(logPrefix + ' Windows print batch cleared queue for ' + resolvedPrinter + ' in ' + Math.round((Date.now() - jobStartTime)/1000) + 's.');
+          break;
+        }
+      }
+
+      if (Date.now() - jobStartTime >= printTimeMs) {
+        if (!currentJobCheck || currentJobCheck.activeCount <= 0) {
+          break;
+        }
+      }
     }
 
     // Mark all orders in batch as printed
