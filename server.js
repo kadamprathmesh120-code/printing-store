@@ -1257,23 +1257,25 @@ app.post('/api/verify-razorpay-payment', async (req, res) => {
             db.prepare('UPDATE orders SET status = ?, is_printed = 0, paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE id = ?').run('accepted', oid);
             const printer = await resolvePrinterName(order.printer_name, order.print_type === 'color');
             db.prepare('UPDATE orders SET printer_name = ? WHERE id = ?').run(printer, oid);
-            try {
-              const printers = await getPrintersHidden();
-              const hasPrinter = printers.some(p => matchPrinter(p.name, printer));
-              if (hasPrinter) {
-                tracker.markOrderPrinted(oid);
-                if (order.is_id_copy) {
-                  const frontPath = path.join(__dirname, 'uploads', order.file_path);
-                  const backPath = order.back_file_path ? path.join(__dirname, 'uploads', order.back_file_path) : '';
-                  const combinedPath = path.join(__dirname, 'uploads', 'combined_' + order.file_path);
-                  await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath, backPath, outputPath: combinedPath });
-                  await printFile(combinedPath, 'combined_' + order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
-                } else {
-                  await printFile(path.join(__dirname, 'uploads', order.file_path), order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+            if (process.platform === 'win32') {
+              try {
+                const printers = await getPrintersHidden();
+                const hasPrinter = printers.some(p => matchPrinter(p.name, printer));
+                if (hasPrinter) {
+                  tracker.markOrderPrinted(oid);
+                  if (order.is_id_copy) {
+                    const frontPath = path.join(__dirname, 'uploads', order.file_path);
+                    const backPath = order.back_file_path ? path.join(__dirname, 'uploads', order.back_file_path) : '';
+                    const combinedPath = path.join(__dirname, 'uploads', 'combined_' + order.file_path);
+                    await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath, backPath, outputPath: combinedPath });
+                    await printFile(combinedPath, 'combined_' + order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+                  } else {
+                    await printFile(path.join(__dirname, 'uploads', order.file_path), order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+                  }
                 }
+              } catch (e) {
+                console.error('Razorpay auto-print error:', e.message);
               }
-            } catch (e) {
-              console.error('Razorpay auto-print error:', e.message);
             }
           }
         }
@@ -1437,23 +1439,25 @@ app.all('/api/verify-cashfree-payment', async (req, res) => {
                   db.prepare('UPDATE orders SET status = ?, is_printed = 0, paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE id = ?').run('accepted', oid);
                   const printer = await resolvePrinterName(order.printer_name, order.print_type === 'color');
                   db.prepare('UPDATE orders SET printer_name = ? WHERE id = ?').run(printer, oid);
-                  try {
-                    const printers = await getPrintersHidden();
-                    const hasPrinter = printers.some(p => matchPrinter(p.name, printer));
-                    if (hasPrinter) {
-                      tracker.markOrderPrinted(oid);
-                      if (order.is_id_copy) {
-                        const frontPath = path.join(__dirname, 'uploads', order.file_path);
-                        const backPath = order.back_file_path ? path.join(__dirname, 'uploads', order.back_file_path) : '';
-                        const combinedPath = path.join(__dirname, 'uploads', 'combined_' + order.file_path);
-                        await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath, backPath, outputPath: combinedPath });
-                        await printFile(combinedPath, 'combined_' + order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
-                      } else {
-                        await printFile(path.join(__dirname, 'uploads', order.file_path), order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+                  if (process.platform === 'win32') {
+                    try {
+                      const printers = await getPrintersHidden();
+                      const hasPrinter = printers.some(p => matchPrinter(p.name, printer));
+                      if (hasPrinter) {
+                        tracker.markOrderPrinted(oid);
+                        if (order.is_id_copy) {
+                          const frontPath = path.join(__dirname, 'uploads', order.file_path);
+                          const backPath = order.back_file_path ? path.join(__dirname, 'uploads', order.back_file_path) : '';
+                          const combinedPath = path.join(__dirname, 'uploads', 'combined_' + order.file_path);
+                          await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath, backPath, outputPath: combinedPath });
+                          await printFile(combinedPath, 'combined_' + order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+                        } else {
+                          await printFile(path.join(__dirname, 'uploads', order.file_path), order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+                        }
                       }
+                    } catch (e) {
+                      console.error('Cashfree auto-print error:', e.message);
                     }
-                  } catch (e) {
-                    console.error('Cashfree auto-print error:', e.message);
                   }
                 }
               }
@@ -1544,23 +1548,25 @@ function autoCheckPendingCashfreeOrders() {
                   db.prepare('UPDATE orders SET status = ?, is_printed = 0, paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE id = ?').run('accepted', order.id);
                   const printer = await resolvePrinterName(order.printer_name, order.print_type === 'color');
                   db.prepare('UPDATE orders SET printer_name = ? WHERE id = ?').run(printer, order.id);
-                  try {
-                    const printers = await getPrintersHidden();
-                    const hasPrinter = printers.some(p => matchPrinter(p.name, printer));
-                    if (hasPrinter) {
-                      tracker.markOrderPrinted(order.id);
-                      if (order.is_id_copy) {
-                        const frontPath = path.join(__dirname, 'uploads', order.file_path);
-                        const backPath = order.back_file_path ? path.join(__dirname, 'uploads', order.back_file_path) : '';
-                        const combinedPath = path.join(__dirname, 'uploads', 'combined_' + order.file_path);
-                        await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath, backPath, outputPath: combinedPath });
-                        await printFile(combinedPath, 'combined_' + order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
-                      } else {
-                        await printFile(path.join(__dirname, 'uploads', order.file_path), order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+                  if (process.platform === 'win32') {
+                    try {
+                      const printers = await getPrintersHidden();
+                      const hasPrinter = printers.some(p => matchPrinter(p.name, printer));
+                      if (hasPrinter) {
+                        tracker.markOrderPrinted(order.id);
+                        if (order.is_id_copy) {
+                          const frontPath = path.join(__dirname, 'uploads', order.file_path);
+                          const backPath = order.back_file_path ? path.join(__dirname, 'uploads', order.back_file_path) : '';
+                          const combinedPath = path.join(__dirname, 'uploads', 'combined_' + order.file_path);
+                          await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath, backPath, outputPath: combinedPath });
+                          await printFile(combinedPath, 'combined_' + order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+                        } else {
+                          await printFile(path.join(__dirname, 'uploads', order.file_path), order.file_name, printer, order.print_type, order.print_side, order.page_range, order.copies, order.orientation);
+                        }
                       }
+                    } catch (e) {
+                      console.error('Cashfree auto-poll print error:', e.message);
                     }
-                  } catch (e) {
-                    console.error('Cashfree auto-poll print error:', e.message);
                   }
                 }
               }
@@ -1574,7 +1580,7 @@ function autoCheckPendingCashfreeOrders() {
   } catch (e) {}
 }
 
-setInterval(autoCheckPendingCashfreeOrders, 8000);
+setInterval(autoCheckPendingCashfreeOrders, 2000);
 
 // ---------------------------------------------------------------------------
 // Public /api/admin/* endpoints (accessible without admin token — for

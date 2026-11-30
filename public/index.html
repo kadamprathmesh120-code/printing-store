@@ -4142,9 +4142,28 @@
               return;
             }
             if (result.paymentDetails) {
+              try { sessionStorage.setItem('last_order_ids', JSON.stringify(orderIds)); } catch (e) { }
               closePaymentSelectionModal();
               showStep('stepStatus');
               updateStatusDisplay('paid', data.orders);
+
+              // Immediately notify server to verify payment and trigger instant print
+              fetch('/api/verify-cashfree-payment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  cashfreeOrderId: cfData.cashfreeOrderId,
+                  orderIds: orderIds
+                })
+              })
+                .then(function (vr) { return vr.json(); })
+                .then(function (vData) {
+                  console.log('[CASHFREE] Instant verify result:', vData);
+                  checkAllStatus();
+                })
+                .catch(function (err) {
+                  console.warn('[CASHFREE] Instant verify call error (server auto-poller will catch):', err);
+                });
             }
           });
         })

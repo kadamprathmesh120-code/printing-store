@@ -197,7 +197,12 @@ function fetchJson(url) {
 
 function downloadFile(url, dest) {
   return new Promise(function(resolve, reject) {
-    try { fs.mkdirSync(path.dirname(dest), { recursive: true }); } catch(e){}
+    try {
+      if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
+        return resolve(dest);
+      }
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+    } catch(e){}
     var file = fs.createWriteStream(dest);
     var mod = url.startsWith('https') ? https : http;
     mod.get(url, function(res) {
@@ -207,7 +212,7 @@ function downloadFile(url, dest) {
         return reject(new Error('Failed to download ' + url + ' (HTTP Status ' + res.statusCode + ')'));
       }
       res.pipe(file);
-      file.on('finish', function() { file.close(); resolve(); });
+      file.on('finish', function() { file.close(); resolve(dest); });
     }).on('error', function(err) {
       file.close();
       if (fs.existsSync(dest)) try { fs.unlinkSync(dest); } catch(e){}
@@ -387,7 +392,13 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     rawDownloadedFile = localFile;
 
     fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
-    await downloadFile(fileUrl, localFile);
+    var downloadTasks = [downloadFile(fileUrl, localFile)];
+    if (order.is_id_copy && order.back_file_path) {
+      var backUrl = RENDER_URL + '/uploads/' + order.back_file_path;
+      backLocal = path.join(DOWNLOAD_DIR, order.back_file_path);
+      downloadTasks.push(downloadFile(backUrl, backLocal));
+    }
+    await Promise.all(downloadTasks);
 
     // Auto-convert Word documents (.docx / .doc) to PDF
     if (ext === '.docx' || ext === '.doc') {
@@ -433,11 +444,6 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     fetchJson(RENDER_URL + '/api/orders/' + order.id + '/start-printing').catch(function(){});
 
     if (order.is_id_copy) {
-      if (order.back_file_path) {
-        var backUrl = RENDER_URL + '/uploads/' + order.back_file_path;
-        backLocal = path.join(DOWNLOAD_DIR, order.back_file_path);
-        await downloadFile(backUrl, backLocal);
-      }
       combinedPath = path.join(DOWNLOAD_DIR, 'combined_' + order.file_path);
       var psParams = { frontPath: localFile, outputPath: combinedPath };
       if (backLocal) psParams.backPath = backLocal;
@@ -505,20 +511,28 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
   var mergedBatchPath = '';
   try {
     fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
-    console.log(logPrefix + ' Customer: ' + batchFiles[0].customer_name + ' | Combining ' + batchFiles.length + ' files for ' + resolvedPrinter);
+    console.log(logPrefix + ' Customer: ' + batchFiles[0].customer_name + ' | Pre-loading ' + batchFiles.length + ' file(s) in parallel...');
 
+    // Download all files across the batch in parallel
+    var downloadTasks = [];
     for (var g = 0; g < batchFiles.length; g++) {
       var ord = batchFiles[g];
       var fileUrl = RENDER_URL + '/uploads/' + ord.file_path;
-      var localFile = path.join(DOWNLOAD_DIR, ord.file_path);
-      await downloadFile(fileUrl, localFile);
+      var locFile = path.join(DOWNLOAD_DIR, ord.file_path);
+      downloadTasks.push(downloadFile(fileUrl, locFile));
 
-      var backLocal = '';
       if (ord.is_id_copy && ord.back_file_path) {
         var backUrl = RENDER_URL + '/uploads/' + ord.back_file_path;
-        backLocal = path.join(DOWNLOAD_DIR, ord.back_file_path);
-        await downloadFile(backUrl, backLocal);
+        var backLoc = path.join(DOWNLOAD_DIR, ord.back_file_path);
+        downloadTasks.push(downloadFile(backUrl, backLoc));
       }
+    }
+    await Promise.all(downloadTasks);
+
+    for (var g = 0; g < batchFiles.length; g++) {
+      var ord = batchFiles[g];
+      var localFile = path.join(DOWNLOAD_DIR, ord.file_path);
+      var backLocal = (ord.is_id_copy && ord.back_file_path) ? path.join(DOWNLOAD_DIR, ord.back_file_path) : '';
 
       var ext = path.extname(ord.file_name).toLowerCase();
       var rawDocFile = localFile;
@@ -729,8 +743,8 @@ async function checkAndPrintQueue(queueType) {
       });
 
       if (hasDifferentBatchWaiting) {
-        console.log(logPrefix + ' Next customer waiting in ' + queueType.toUpperCase() + ' queue. Starting 15-second safety buffer...');
-        await sleep(15000);
+        console.log(logPrefix + ' Next customer waiting in ' + queueType.toUpperCase() + ' queue. Starting 4-second safety buffer...');
+        await sleep(4000);
 
         while (true) {
           var winCheck = await checkWindowsPrintJob(resolvedPrinter);
@@ -760,6 +774,65 @@ async function checkAndPrint() {
   checkAndPrintQueue('color').catch(function(e) { console.error('[COLOR QUEUE ERROR]', e); });
 }
 
+var preDownloadedUrls = new Set();
+var isPreDownloading = false;
+
+async function preDownloadPendingOrders() {
+  if (isPreDownloading) return;
+  isPreDownloading = true;
+  try {
+    var pendingOrders = await fetchJson(RENDER_URL + '/api/admin/orders?status=pending&limit=15');
+    if (!Array.isArray(pendingOrders) || pendingOrders.length === 0) return;
+
+    var tasks = [];
+    for (var i = 0; i < pendingOrders.length; i++) {
+      var ord = pendingOrders[i];
+      if (ord.file_path) {
+        var fUrl = RENDER_URL + '/uploads/' + ord.file_path;
+        var dest = path.join(DOWNLOAD_DIR, ord.file_path);
+        if (!preDownloadedUrls.has(fUrl) && (!fs.existsSync(dest) || fs.statSync(dest).size === 0)) {
+          preDownloadedUrls.add(fUrl);
+          tasks.push(downloadFile(fUrl, dest).catch(function(e) { preDownloadedUrls.delete(fUrl); }));
+        }
+      }
+      if (ord.is_id_copy && ord.back_file_path) {
+        var bUrl = RENDER_URL + '/uploads/' + ord.back_file_path;
+        var bDest = path.join(DOWNLOAD_DIR, ord.back_file_path);
+        if (!preDownloadedUrls.has(bUrl) && (!fs.existsSync(bDest) || fs.statSync(bDest).size === 0)) {
+          preDownloadedUrls.add(bUrl);
+          tasks.push(downloadFile(bUrl, bDest).catch(function(e) { preDownloadedUrls.delete(bUrl); }));
+        }
+      }
+    }
+    if (tasks.length > 0) {
+      console.log('[PRE-DOWNLOAD] Pre-fetching ' + tasks.length + ' pending file(s) into local cache...');
+      await Promise.all(tasks);
+      console.log('[PRE-DOWNLOAD] Pre-fetch complete. Ready for instant print upon payment!');
+    }
+  } catch (e) {
+  } finally {
+    isPreDownloading = false;
+  }
+}
+
+function cleanupStaleDownloads() {
+  try {
+    if (!fs.existsSync(DOWNLOAD_DIR)) return;
+    var now = Date.now();
+    var oneHourAgo = now - (60 * 60 * 1000);
+    var files = fs.readdirSync(DOWNLOAD_DIR);
+    for (var f of files) {
+      var fp = path.join(DOWNLOAD_DIR, f);
+      try {
+        var stat = fs.statSync(fp);
+        if (stat.isFile() && stat.mtimeMs < oneHourAgo) {
+          fs.unlinkSync(fp);
+        }
+      } catch(e) {}
+    }
+  } catch(e) {}
+}
+
 function startWorker() {
   console.log('Local printer agent started');
   console.log('Polling:', RENDER_URL);
@@ -776,6 +849,9 @@ function startWorker() {
   console.log('Checking every 1 second (Ultra-Fast Kiosk Mode)...');
   checkAndPrint();
   setInterval(checkAndPrint, 1000);
+  setInterval(preDownloadPendingOrders, 3000);
+  setInterval(cleanupStaleDownloads, 10 * 60 * 1000);
+  preDownloadPendingOrders();
 }
 
 lockServer.once('listening', startWorker);

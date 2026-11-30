@@ -54,8 +54,8 @@ async function embedAnyImage(doc, imgPath) {
 /**
  * Adds an image as an A4 page into a PDFDocument
  */
-async function addImagePage(doc, imgPath, orientation = 'portrait') {
-  const img = await embedAnyImage(doc, imgPath);
+async function addImagePage(doc, imgOrPath, orientation = 'portrait') {
+  const img = (typeof imgOrPath === 'string') ? await embedAnyImage(doc, imgOrPath) : imgOrPath;
   const isLandscape = (orientation || '').toLowerCase() === 'landscape';
   const pageWidth = isLandscape ? 841.89 : 595.28;
   const pageHeight = isLandscape ? 595.28 : 841.89;
@@ -137,6 +137,18 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
   const tempFilesToClean = [];
 
   try {
+    // Pre-embed all non-ID images concurrently to eliminate sequential latency
+    const imageEmbedMap = new Map();
+    await Promise.all(items.map(async (item) => {
+      const ext = (item.ext || path.extname(item.filePath || item.fileName || '')).toLowerCase();
+      if (['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif'].includes(ext) && !item.isIdCopy && item.filePath) {
+        try {
+          const embedded = await embedAnyImage(mergedDoc, item.filePath);
+          imageEmbedMap.set(item.filePath, embedded);
+        } catch (e) {}
+      }
+    }));
+
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const ext = (item.ext || path.extname(item.filePath || item.fileName || '')).toLowerCase();
@@ -165,7 +177,8 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
       } else if (ext === '.pdf') {
         pagesAdded = await addPdfPages(mergedDoc, item.filePath, item.pageRange || 'all');
       } else if (['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif'].includes(ext)) {
-        pagesAdded = await addImagePage(mergedDoc, item.filePath, item.orientation || 'portrait');
+        const preImg = imageEmbedMap.get(item.filePath);
+        pagesAdded = await addImagePage(mergedDoc, preImg || item.filePath, item.orientation || 'portrait');
       } else {
         // Generic fallback: attempt image embed
         try {
