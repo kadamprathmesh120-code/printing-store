@@ -1324,6 +1324,7 @@
       </div>
 
       <div style="display:flex; align-items:center; gap:8px;">
+        <button class="btn-fs-toggle" id="kioskSoundBtn" onclick="testOrUnlockSound()" title="Sound Alert Status (Click to test)">🔊 Sound ON</button>
         <button class="btn-fs-toggle" onclick="toggleFullScreen()">Fullscreen</button>
         <div class="top-slant-bars" style="height:20px;">
           <span style="height:20px; width:10px;"></span>
@@ -1362,6 +1363,7 @@
     // FULLSCREEN
     // -------------------------------------------------------------
     function toggleFullScreen() {
+      unlockKioskAudio();
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(() => {});
       } else {
@@ -1370,21 +1372,115 @@
     }
 
     // -------------------------------------------------------------
-    // AUDIO NOTIFICATION
+    // AUDIO NOTIFICATION & SMART DUAL ENGINE (Autoplay Unlock + Synth Fallback)
     // -------------------------------------------------------------
+    let kioskAudioUnlocked = false;
+    let kioskAudioContext = null;
+
+    function getKioskAudioContext() {
+      if (!kioskAudioContext) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) kioskAudioContext = new AudioCtx();
+        } catch (e) {}
+      }
+      return kioskAudioContext;
+    }
+
+    function unlockKioskAudio() {
+      if (kioskAudioUnlocked) return;
+      kioskAudioUnlocked = true;
+      try {
+        const ctx = getKioskAudioContext();
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+      } catch (e) {}
+
+      // Pre-warm the HTML5 audio element
+      try {
+        const audio = document.getElementById('pickupAudio');
+        if (audio) {
+          audio.volume = 1.0;
+          const p = audio.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              audio.pause();
+              audio.currentTime = 0;
+            }).catch(() => {});
+          }
+        }
+      } catch (e) {}
+
+      const btn = document.getElementById('kioskSoundBtn');
+      if (btn) btn.innerHTML = '🔊 Sound ON';
+      console.log('🔊 Kiosk audio unlocked');
+    }
+
+    // Auto-unlock on any user interaction
+    document.addEventListener('click', unlockKioskAudio, { passive: true });
+    document.addEventListener('touchstart', unlockKioskAudio, { passive: true });
+    document.addEventListener('pointerdown', unlockKioskAudio, { passive: true });
+    document.addEventListener('keydown', unlockKioskAudio, { passive: true });
+
+    function testOrUnlockSound() {
+      unlockKioskAudio();
+      playPickupAudio();
+    }
+
+    // Web Audio Synthesizer Fallback Chime (Plays 100% reliably even if MP3 is blocked)
+    function playChimeSynth() {
+      try {
+        const ctx = getKioskAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+
+        // Pleasant 3-note ascending pickup chime (C5 -> E5 -> G5)
+        const notes = [523.25, 659.25, 783.99];
+        const now = ctx.currentTime;
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+
+          gain.gain.setValueAtTime(0.28, now + idx * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.45);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now + idx * 0.12);
+          osc.stop(now + idx * 0.12 + 0.5);
+        });
+      } catch (e) {
+        console.warn('Synth chime error:', e.message);
+      }
+    }
+
     function playPickupAudio() {
       try {
         const audio = document.getElementById('pickupAudio');
         if (audio) {
           audio.currentTime = 0;
-          audio.play().catch(e => console.warn('Audio play restricted:', e.message));
+          audio.volume = 1.0;
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.catch((err) => {
+              console.warn('HTML5 audio play blocked by browser, using synth fallback:', err.message);
+              playChimeSynth();
+            });
+          }
+        } else {
+          playChimeSynth();
         }
-      } catch (e) {}
+      } catch (e) {
+        playChimeSynth();
+      }
     }
 
-    // -------------------------------------------------------------
-    // STATE POLLING & SYNC
-    // -------------------------------------------------------------
     // -------------------------------------------------------------
     // STATE POLLING & SYNC
     // -------------------------------------------------------------
@@ -1393,6 +1489,9 @@
     let isHoldingCompletion = false;
     let completionCountdown = 15;
     let completionInterval = null;
+    let isFirstKioskLoad = true;
+    const announcedOrderIds = new Set();
+    const pendingCompletionQueue = [];
 
     let isStartupRunning = false;
     let startupCountdown = 8.0;
@@ -1441,14 +1540,36 @@
         document.getElementById('kioskMachineSpeed').textContent = `Online (${data.activePrinterSpeed})`;
       }
 
+      // Check recentlyCompleted to ensure NO order completion announcement is missed
+      if (Array.isArray(data.recentlyCompleted)) {
+        data.recentlyCompleted.forEach(ord => {
+          if (!announcedOrderIds.has(ord.id)) {
+            if (isFirstKioskLoad) {
+              announcedOrderIds.add(ord.id);
+            } else {
+              announcedOrderIds.add(ord.id);
+              if (!isHoldingCompletion) {
+                triggerCompletion(ord.customer_name || 'Customer', data.activeJob ? data.activeJob.customerName : null, data);
+              } else {
+                pendingCompletionQueue.push(ord);
+              }
+            }
+          }
+        });
+        isFirstKioskLoad = false;
+      }
+
       // 3. Detect Job Completion (Transition from previous job to next or idle)
       if (currentActiveId && (!data.activeJob || data.activeJob.id !== currentActiveId)) {
         const finishedName = currentActiveName;
         const nextName = data.activeJob ? (data.activeJob.customerName || 'Customer') : (data.queue && data.queue[0] ? data.queue[0].customerName : null);
+        announcedOrderIds.add(currentActiveId);
         currentActiveId = data.activeJob ? data.activeJob.id : null;
         currentActiveName = data.activeJob ? (data.activeJob.customerName || 'Customer') : '';
-        triggerCompletion(finishedName, nextName, data);
-        return;
+        if (!isHoldingCompletion) {
+          triggerCompletion(finishedName, nextName, data);
+          return;
+        }
       }
 
       // 4. Active Job / Printing Details
@@ -1747,11 +1868,16 @@
           if (secEl) secEl.textContent = `${completionCountdown}s`;
         } else {
           clearInterval(completionInterval);
-          isHoldingCompletion = false;
-          if (popup) popup.classList.remove('show');
+          if (pendingCompletionQueue.length > 0) {
+            const nextCompleted = pendingCompletionQueue.shift();
+            triggerCompletion(nextCompleted.customer_name || 'Customer', null, latestCachedData);
+          } else {
+            isHoldingCompletion = false;
+            if (popup) popup.classList.remove('show');
 
-          // Smoothly transition to next queued customer or idle state
-          applyKioskState(latestCachedData || pendingState);
+            // Smoothly transition to next queued customer or idle state
+            applyKioskState(latestCachedData || pendingState);
+          }
         }
       }, 1000);
     }
