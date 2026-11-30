@@ -83,20 +83,25 @@ async function convertWordToPdf(docPath, outPdfPath) {
   return outPdfPath;
 }
 
+var lastEpsonDuplexMode = null;
+
 // Print PDF silently using SumatraPDF directly via spawn (no flash)
 function printSinglePdfPage(filePath, opts) {
   return new Promise(async function(resolve, reject) {
     // For Epson Color Duplex printer: ensure driver duplex mode matches the customer's selection
     if (opts.printer && (opts.printer.toLowerCase().indexOf('epson') !== -1 || opts.printer.toLowerCase().indexOf('l6370') !== -1)) {
       var mode = opts.side === 'duplex' ? 'TwoSidedLongEdge' : 'OneSided';
-      try {
-        await new Promise(function(res) {
-          exec('powershell.exe -NoProfile -Command "Set-PrintConfiguration -PrinterName \'' + opts.printer + '\' -DuplexingMode ' + mode + '"', { windowsHide: true, timeout: 5000 }, function() {
-            res();
+      if (lastEpsonDuplexMode !== mode) {
+        try {
+          await new Promise(function(res) {
+            exec('powershell.exe -NoProfile -Command "Set-PrintConfiguration -PrinterName \'' + opts.printer + '\' -DuplexingMode ' + mode + '"', { windowsHide: true, timeout: 5000 }, function() {
+              lastEpsonDuplexMode = mode;
+              res();
+            });
           });
-        });
-      } catch (e) {
-        console.warn('[PRINT] Epson Duplex configuration warning:', e.message);
+        } catch (e) {
+          console.warn('[PRINT] Epson Duplex configuration warning:', e.message);
+        }
       }
     }
 
@@ -743,8 +748,8 @@ async function checkAndPrintQueue(queueType) {
       });
 
       if (hasDifferentBatchWaiting) {
-        console.log(logPrefix + ' Next customer waiting in ' + queueType.toUpperCase() + ' queue. Starting 4-second safety buffer...');
-        await sleep(4000);
+        console.log(logPrefix + ' Next customer waiting in ' + queueType.toUpperCase() + ' queue. Starting 15-second pickup safety buffer...');
+        await sleep(15000);
 
         while (true) {
           var winCheck = await checkWindowsPrintJob(resolvedPrinter);
@@ -846,9 +851,9 @@ function startWorker() {
   console.log('IMPORTANT: If the BW printer prints extra copies, run this ONCE as Admin:');
   console.log('  Set-PrintConfiguration -PrinterName "' + BW_PRINTER + '" -CopyCount 1');
   console.log('');
-  console.log('Checking every 1 second (Ultra-Fast Kiosk Mode)...');
+  console.log('Checking queue every 700ms (Ultra-Fast Kiosk Mode)...');
   checkAndPrint();
-  setInterval(checkAndPrint, 1000);
+  setInterval(checkAndPrint, 700);
   setInterval(preDownloadPendingOrders, 3000);
   setInterval(cleanupStaleDownloads, 10 * 60 * 1000);
   preDownloadPendingOrders();
