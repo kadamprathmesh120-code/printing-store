@@ -458,29 +458,22 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     }
 
     var jobStartTime = Date.now();
-    var hasSeenActiveJob = false;
     var maxTimeoutMs = Math.max(15000, printTimeMs + 10000);
 
-    // Smart Queue Check: Finish immediately once Windows spooler clears job!
+    // Wait for the full physical print duration (warmup + printing) so countdown matches physical paper exit
     while (Date.now() - jobStartTime < maxTimeoutMs) {
       await sleep(1000);
+      var elapsed = Date.now() - jobStartTime;
       var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
-      if (currentJobCheck) {
-        if (currentJobCheck.activeCount > 0) {
-          hasSeenActiveJob = true;
-          if (currentJobCheck.pagesPrinted > 0) {
-            postJson(RENDER_URL + '/api/orders/' + order.id + '/progress', {
-              pagesPrinted: currentJobCheck.pagesPrinted,
-              totalPages: currentJobCheck.totalPages || pdfPages
-            }).catch(function(){});
-          }
-        } else if (hasSeenActiveJob && currentJobCheck.activeCount === 0) {
-          console.log(logPrefix + ' Windows print job cleared queue for ' + resolvedPrinter + ' in ' + Math.round((Date.now() - jobStartTime)/1000) + 's.');
-          break;
-        }
+      if (currentJobCheck && currentJobCheck.pagesPrinted > 0) {
+        postJson(RENDER_URL + '/api/orders/' + order.id + '/progress', {
+          pagesPrinted: currentJobCheck.pagesPrinted,
+          totalPages: currentJobCheck.totalPages || pdfPages
+        }).catch(function(){});
       }
 
-      if (Date.now() - jobStartTime >= printTimeMs) {
+      // Complete ONLY when full physical print time has elapsed AND Windows spooler is clear
+      if (elapsed >= printTimeMs) {
         if (!currentJobCheck || currentJobCheck.activeCount <= 0) {
           break;
         }
@@ -591,31 +584,24 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
     await printPdfSilent(mergedBatchPath, pdfOpts);
 
     var jobStartTime = Date.now();
-    var hasSeenActiveJob = false;
     var maxTimeoutMs = Math.max(15000, printTimeMs + 10000);
 
-    // Smart Queue Check: Finish immediately once Windows spooler clears job!
+    // Wait for the full physical print duration (warmup + printing) so countdown matches physical paper exit
     while (Date.now() - jobStartTime < maxTimeoutMs) {
       await sleep(1000);
+      var elapsed = Date.now() - jobStartTime;
       var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
-      if (currentJobCheck) {
-        if (currentJobCheck.activeCount > 0) {
-          hasSeenActiveJob = true;
-          if (currentJobCheck.pagesPrinted > 0) {
-            batchFiles.forEach(function(o) {
-              postJson(RENDER_URL + '/api/orders/' + o.id + '/progress', {
-                pagesPrinted: currentJobCheck.pagesPrinted,
-                totalPages: currentJobCheck.totalPages || totalJobPages
-              }).catch(function(){});
-            });
-          }
-        } else if (hasSeenActiveJob && currentJobCheck.activeCount === 0) {
-          console.log(logPrefix + ' Windows print batch cleared queue for ' + resolvedPrinter + ' in ' + Math.round((Date.now() - jobStartTime)/1000) + 's.');
-          break;
-        }
+      if (currentJobCheck && currentJobCheck.pagesPrinted > 0) {
+        batchFiles.forEach(function(o) {
+          postJson(RENDER_URL + '/api/orders/' + o.id + '/progress', {
+            pagesPrinted: currentJobCheck.pagesPrinted,
+            totalPages: currentJobCheck.totalPages || totalJobPages
+          }).catch(function(){});
+        });
       }
 
-      if (Date.now() - jobStartTime >= printTimeMs) {
+      // Complete ONLY when full physical print time has elapsed AND Windows spooler is clear
+      if (elapsed >= printTimeMs) {
         if (!currentJobCheck || currentJobCheck.activeCount <= 0) {
           break;
         }
