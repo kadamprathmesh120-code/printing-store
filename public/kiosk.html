@@ -1372,10 +1372,13 @@
     }
 
     // -------------------------------------------------------------
-    // AUDIO NOTIFICATION & SMART DUAL ENGINE (Autoplay Unlock + Synth Fallback)
+    // CUSTOM PICKUP MP3 AUDIO MANAGER (Strictly plays /pickup.mp3)
     // -------------------------------------------------------------
     let kioskAudioUnlocked = false;
     let kioskAudioContext = null;
+    let pickupAudioBuffer = null;
+    let pickupBufferLoading = false;
+    let pickupPendingPlay = false;
 
     function getKioskAudioContext() {
       if (!kioskAudioContext) {
@@ -1387,17 +1390,45 @@
       return kioskAudioContext;
     }
 
-    function unlockKioskAudio() {
-      if (kioskAudioUnlocked) return;
-      kioskAudioUnlocked = true;
-      try {
-        const ctx = getKioskAudioContext();
-        if (ctx && ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
-        }
-      } catch (e) {}
+    // Preload & decode the user's custom /pickup.mp3 into memory buffer
+    function preloadPickupAudioBuffer() {
+      if (pickupAudioBuffer || pickupBufferLoading) return;
+      const ctx = getKioskAudioContext();
+      if (!ctx) return;
+      pickupBufferLoading = true;
 
-      // Pre-warm the HTML5 audio element
+      fetch('/pickup.mp3')
+        .then(res => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.arrayBuffer();
+        })
+        .then(arrayBuf => {
+          const currentCtx = getKioskAudioContext();
+          if (!currentCtx) { pickupBufferLoading = false; return; }
+
+          currentCtx.decodeAudioData(arrayBuf.slice(0), decoded => {
+            pickupAudioBuffer = decoded;
+            pickupBufferLoading = false;
+            console.log('✅ Custom pickup.mp3 buffer decoded successfully in Kiosk');
+          }, decErr => {
+            pickupBufferLoading = false;
+            console.warn('decodeAudioData error for pickup.mp3:', decErr);
+          });
+        })
+        .catch(err => {
+          pickupBufferLoading = false;
+          console.warn('Fetch pickup.mp3 error:', err);
+        });
+    }
+
+    function unlockKioskAudio() {
+      preloadPickupAudioBuffer();
+      const ctx = getKioskAudioContext();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      // Pre-warm HTML5 audio element
       try {
         const audio = document.getElementById('pickupAudio');
         if (audio) {
@@ -1412,6 +1443,12 @@
         }
       } catch (e) {}
 
+      if (pickupPendingPlay) {
+        pickupPendingPlay = false;
+        playPickupAudio();
+      }
+
+      kioskAudioUnlocked = true;
       const btn = document.getElementById('kioskSoundBtn');
       if (btn) btn.innerHTML = '🔊 Sound ON';
       console.log('🔊 Kiosk audio unlocked');
@@ -1428,39 +1465,35 @@
       playPickupAudio();
     }
 
-    // Web Audio Synthesizer Fallback Chime (Plays 100% reliably even if MP3 is blocked)
-    function playChimeSynth() {
+    // Strictly plays the user's custom /pickup.mp3 file (Dual Web Audio Buffer + HTML5 Audio)
+    function playPickupAudio() {
+      let played = false;
+
+      // 1. Try playing custom pickup.mp3 buffer via Web Audio API (Zero lag, bypasses HTML5 quirks)
       try {
         const ctx = getKioskAudioContext();
-        if (!ctx) return;
-        if (ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
+        if (ctx && pickupAudioBuffer) {
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          const src = ctx.createBufferSource();
+          src.buffer = pickupAudioBuffer;
+          const gain = ctx.createGain ? ctx.createGain() : null;
+          if (gain) {
+            gain.gain.setValueAtTime(1.0, ctx.currentTime);
+            src.connect(gain);
+            gain.connect(ctx.destination);
+          } else {
+            src.connect(ctx.destination);
+          }
+          src.start(0);
+          played = true;
+          pickupPendingPlay = false;
+          console.log('🔊 Played custom pickup.mp3 via Web Audio Buffer');
         }
-
-        // Pleasant 3-note ascending pickup chime (C5 -> E5 -> G5)
-        const notes = [523.25, 659.25, 783.99];
-        const now = ctx.currentTime;
-        notes.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.12);
-
-          gain.gain.setValueAtTime(0.28, now + idx * 0.12);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.45);
-
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-
-          osc.start(now + idx * 0.12);
-          osc.stop(now + idx * 0.12 + 0.5);
-        });
       } catch (e) {
-        console.warn('Synth chime error:', e.message);
+        console.warn('Web Audio buffer playback warning:', e);
       }
-    }
 
-    function playPickupAudio() {
+      // 2. Play HTML5 <audio> element as standard playback / backup
       try {
         const audio = document.getElementById('pickupAudio');
         if (audio) {
@@ -1468,18 +1501,24 @@
           audio.volume = 1.0;
           const playPromise = audio.play();
           if (playPromise && typeof playPromise.then === 'function') {
-            playPromise.catch((err) => {
-              console.warn('HTML5 audio play blocked by browser, using synth fallback:', err.message);
-              playChimeSynth();
+            playPromise.then(() => {
+              pickupPendingPlay = false;
+              console.log('🔊 Played custom pickup.mp3 via HTML5 audio element');
+            }).catch((err) => {
+              console.warn('Autoplay waiting for user gesture:', err.message);
+              if (!played) {
+                pickupPendingPlay = true;
+              }
             });
           }
-        } else {
-          playChimeSynth();
         }
       } catch (e) {
-        playChimeSynth();
+        if (!played) pickupPendingPlay = true;
       }
     }
+
+    // Start preloading pickup.mp3 immediately on script boot
+    try { preloadPickupAudioBuffer(); } catch(e) {}
 
     // -------------------------------------------------------------
     // STATE POLLING & SYNC
