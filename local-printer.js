@@ -297,9 +297,9 @@ function getPrinterTimingInfo(printerName, printType, isDuplex, pageCount) {
       isBw: true
     };
   }
-  // Kyocera ECOSYS MA4000x: 7s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
+  // Kyocera ECOSYS MA4000x: 8s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
   var pages = Math.max(1, parseInt(pageCount, 10) || 1);
-  var warmupSec = (pages >= 5) ? 7.0 : 10.0;
+  var warmupSec = (pages >= 5) ? 8.0 : 10.0;
   return {
     name: BW_PRINTER_DEFAULT,
     displayName: 'Kyocera ECOSYS MA4000x',

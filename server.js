@@ -209,9 +209,9 @@ function getPrinterTimingInfo(printerName, printType, isDuplex, pageCount) {
       isBw: true
     };
   }
-  // Kyocera ECOSYS MA4000x: 7s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
+  // Kyocera ECOSYS MA4000x: 8s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
   const pages = Math.max(1, parseInt(pageCount, 10) || 1);
-  const warmupSec = (pages >= 5) ? 7.0 : 10.0;
+  const warmupSec = (pages >= 5) ? 8.0 : 10.0;
   return {
     name: 'Kyocera ECOSYS MA4000x KX',
     displayName: 'Kyocera ECOSYS MA4000x',
@@ -290,7 +290,7 @@ function enrichOrderForCustomer(order) {
   const isColor = order.print_type === 'color';
   const isDuplex = batchOrders.some(b => b.print_side === 'both');
   const targetPrinter = order.printer_name || (isColor ? getActiveColorPrinterName() : getActiveBwPrinterName());
-  const printerInfo = getPrinterTimingInfo(targetPrinter, order.print_type, isDuplex);
+  const printerInfo = getPrinterTimingInfo(targetPrinter, order.print_type, isDuplex, totalBatchPdfPages);
 
   // Individual file metrics
   const copies = Math.max(1, parseInt(order.copies, 10) || 1);
@@ -397,7 +397,7 @@ function enrichOrderForCustomer(order) {
         }
         const aheadDuplex = aheadFiles.some(af => af.print_side === 'both');
         const aPName = aheadPrinter || (aheadPrintType === 'color' ? 'HP' : getActiveBwPrinterName());
-        const aInfo = getPrinterTimingInfo(aPName, aheadPrintType, aheadDuplex);
+        const aInfo = getPrinterTimingInfo(aPName, aheadPrintType, aheadDuplex, aheadBatchPages);
         const aTime = (aheadBatchPages / aInfo.ppm) * 60 + aInfo.firstPrintSec;
         totalWait += aTime;
         // 15-second safety buffer between consecutive customer print jobs
@@ -429,6 +429,7 @@ function enrichOrderForCustomer(order) {
     file_pdf_pages: filePdfPages,
     file_sheet_count: fileSheetCount,
     printer_ppm: printerInfo.ppm,
+    printer_warmup_sec: printerInfo.firstPrintSec,
     printer_display_name: printerInfo.displayName || printerInfo.name,
     queue_status: queueStatus,
     orders_ahead: ordersAhead,
@@ -469,9 +470,9 @@ async function processServerPrintQueue() {
       }
 
       const isDuplex = currentJob.print_side === 'both';
-      const printerInfo = getPrinterTimingInfo(printer, currentJob.print_type, isDuplex);
       const copies = Math.max(1, parseInt(currentJob.copies) || 1);
       const pdfPages = Math.max(1, parseInt(currentJob.effective_pages || currentJob.page_count) || 1) * copies;
+      const printerInfo = getPrinterTimingInfo(printer, currentJob.print_type, isDuplex, pdfPages);
       
       // RULE 1 & 6: ONLY PDF page count and selected printer PPM determine printing time!
       const printTimeSec = (pdfPages / printerInfo.ppm) * 60 + printerInfo.firstPrintSec;
@@ -2329,14 +2330,14 @@ app.get('/api/kiosk/status', async (req, res) => {
         speedText: `${jobPpm} PPM`,
         printerName: getFriendlyName(first.printer_name || machine),
         printerModel: machine,
-        warmupSec: (totalPdfPages >= 5) ? 7.0 : 10.0,
+        warmupSec: (totalPdfPages >= 5) ? 8.0 : 10.0,
         remainingPrintSec: (first.estimated_print_time_sec != null) ? first.estimated_print_time_sec : Math.max(2, Math.round((totalPdfPages / jobPpm) * 60)),
         pagesPrinted: pagesPrinted,
         totalPages: totalPages,
         percent: percent
       };
 
-      const activeWarmup = (totalPdfPages >= 5) ? 7 : 10;
+      const activeWarmup = (totalPdfPages >= 5) ? 8 : 10;
       let runningWaitSec = Math.max(3, activeJob.remainingPrintSec || 12) + activeWarmup;
       for (let i = 1; i < distinctBatches.length; i++) {
         const qOrders = batchMap.get(distinctBatches[i]);
@@ -2353,7 +2354,7 @@ app.get('/api/kiosk/status', async (req, res) => {
         const qMachine = isColor ? colorPrinter : bwPrinter;
         const qPpm = qFirst.printer_ppm || (qMachine.toLowerCase().includes('konica') ? (isDuplex ? 15 : 20) : (isDuplex ? 20 : 40));
         const thisJobSec = Math.max(3, Math.round((qPages / qPpm) * 60));
-        const qWarmup = (qPages >= 5) ? 7 : 10;
+        const qWarmup = (qPages >= 5) ? 8 : 10;
 
         queue.push({
           batchId: distinctBatches[i],
@@ -2366,7 +2367,7 @@ app.get('/api/kiosk/status', async (req, res) => {
           pages: qPages,
           estimatedWaitSec: runningWaitSec
         });
-        runningWaitSec += (thisJobSec + 10);
+        runningWaitSec += (thisJobSec + qWarmup);
       }
     }
 

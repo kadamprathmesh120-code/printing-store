@@ -1661,7 +1661,7 @@
           currentActiveName = data.activeJob.customerName || 'Customer';
           const printSec = Math.max(3, parseInt(data.activeJob.remainingPrintSec, 10) || 12);
           const totalPages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 1;
-          const warmupSec = data.activeJob.warmupSec || (totalPages >= 5 ? 7.0 : 10.0);
+          const warmupSec = data.activeJob.warmupSec || (totalPages >= 5 ? 8.0 : 10.0);
           triggerStartup(printSec, data.activeJob.printerName, warmupSec);
         } else if (!isStartupRunning) {
           // Progress calculation during active printing
@@ -1922,7 +1922,7 @@
     }
 
     // -------------------------------------------------------------
-    // DYNAMIC STARTUP / WARMUP TIMER (7s for 5+ pages, 10s for small orders)
+    // DYNAMIC STARTUP / WARMUP TIMER (8s for 5+ pages, 10s for small orders)
     // -------------------------------------------------------------
     function triggerStartup(printDurationSec, printerName, customWarmup) {
       isStartupRunning = true;
