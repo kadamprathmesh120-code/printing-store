@@ -1706,7 +1706,7 @@
   </div>
 
   <!-- Crop Modal (Regular) -->
-  <div id="cropModal" class="crop-overlay" style="display:none;">
+  <div id="cropModal" class="crop-overlay hidden" style="display:none;">
     <div class="crop-card">
       <h3 style="display:flex;justify-content:space-between;align-items:center;">
         <span>Crop <span id="cropProgress" style="font-size:0.8em;color:#aaa;"></span></span>
@@ -2490,8 +2490,11 @@
             try {
               var w = img.naturalWidth || img.width || 0;
               var h = img.naturalHeight || img.height || 0;
-              // If already crisp and compact (<= 1200px & <= 1.2MB), send original image without re-compression loss
-              if (w > 0 && h > 0 && w <= 1200 && h <= 1200 && file.size && file.size <= 1200 * 1024 && file instanceof Blob) {
+              // Only bypass canvas re-encode if already compact JPG/PNG (avoid sending WEBP/HEIC which server OCR may not decode)
+              var mimeLower = (file.type || '').toLowerCase();
+              var nameLower = (file.name || '').toLowerCase();
+              var isNativeOcrFmt = (mimeLower === 'image/jpeg' || mimeLower === 'image/png' || /\.(jpe?g|png)$/.test(nameLower));
+              if (isNativeOcrFmt && w > 0 && h > 0 && w <= 1200 && h <= 1200 && file.size && file.size <= 1200 * 1024 && file instanceof Blob) {
                 resolve({ blob: file, width: w, height: h });
                 return;
               }
@@ -2802,8 +2805,11 @@
             if (shouldCheckId && idDetectPromise) {
               idDetectPromise.then(function (res) {
                 if (detectSessionId !== window._idDetectSessionId) return;
-                var cropOpen = document.getElementById('cropModal') && !document.getElementById('cropModal').classList.contains('hidden');
-                var payOpen = document.getElementById('paymentSelectionModal') && !document.getElementById('paymentSelectionModal').classList.contains('hidden');
+                var cropEl = document.getElementById('cropModal');
+                var payEl = document.getElementById('paymentSelectionModal');
+                var cropOpen = !!(cropEl && cropEl.style.display !== 'none' && !cropEl.classList.contains('hidden'));
+                var payOpen = !!(payEl && payEl.style.display !== 'none' && !payEl.classList.contains('hidden'));
+                console.log('[ID-DETECT-UI] res:', res && res.detected, res && res.cardType, 'step=' + window.currentFlowStep, 'cropOpen=' + cropOpen, 'payOpen=' + payOpen, 'idcMode=' + idcMode);
                 if (res && res.detected && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
                   showAutoIdDetectModal(res, imageFiles, pdfFiles, pdfDetectMeta.canRender);
                 }
