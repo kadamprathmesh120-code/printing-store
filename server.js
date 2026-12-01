@@ -70,7 +70,7 @@ function printSinglePdfPage(filePath, opts) {
       '-exit-on-print'
     ];
     const settings = ['fit']; // Always fit page content to paper printable area (prevents blank/clipped pages)
-    
+
     if (opts.side === 'duplex') {
       settings.push('duplexlong');
     } else {
@@ -83,7 +83,7 @@ function printSinglePdfPage(filePath, opts) {
     } else if (opts.orientation === 'portrait') {
       settings.push('portrait');
     }
-    
+
     const cleanRange = sanitizePageRange(opts.pages);
     if (cleanRange && cleanRange !== 'all') settings.push(cleanRange);
 
@@ -141,7 +141,7 @@ function getActiveBwPrinterName() {
     try {
       const cfg = JSON.parse(fs.readFileSync(PRINTER_CONFIG, 'utf8'));
       if (cfg && cfg.bwPrinter) return cfg.bwPrinter;
-    } catch (e) {}
+    } catch (e) { }
   }
   return BW_PRINTER_DEFAULT;
 }
@@ -153,7 +153,7 @@ function getActiveColorPrinterName() {
     try {
       const cfg = JSON.parse(fs.readFileSync(PRINTER_CONFIG, 'utf8'));
       if (cfg && cfg.colorPrinter) return cfg.colorPrinter;
-    } catch (e) {}
+    } catch (e) { }
   }
   return COLOR_PRINTER_DEFAULT;
 }
@@ -179,7 +179,7 @@ async function resolvePrinterName(targetName, isColor) {
         if (p.name === targetName || pName.includes(tName) || tName.includes(pName)) return p.name;
       }
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return bwPrinter;
 }
@@ -474,7 +474,7 @@ async function processServerPrintQueue() {
       const copies = Math.max(1, parseInt(currentJob.copies) || 1);
       const pdfPages = Math.max(1, parseInt(currentJob.effective_pages || currentJob.page_count) || 1) * copies;
       const printerInfo = getPrinterTimingInfo(printer, currentJob.print_type, isDuplex, pdfPages);
-      
+
       // RULE 1 & 6: ONLY PDF page count and selected printer PPM determine printing time!
       const printTimeSec = (pdfPages / printerInfo.ppm) * 60 + printerInfo.firstPrintSec;
       const printTimeMs = printTimeSec * 1000;
@@ -563,7 +563,7 @@ require('dotenv').config();
 
 // Admin password from admin-password.js (local) or process.env (Render)
 let ADMIN_PASSWORD_FILE = '17062003';
-try { ADMIN_PASSWORD_FILE = require('./admin-password'); } catch (e) {}
+try { ADMIN_PASSWORD_FILE = require('./admin-password'); } catch (e) { }
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || ADMIN_PASSWORD_FILE || '17062003';
 
 const app = express();
@@ -703,7 +703,7 @@ app.use((req, res, next) => {
   }
 
   const origSend = res.send;
-  res.send = function(body) {
+  res.send = function (body) {
     if (typeof body === 'string' || Buffer.isBuffer(body)) {
       if (Buffer.byteLength(body) > 256) {
         res.setHeader('Content-Encoding', 'gzip');
@@ -836,7 +836,7 @@ function getDocxPageCount(filePath) {
         offset++;
       }
     }
-  } catch (e) {}
+  } catch (e) { }
   return 1;
 }
 
@@ -849,7 +849,7 @@ async function getPageCount(filePath, ext) {
       fs.readSync(fd, head, 0, 5, 0);
       fs.closeSync(fd);
       if (head.toString('utf8').startsWith('%PDF')) isPdf = true;
-    } catch (e) {}
+    } catch (e) { }
   }
   if (isPdf) {
     try {
@@ -894,7 +894,7 @@ function countPagesInRange(rangeStr, maxPages) {
 
 const uploadMw = upload.array('files', 50);
 app.post('/api/upload', (req, res) => {
-  uploadMw(req, res, async function(err) {
+  uploadMw(req, res, async function (err) {
     if (err) {
       console.error('Multer error:', err.message);
       let errMsg = err.message;
@@ -973,7 +973,7 @@ app.post('/api/upload', (req, res) => {
             fileSingleCopyPrice = ppsPages * 10;
           }
         }
-        
+
         fileSheets.push({ file, pages, effectivePages, sheets, fileSingleCopyPrice });
         totalSheets += sheets;
         totalPdfPages += effectivePages;
@@ -1006,7 +1006,7 @@ app.post('/api/upload', (req, res) => {
       for (let i = 0; i < fileSheets.length; i++) {
         const { file, pages, effectivePages, sheets, fileSingleCopyPrice } = fileSheets[i];
         const id = uuidv4();
-        
+
         let price;
         let filePriceBeforeDiscount;
         let fileDiscountAmount;
@@ -1072,6 +1072,7 @@ app.post('/api/upload', (req, res) => {
 
 // Fast Aadhaar / PAN / Voter ID / Driving License auto-detection (no disk clutter)
 app.post('/api/detect-id-card', uploadDetectMem.single('file'), async (req, res) => {
+  const t0 = Date.now();
   try {
     const file = req.file;
     const body = req.body || {};
@@ -1085,6 +1086,7 @@ app.post('/api/detect-id-card', uploadDetectMem.single('file'), async (req, res)
       pageCount: body.pageCount || 1,
       isPdf: body.isPdf === '1' || body.isPdf === true || body.isPdf === 'true'
     });
+    console.log(`[ID-DETECT] file="${body.fileName || ''}" size=${file ? file.size : 0} detected=${result.detected} type=${result.cardType || result.reason || '-'} layout=${result.layoutType || '-'} (${Date.now() - t0}ms)`);
     res.json(result);
   } catch (err) {
     console.error('[ID-DETECT] error:', err.message);
@@ -1562,7 +1564,7 @@ function autoCheckPendingCashfreeOrders() {
             const resObj = JSON.parse(result);
             if (resObj && resObj.order_status === 'PAID') {
               console.log(`[CASHFREE AUTO-POLL] Verified PAID order ${cfOrderId}. Auto-accepting & printing...`);
-              
+
               const autoPrintRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('razorpay_autoprint_enabled');
               const autoPrintEnabled = autoPrintRow ? autoPrintRow.value === '1' : true;
 
@@ -1599,13 +1601,13 @@ function autoCheckPendingCashfreeOrders() {
                 }
               }
             }
-          } catch (e) {}
+          } catch (e) { }
         });
       });
-      req.on('error', () => {});
+      req.on('error', () => { });
       req.end();
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 setInterval(autoCheckPendingCashfreeOrders, 2000);
@@ -1681,7 +1683,7 @@ app.post('/api/admin/select-printer', (req, res) => {
     const PRINTER_CONFIG = path.join(__dirname, 'printer-config.json');
     let cfg = {};
     if (fs.existsSync(PRINTER_CONFIG)) {
-      try { cfg = JSON.parse(fs.readFileSync(PRINTER_CONFIG, 'utf8')); } catch(e){}
+      try { cfg = JSON.parse(fs.readFileSync(PRINTER_CONFIG, 'utf8')); } catch (e) { }
     }
     if (bwPrinter) cfg.bwPrinter = bwPrinter;
     if (colorPrinter) cfg.colorPrinter = colorPrinter;
@@ -1854,7 +1856,7 @@ app.post('/api/admin/orders/:id/accept', async (req, res) => {
 
           const firstOrder = groupOrders[0];
           const isDuplex = groupOrders.some(o => o.print_side === 'both');
-          const mergedPdfPath = path.join(__dirname, 'uploads', `merged_batch_${Date.now()}_${uuidv4().substring(0,8)}.pdf`);
+          const mergedPdfPath = path.join(__dirname, 'uploads', `merged_batch_${Date.now()}_${uuidv4().substring(0, 8)}.pdf`);
 
           await combiner.combineBatchFilesToPdf(itemsToCombine, mergedPdfPath, { isDuplex });
           const copyNum = Math.max(1, parseInt(firstOrder.copies) || 1);
@@ -1872,7 +1874,7 @@ app.post('/api/admin/orders/:id/accept', async (req, res) => {
           console.log(`[SERVER BATCH PRINT] Printing merged customer batch (${groupOrders.length} files) to ${printer}`);
           await printPdfSilent(mergedPdfPath, opts);
           if (fs.existsSync(mergedPdfPath)) {
-            try { fs.unlinkSync(mergedPdfPath); } catch (e) {}
+            try { fs.unlinkSync(mergedPdfPath); } catch (e) { }
           }
         }
       }
@@ -1983,7 +1985,7 @@ app.delete('/api/admin/orders-all', (req, res) => {
       const files = fs.readdirSync(uploadsDir);
       for (const file of files) {
         const filePath = path.join(uploadsDir, file);
-        try { fs.unlinkSync(filePath); deletedFileCount++; } catch (e) {}
+        try { fs.unlinkSync(filePath); deletedFileCount++; } catch (e) { }
       }
     }
 
@@ -2009,7 +2011,7 @@ app.delete('/api/admin/orders/:id', (req, res) => {
         const files = fs.readdirSync(uploadsDir);
         for (const file of files) {
           const filePath = path.join(uploadsDir, file);
-          try { fs.unlinkSync(filePath); deletedFileCount++; } catch (e) {}
+          try { fs.unlinkSync(filePath); deletedFileCount++; } catch (e) { }
         }
       }
 
@@ -2073,7 +2075,7 @@ app.post('/api/admin/cleanup-files', (req, res) => {
             fs.unlinkSync(filePath);
             orphanCount++;
           }
-        } catch (e) {}
+        } catch (e) { }
       }
     }
 
@@ -2110,7 +2112,7 @@ function autoCleanupUploadedDocuments() {
           if (now - stat.mtimeMs > retentionMs) {
             fs.unlinkSync(filePath);
           }
-        } catch (e) {}
+        } catch (e) { }
       }
     }
   } catch (err) {
@@ -2185,7 +2187,7 @@ app.get('/print/:id', async (req, res) => {
           var frontP = path.join(__dirname, 'uploads', order.file_path);
           var backP = path.join(__dirname, 'uploads', order.back_file_path);
           await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath: frontP, backPath: backP, outputPath: combinedPath });
-        } catch(e){}
+        } catch (e) { }
       }
       hasCombined = fs.existsSync(combinedPath);
     }
@@ -2244,7 +2246,7 @@ statusEl.innerHTML += ' | <span style="color:#28a745">Sent to printer</span>';
 });
 
 function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, function(m) {
+  return String(text).replace(/[&<>"']/g, function (m) {
     if (m === '&') return '&amp;';
     if (m === '<') return '&lt;';
     if (m === '>') return '&gt;';
@@ -2296,7 +2298,7 @@ app.get('/api/kiosk/status', async (req, res) => {
         WHERE status = 'accepted' AND (is_printed = 0 OR is_printed IS NULL)
           AND created_at < datetime('now', '-1 hour')
       `).run();
-    } catch (e) {}
+    } catch (e) { }
 
     const unprintedOrders = db.prepare(`
       SELECT * FROM orders
@@ -2462,7 +2464,7 @@ app.get('/api/kiosk/status', async (req, res) => {
     let qrDataUrl = '';
     try {
       qrDataUrl = await qrcode.toDataURL(baseUrl, { width: 360, margin: 2, color: { dark: '#0b192c', light: '#ffffff' } });
-    } catch(e) {}
+    } catch (e) { }
 
     res.json({
       printer: {
@@ -2516,7 +2518,7 @@ const idcUpload = multer({ storage, limits: { fileSize: 100 * 1024 * 1024 } }).f
 ]);
 
 app.post('/api/upload-id-copy', (req, res) => {
-  idcUpload(req, res, async function(err) {
+  idcUpload(req, res, async function (err) {
     if (err) {
       console.error('ID Copy multer error:', err.message);
       return res.status(400).json({ error: err.message });

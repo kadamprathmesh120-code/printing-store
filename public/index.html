@@ -2481,7 +2481,7 @@
           var done = false;
           var t = setTimeout(function () {
             if (!done) { done = true; URL.revokeObjectURL(u); resolve(null); }
-          }, 2500);
+          }, 5000);
           img.onload = function () {
             if (done) return;
             done = true;
@@ -2490,20 +2490,27 @@
             try {
               var w = img.naturalWidth || img.width || 0;
               var h = img.naturalHeight || img.height || 0;
-              var maxDim = 1000;
+              // If already crisp and compact (<= 1200px & <= 1.2MB), send original image without re-compression loss
+              if (w > 0 && h > 0 && w <= 1200 && h <= 1200 && file.size && file.size <= 1200 * 1024 && file instanceof Blob) {
+                resolve({ blob: file, width: w, height: h });
+                return;
+              }
+              var maxDim = 1200;
               var dw = w, dh = h;
               if (dw > maxDim || dh > maxDim) {
                 if (dw >= dh) { dh = Math.max(10, Math.round(dh * maxDim / dw)); dw = maxDim; }
                 else { dw = Math.max(10, Math.round(dw * maxDim / dh)); dh = maxDim; }
               }
               var c = document.createElement('canvas');
-              c.width = dw || 800;
-              c.height = dh || 600;
+              c.width = dw || 900;
+              c.height = dh || 650;
               var ctx = c.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, c.width, c.height);
               ctx.drawImage(img, 0, 0, c.width, c.height);
               c.toBlob(function (blob) {
                 resolve({ blob: blob, width: w, height: h });
-              }, 'image/jpeg', 0.85);
+              }, 'image/jpeg', 0.90);
             } catch (err) {
               resolve(null);
             }
@@ -2520,7 +2527,7 @@
 
     async function callDetectIdCardApi({ fileBlob, fileName, mimetype, clientText, width, height, pageCount, isPdf }) {
       var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (e) {} }, 2800) : null;
+      var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (e) {} }, 12000) : null;
       try {
         var fd = new FormData();
         if (fileBlob) fd.append('file', fileBlob, fileName || 'scan.jpg');
@@ -2733,7 +2740,8 @@
       for (var i = 0; i < fileArr.length; i++) {
         var f = fileArr[i];
         var ext = (f.name || '').split('.').pop().toLowerCase();
-        if (['jpg', 'jpeg', 'png', 'webp', 'bmp', 'heic'].includes(ext)) {
+        var isImgType = (f.type && f.type.indexOf('image/') === 0);
+        if (isImgType || ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'heic', 'jfif'].includes(ext)) {
           imageFiles.push(f);
         } else {
           pdfFiles.push(f);
@@ -2794,7 +2802,9 @@
             if (shouldCheckId && idDetectPromise) {
               idDetectPromise.then(function (res) {
                 if (detectSessionId !== window._idDetectSessionId) return;
-                if (res && res.detected && window.currentFlowStep === 2 && idcMode !== 'idcopy') {
+                var cropOpen = document.getElementById('cropModal') && !document.getElementById('cropModal').classList.contains('hidden');
+                var payOpen = document.getElementById('paymentSelectionModal') && !document.getElementById('paymentSelectionModal').classList.contains('hidden');
+                if (res && res.detected && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
                   showAutoIdDetectModal(res, imageFiles, pdfFiles, pdfDetectMeta.canRender);
                 }
               }).catch(function () {});

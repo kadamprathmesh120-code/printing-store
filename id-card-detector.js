@@ -90,12 +90,36 @@ function fallbackExtractTextFromPdfStreams(buffer) {
   };
 }
 
-function execFileAsync(cmd, args, timeoutMs = 6000) {
+function execFileAsync(cmd, args, timeoutMs = 9000, extraEnv = null) {
   return new Promise((resolve) => {
-    execFile(cmd, args, { windowsHide: true, timeout: timeoutMs, maxBuffer: 5 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const env = Object.assign({}, process.env, { OMP_THREAD_LIMIT: '1' }, extraEnv || {});
+    execFile(cmd, args, { windowsHide: true, timeout: timeoutMs, maxBuffer: 5 * 1024 * 1024, env }, (err, stdout, stderr) => {
       resolve({ err, stdout: stdout || '', stderr: stderr || '' });
     });
   });
+}
+
+async function runWindowsOcr(imgPath) {
+  const psScript = [
+    "Add-Type -AssemblyName System.Runtime.WindowsRuntime;",
+    "$null=[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime];",
+    "$null=[Windows.Storage.Streams.IRandomAccessStream,Windows.Storage,ContentType=WindowsRuntime];",
+    "$null=[Windows.Graphics.Imaging.BitmapDecoder,Windows.Graphics,ContentType=WindowsRuntime];",
+    "$null=[Windows.Graphics.Imaging.SoftwareBitmap,Windows.Graphics,ContentType=WindowsRuntime];",
+    "$null=[Windows.Globalization.Language,Windows.Globalization,ContentType=WindowsRuntime];",
+    "$null=[Windows.Media.Ocr.OcrEngine,Windows.Media,ContentType=WindowsRuntime];",
+    "$null=[Windows.Media.Ocr.OcrResult,Windows.Media,ContentType=WindowsRuntime];",
+    "$asTaskGeneric=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0];",
+    "function Await($t,$r){$n=$asTaskGeneric.MakeGenericMethod($r).Invoke($null,@($t));$n.Wait(-1)|Out-Null;$n.Result};",
+    "$f=Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:ID_OCR_IMG_PATH)) ([Windows.Storage.StorageFile]);",
+    "$s=Await ($f.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream]);",
+    "$d=Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder]);",
+    "$b=Await ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap]);",
+    "$e=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages();",
+    "if($e){$res=Await ($e.RecognizeAsync($b)) ([Windows.Media.Ocr.OcrResult]); if($res){Write-Output $res.Text}}"
+  ].join(' ');
+  const res = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], 8000, { ID_OCR_IMG_PATH: imgPath });
+  return (res && res.stdout) ? res.stdout.trim() : '';
 }
 
 const NON_ID_DOCUMENT_TERMS = [
@@ -181,6 +205,8 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
   let cardLabel = '';
   let confidence = 'none';
 
+  const hasUidaiVid = /\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/.test(cleanText);
+  const hasDobDate = /\b\d{2}[\/\-]\d{2}[\/\-](19|20)\d{2}\b/.test(cleanText);
   const hasAadhaarTraits = (
     lower.includes('dob') ||
     lower.includes('year of birth') ||
@@ -189,7 +215,9 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
     lower.includes('address') ||
     lower.includes('vid') ||
     lower.includes('1947') ||
-    lower.includes('bharat sarkar')
+    lower.includes('bharat sarkar') ||
+    hasUidaiVid ||
+    hasDobDate
   );
 
   if (hasUidaiStrong || (hasAadhaarNum && (hasGovtIndia || hasAadhaarTraits)) || (nameHasAadhaar && (hasAadhaarNum || hasAadhaarTraits || wordCount < 35))) {
@@ -304,39 +332,56 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
   }
 
   if (isPdf && buffer && buffer.length > 0) {
+    // Pure-JS compressed stream text extraction first (fast & immune to pdf-parse v1 ObjStm crashes)
+    try {
+      const fb = fallbackExtractTextFromPdfStreams(buffer);
+      if (fb.pageCount > 2) {
+        return { text: fb.text || '', pageCount: fb.pageCount, isPdf: true };
+      }
+      if (fb.text && fb.text.trim().length >= 25) {
+        return { text: fb.text, pageCount: fb.pageCount || 1, isPdf: true };
+      }
+      extractedText = fb.text || '';
+      pageCount = fb.pageCount || 1;
+    } catch (e) {}
+
     try {
       const cleanBuf = Buffer.alloc(buffer.length);
       cleanBuf.set(buffer);
       const data = await pdfParse(cleanBuf);
-      extractedText = (data && data.text) ? data.text : '';
-      pageCount = (data && data.numpages) ? data.numpages : 1;
-      if (extractedText.trim().length >= 25 || pageCount > 2) {
-        return { text: extractedText, pageCount, isPdf: true };
-      }
+      const pTxt = (data && data.text) ? data.text : '';
+      const pPages = (data && data.numpages) ? data.numpages : pageCount;
+      if (pTxt.trim().length > extractedText.trim().length) extractedText = pTxt;
+      pageCount = pPages;
     } catch (e) {}
 
-    // Pure-JS compressed stream text fallback (handles PDF 1.5/1.7 when pdf-parse v1 fails)
-    try {
-      const fb = fallbackExtractTextFromPdfStreams(buffer);
-      if (fb.text && fb.text.trim().length > extractedText.trim().length) {
-        extractedText = fb.text;
-        pageCount = fb.pageCount || pageCount;
-      }
-    } catch (e) {}
     return { text: extractedText, pageCount, isPdf: true };
   }
 
-  // Image OCR via Tesseract on Linux/VPS
-  if (buffer && buffer.length > 0 && process.platform !== 'win32') {
+  // Image OCR via fast single-thread Tesseract (Linux/VPS) or WinRT OcrEngine (Windows localhost)
+  if (buffer && buffer.length > 0 && !isPdf) {
     const tmpDir = os.tmpdir();
     const uid = 'idimg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
     const imgExt = ['.png', '.jpg', '.jpeg', '.webp', '.bmp'].includes(ext) ? ext : '.jpg';
     const imgTmp = path.join(tmpDir, uid + imgExt);
     try {
       fs.writeFileSync(imgTmp, buffer);
-      const res = await execFileAsync('tesseract', [imgTmp, 'stdout', '--psm', '6'], 5000);
-      if (res.stdout && res.stdout.trim().length > 0) {
-        extractedText = res.stdout;
+      if (process.platform === 'win32') {
+        const winTxt = await runWindowsOcr(imgTmp);
+        if (winTxt) extractedText = winTxt;
+      } else {
+        const res6 = await execFileAsync('tesseract', [imgTmp, 'stdout', '--psm', '6'], 8500);
+        if (res6.stdout && res6.stdout.trim().length > 0) {
+          extractedText = res6.stdout.trim();
+        }
+        // Fallback sparse-text pass if primary pass missed ID markers (very fast under OMP_THREAD_LIMIT=1)
+        const quickCheck = classifyIdDocument({ text: extractedText, fileName, isPdf: false });
+        if (!quickCheck.detected) {
+          const res11 = await execFileAsync('tesseract', [imgTmp, 'stdout', '--psm', '11'], 5000);
+          if (res11.stdout && res11.stdout.trim().length > 0) {
+            extractedText = (extractedText ? extractedText + '\n' : '') + res11.stdout.trim();
+          }
+        }
       }
     } catch (e) {
     } finally {
