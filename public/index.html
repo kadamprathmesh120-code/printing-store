@@ -1748,6 +1748,13 @@
       </p>
 
       <div style="display:flex;flex-direction:column;gap:10px;">
+        <!-- Option 0 (Shown only when splitting a Full-Page Aadhaar into ID Card): Crop Back from Same Page -->
+        <button type="button" id="btnIdcUseSamePageBack" onclick="idcPromptUseSamePageBack()"
+          style="display:none;background:linear-gradient(135deg,#059669,#10b981);color:white;border:none;padding:14px 18px;border-radius:14px;font-size:0.98em;font-weight:700;cursor:pointer;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 18px rgba(16,185,129,0.32);transition:all 0.15s ease;">
+          <span style="font-size:1.25em;">✂️</span>
+          <span>Isi Page se Back Side Crop Karo</span>
+        </button>
+
         <!-- Option 1: Upload Back Side -->
         <button type="button" onclick="idcPromptUploadBack()"
           style="background:linear-gradient(135deg,#2563eb,#1d4ed8);color:white;border:none;padding:14px 18px;border-radius:14px;font-size:0.98em;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 18px rgba(37,99,235,0.35);transition:all 0.15s ease;">
@@ -1760,6 +1767,41 @@
           style="background:#f8fafc;color:#334155;border:1.5px solid #cbd5e1;padding:12px 18px;border-radius:14px;font-size:0.92em;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all 0.15s ease;">
           <span style="font-size:1.1em;color:#16a34a;font-weight:800;">✓</span>
           <span>Keep One Side Only</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMART AUTO-DETECT ID CARD MODAL -->
+  <div id="idAutoDetectModal" class="crop-overlay hidden"
+    style="display:none;z-index:99999;align-items:center;justify-content:center;background:rgba(15,23,42,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:Inter,Outfit,Roboto,sans-serif;">
+    <div class="idc-big-card animate-bounce-in"
+      style="background:#ffffff;border-radius:24px;max-width:410px;width:92%;padding:24px 20px 20px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.38);position:relative;border:1px solid rgba(255,255,255,0.85);box-sizing:border-box;">
+      <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#fff7ed,#ffedd5);border:1.5px solid #fdba74;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:1.95em;box-shadow:0 4px 12px rgba(245,158,11,0.2);">
+        🪪
+      </div>
+      <div id="idDetectBadge"
+        style="display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:4px 12px;border-radius:20px;font-size:0.75em;font-weight:800;margin-bottom:8px;">
+        ID Card Detected
+      </div>
+      <h2 id="idDetectTitle" style="font-size:1.25em;font-weight:800;color:#0f172a;margin:0 0 8px;letter-spacing:-0.02em;line-height:1.25;">
+        ID Card Mode me Print Karein?
+      </h2>
+      <p id="idDetectSub" style="font-size:0.86em;color:#475569;margin:0 0 18px;line-height:1.45;">
+        Normal mode me yeh poore A4 page par bada print hoga. ID Card Mode me Front + Back ek hi page par sahi size (110×69 mm) me aayega.
+      </p>
+
+      <div id="idDetectBtnsWrap" style="display:flex;flex-direction:column;gap:10px;">
+        <button type="button" id="btnIdDetectToIdMode" onclick="confirmAutoSwitchToIdMode()"
+          style="background:linear-gradient(135deg,#16a34a,#15803d);color:#ffffff;border:none;padding:14px 16px;border-radius:14px;font-size:0.95em;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 18px rgba(22,163,74,0.32);">
+          <span>🪪</span>
+          <span id="btnIdDetectToIdModeText">Haan, ID Card Mode me Jao</span>
+        </button>
+
+        <button type="button" id="btnIdDetectKeepFullPage" onclick="dismissAutoIdDetectModal()"
+          style="background:#f8fafc;color:#334155;border:1.5px solid #cbd5e1;padding:12px 16px;border-radius:14px;font-size:0.9em;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+          <span>📄</span>
+          <span id="btnIdDetectKeepFullPageText">Nahi, Full Page par hi Print karo</span>
         </button>
       </div>
     </div>
@@ -2426,6 +2468,252 @@
       if (sheet) sheet.classList.remove('open');
     }
 
+    window._idDetectSessionId = 0;
+    window._pendingIdDetectPayload = null;
+    window._pendingAutoIdBackFile = null;
+    window._pendingSamePageBackSource = null;
+
+    function createDetectImageBlob(file) {
+      return new Promise(function (resolve) {
+        try {
+          var img = new Image();
+          var u = URL.createObjectURL(file);
+          var done = false;
+          var t = setTimeout(function () {
+            if (!done) { done = true; URL.revokeObjectURL(u); resolve(null); }
+          }, 2500);
+          img.onload = function () {
+            if (done) return;
+            done = true;
+            clearTimeout(t);
+            URL.revokeObjectURL(u);
+            try {
+              var w = img.naturalWidth || img.width || 0;
+              var h = img.naturalHeight || img.height || 0;
+              var maxDim = 1000;
+              var dw = w, dh = h;
+              if (dw > maxDim || dh > maxDim) {
+                if (dw >= dh) { dh = Math.max(10, Math.round(dh * maxDim / dw)); dw = maxDim; }
+                else { dw = Math.max(10, Math.round(dw * maxDim / dh)); dh = maxDim; }
+              }
+              var c = document.createElement('canvas');
+              c.width = dw || 800;
+              c.height = dh || 600;
+              var ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0, c.width, c.height);
+              c.toBlob(function (blob) {
+                resolve({ blob: blob, width: w, height: h });
+              }, 'image/jpeg', 0.85);
+            } catch (err) {
+              resolve(null);
+            }
+          };
+          img.onerror = function () {
+            if (!done) { done = true; clearTimeout(t); URL.revokeObjectURL(u); resolve(null); }
+          };
+          img.src = u;
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function callDetectIdCardApi({ fileBlob, fileName, mimetype, clientText, width, height, pageCount, isPdf }) {
+      var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (e) {} }, 2800) : null;
+      try {
+        var fd = new FormData();
+        if (fileBlob) fd.append('file', fileBlob, fileName || 'scan.jpg');
+        fd.append('fileName', fileName || '');
+        if (mimetype) fd.append('mimetype', mimetype);
+        if (clientText) fd.append('clientText', clientText);
+        if (width) fd.append('width', String(width));
+        if (height) fd.append('height', String(height));
+        fd.append('pageCount', String(pageCount || 1));
+        fd.append('isPdf', isPdf ? '1' : '0');
+
+        var opts = { method: 'POST', body: fd };
+        if (controller) opts.signal = controller.signal;
+        var res = await fetch('/api/detect-id-card', opts);
+        if (!res.ok) return { detected: false };
+        return await res.json();
+      } catch (e) {
+        return { detected: false };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    async function renderPdfPage1HighResFile(pdfFile) {
+      try {
+        var buf = await pdfFile.arrayBuffer();
+        var pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        var page = await pdf.getPage(1);
+        var viewport = page.getViewport({ scale: 2.4 });
+        var canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+        return await new Promise(function (resolve) {
+          canvas.toBlob(function (blob) {
+            if (!blob) return resolve(null);
+            var base = (pdfFile.name || 'aadhaar').replace(/\.pdf$/i, '');
+            resolve(new File([blob], base + '_page1.jpg', { type: 'image/jpeg' }));
+          }, 'image/jpeg', 0.96);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function showAutoIdDetectModal(detectResult, imageFiles, pdfFiles, pdfCanRender) {
+      var modal = document.getElementById('idAutoDetectModal');
+      if (!modal) return;
+      var cardLabel = detectResult.cardLabel || 'ID Card';
+      var isFullPage = (detectResult.layoutType === 'full_page');
+      var hasTwoImages = (imageFiles.length === 2 && pdfFiles.length === 0);
+      var singlePdf = (pdfFiles.length === 1 && imageFiles.length === 0);
+
+      // If it's a locked/unrenderable PDF, don't offer a broken ID split option
+      if (singlePdf && !pdfCanRender) return;
+
+      window._pendingIdDetectPayload = {
+        detectResult: detectResult,
+        imageFiles: imageFiles.slice(),
+        pdfFiles: pdfFiles.slice()
+      };
+
+      var badgeEl = document.getElementById('idDetectBadge');
+      var titleEl = document.getElementById('idDetectTitle');
+      var subEl = document.getElementById('idDetectSub');
+      var btnToId = document.getElementById('btnIdDetectToIdMode');
+      var btnToIdText = document.getElementById('btnIdDetectToIdModeText');
+      var btnFull = document.getElementById('btnIdDetectKeepFullPage');
+      var btnFullText = document.getElementById('btnIdDetectKeepFullPageText');
+      var wrap = document.getElementById('idDetectBtnsWrap');
+
+      if (badgeEl) {
+        badgeEl.textContent = isFullPage ? ('📄 Full Page ' + cardLabel + ' Detected') : ('🪪 ' + cardLabel + ' Detected');
+      }
+
+      if (isFullPage) {
+        if (titleEl) titleEl.textContent = 'Full Page ' + cardLabel + ' — Kaise Print Karein?';
+        if (subEl) subEl.textContent = 'Yeh poora A4 ' + cardLabel + ' letter hai. Poora page print karna hai, ya sirf card kaat kar ID size (Front + Back 1 page) banana hai?';
+        if (btnFullText) btnFullText.textContent = 'Poora Full A4 Page Print Karo (Recommended)';
+        if (btnToIdText) btnToIdText.textContent = 'Sirf Card Kaat Kar ID Size (110×69 mm) Banao';
+        if (btnFull && btnToId && wrap) {
+          btnFull.style.background = 'linear-gradient(135deg,#16a34a,#15803d)';
+          btnFull.style.color = '#ffffff';
+          btnFull.style.border = 'none';
+          btnFull.style.boxShadow = '0 6px 18px rgba(22,163,74,0.3)';
+          btnToId.style.background = '#eff6ff';
+          btnToId.style.color = '#1d4ed8';
+          btnToId.style.border = '1.5px solid #93c5fd';
+          btnToId.style.boxShadow = 'none';
+          wrap.insertBefore(btnFull, btnToId);
+        }
+      } else if (hasTwoImages) {
+        if (titleEl) titleEl.textContent = '2 Photos — Front + Back ID Mode me Print Karein?';
+        if (subEl) subEl.textContent = cardLabel + ' ke Front aur Back photos mile hain. ID Card Mode me dono 1 hi A4 page par sahi ID size me print honge!';
+        if (btnToIdText) btnToIdText.textContent = 'Haan, Front + Back ID Mode me Jao (Recommended)';
+        if (btnFullText) btnFullText.textContent = 'Nahi, Alag-Alag Full A4 Page par Rakho';
+        if (btnFull && btnToId && wrap) {
+          btnToId.style.background = 'linear-gradient(135deg,#16a34a,#15803d)';
+          btnToId.style.color = '#ffffff';
+          btnToId.style.border = 'none';
+          btnToId.style.boxShadow = '0 6px 18px rgba(22,163,74,0.32)';
+          btnFull.style.background = '#f8fafc';
+          btnFull.style.color = '#334155';
+          btnFull.style.border = '1.5px solid #cbd5e1';
+          btnFull.style.boxShadow = 'none';
+          wrap.insertBefore(btnToId, btnFull);
+        }
+      } else {
+        if (titleEl) titleEl.textContent = cardLabel + ' — ID Card Mode me Print Karein?';
+        if (subEl) subEl.textContent = 'Normal upload me yeh poore A4 page par bada print hoga. ID Card Mode me asli card size (110×69 mm) aur Back side add kar sakte hain!';
+        if (btnToIdText) btnToIdText.textContent = 'Haan, ID Card Mode me Jao (Recommended)';
+        if (btnFullText) btnFullText.textContent = 'Nahi, Full A4 Page par hi Print Karo';
+        if (btnFull && btnToId && wrap) {
+          btnToId.style.background = 'linear-gradient(135deg,#16a34a,#15803d)';
+          btnToId.style.color = '#ffffff';
+          btnToId.style.border = 'none';
+          btnToId.style.boxShadow = '0 6px 18px rgba(22,163,74,0.32)';
+          btnFull.style.background = '#f8fafc';
+          btnFull.style.color = '#334155';
+          btnFull.style.border = '1.5px solid #cbd5e1';
+          btnFull.style.boxShadow = 'none';
+          wrap.insertBefore(btnToId, btnFull);
+        }
+      }
+
+      modal.classList.remove('hidden');
+      modal.style.display = 'flex';
+    }
+
+    function dismissAutoIdDetectModal() {
+      window._pendingIdDetectPayload = null;
+      var modal = document.getElementById('idAutoDetectModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+      }
+    }
+
+    async function confirmAutoSwitchToIdMode() {
+      var payload = window._pendingIdDetectPayload;
+      dismissAutoIdDetectModal();
+      if (!payload) return;
+
+      var detectResult = payload.detectResult || {};
+      var imgList = payload.imageFiles || [];
+      var pdfList = payload.pdfFiles || [];
+      var isFullPage = (detectResult.layoutType === 'full_page');
+
+      // Prepare front (and optional back / same-page source) file BEFORE switching UI
+      var frontFile = null;
+      var autoBackFile = null;
+      var samePageBackSource = null;
+
+      if (imgList.length >= 1) {
+        frontFile = imgList[0];
+        if (imgList.length === 2) {
+          autoBackFile = imgList[1];
+        } else if (isFullPage) {
+          samePageBackSource = frontFile;
+        }
+      } else if (pdfList.length === 1) {
+        showProgress('Preparing ID Card Cropper...', 60);
+        frontFile = await renderPdfPage1HighResFile(pdfList[0]);
+        hideProgress();
+        if (!frontFile) {
+          alert('Could not convert PDF page to image for ID cropping. Continuing in full page mode.');
+          return;
+        }
+        samePageBackSource = frontFile;
+      }
+
+      if (!frontFile) return;
+
+      // Clear normal upload queue and reset flow step cleanly before entering ID Copy Wizard
+      selectedFiles = [];
+      window.allPreviewPages = [];
+      window.currentPreviewPageIndex = 0;
+      window.currentFlowStep = 1;
+
+      // Switch to ID Copy Wizard cleanly
+      startIdCopy();
+
+      // Queue automatic Back handling after Front crop
+      window._pendingAutoIdBackFile = autoBackFile || null;
+      window._pendingSamePageBackSource = (!autoBackFile && samePageBackSource) ? samePageBackSource : null;
+
+      // Load Front File immediately into ID Card Slot & open Cropper
+      idcLoadFileDirect(frontFile, 'front');
+    }
+
     function onFilesSelected(files, append) {
       if (!files || files.length === 0) return;
       if (!append) {
@@ -2458,6 +2746,30 @@
 
       showProgress('Loading documents...', 20);
 
+      // Kick off lightweight parallel ID Card Auto-Detection ONLY on fresh Step 1 upload of 1-2 files (same type)
+      var detectSessionId = ++window._idDetectSessionId;
+      var isHomogeneousSmall = (imageFiles.length >= 1 && pdfFiles.length === 0) || (pdfFiles.length === 1 && imageFiles.length === 0);
+      var shouldCheckId = (!append && window.currentFlowStep === 1 && fileArr.length >= 1 && fileArr.length <= 2 && isHomogeneousSmall);
+      var idDetectPromise = null;
+      var pdfDetectMeta = { canRender: false };
+
+      if (shouldCheckId && imageFiles.length >= 1) {
+        idDetectPromise = createDetectImageBlob(imageFiles[0]).then(function (imgInfo) {
+          if (!imgInfo || !imgInfo.blob) {
+            return callDetectIdCardApi({ fileName: imageFiles[0].name, isPdf: false });
+          }
+          return callDetectIdCardApi({
+            fileBlob: imgInfo.blob,
+            fileName: imageFiles[0].name,
+            mimetype: 'image/jpeg',
+            width: imgInfo.width,
+            height: imgInfo.height,
+            pageCount: 1,
+            isPdf: false
+          });
+        }).catch(function () { return { detected: false }; });
+      }
+
       var totalItems = imageFiles.length + pdfFiles.length;
       var completedItems = 0;
 
@@ -2479,6 +2791,14 @@
             }
           } else {
             goToStep(2);
+            if (shouldCheckId && idDetectPromise) {
+              idDetectPromise.then(function (res) {
+                if (detectSessionId !== window._idDetectSessionId) return;
+                if (res && res.detected && window.currentFlowStep === 2 && idcMode !== 'idcopy') {
+                  showAutoIdDetectModal(res, imageFiles, pdfFiles, pdfDetectMeta.canRender);
+                }
+              }).catch(function () {});
+            }
           }
         }
       }
@@ -2559,6 +2879,43 @@
                   var ctx = canvas.getContext('2d');
                   await page.render({ canvasContext: ctx, viewport: viewport }).promise;
                   var pageUrl = canvas.toDataURL('image/jpeg', 0.9);
+                  if (p === 1 && shouldCheckId && !idDetectPromise && pdfFiles.length === 1 && imageFiles.length === 0) {
+                    pdfDetectMeta.canRender = true;
+                    if (numPages <= 2) {
+                      (async function (pg, pgCanvas, pdfObj, vp) {
+                        idDetectPromise = (async function () {
+                          var textStr = '';
+                          try {
+                            var tc = await pg.getTextContent();
+                            if (tc && tc.items) textStr = tc.items.map(function (it) { return it.str || ''; }).join(' ');
+                          } catch (te) {}
+                          if (textStr && textStr.trim().length >= 25) {
+                            return await callDetectIdCardApi({
+                              fileName: pdfObj.name,
+                              mimetype: 'application/pdf',
+                              clientText: textStr,
+                              width: Math.round(vp.width),
+                              height: Math.round(vp.height),
+                              pageCount: numPages,
+                              isPdf: true
+                            });
+                          }
+                          var pgBlob = await new Promise(function (resBlob) {
+                            pgCanvas.toBlob(function (b) { resBlob(b); }, 'image/jpeg', 0.85);
+                          });
+                          return await callDetectIdCardApi({
+                            fileBlob: pgBlob,
+                            fileName: pdfObj.name,
+                            mimetype: 'image/jpeg',
+                            width: pgCanvas.width,
+                            height: pgCanvas.height,
+                            pageCount: numPages,
+                            isPdf: true
+                          });
+                        })();
+                      })(page, canvas, pdfFile, viewport);
+                    }
+                  }
                   orderedPages.push({
                     type: 'pdf',
                     url: pageUrl,
@@ -4288,6 +4645,7 @@
 
     function startIdCopy() {
       idcMode = 'idcopy';
+      idcClear();
       setIdModeDisplay();
       idcGoToStep(1);
     }
@@ -4300,7 +4658,7 @@
         idc.classList.add('hidden');
         idc.style.display = 'none';
       }
-      showStep('stepUpload');
+      goToStep(1);
     }
 
     function setIdModeDisplay() {
@@ -4475,6 +4833,8 @@
     }
 
     function idcResetSlots() {
+      window._pendingAutoIdBackFile = null;
+      window._pendingSamePageBackSource = null;
       idcFrontFile = null;
       idcBackFile = null;
       idcFrontCropped = null;
@@ -4508,9 +4868,8 @@
       idcUpdatePreview();
     }
 
-    function idcLoad(input, side) {
-      if (!input.files || !input.files[0]) return;
-      var f = input.files[0];
+    function idcLoadFileDirect(f, side) {
+      if (!f) return;
       if (side === 'front') {
         idcFrontFile = f;
         idcFrontCropped = null;
@@ -4548,7 +4907,13 @@
 
       // Launch crop modal directly with the original file object
       idcCropWithImg(side, f, f);
+    }
 
+    function idcLoad(input, side) {
+      if (!input.files || !input.files[0]) return;
+      var f = input.files[0];
+      if (side === 'back') window._pendingSamePageBackSource = null;
+      idcLoadFileDirect(f, side);
       input.value = '';
     }
 
@@ -4574,7 +4939,16 @@
 
             if (!croppedFile) {
               if (cap) cap.textContent = idcCurrent === 'front' ? 'Front side loaded (tap to crop)' : 'Back side loaded (tap to crop)';
-              if (idcCurrent === 'front') showIdcBackSidePrompt();
+              if (idcCurrent === 'front') {
+                if (window._pendingAutoIdBackFile) {
+                  var skipFrontBack = window._pendingAutoIdBackFile;
+                  window._pendingAutoIdBackFile = null;
+                  idcSetLayoutMode('both');
+                  idcLoadFileDirect(skipFrontBack, 'back');
+                } else {
+                  showIdcBackSidePrompt();
+                }
+              }
               return;
             }
 
@@ -4618,7 +4992,14 @@
 
             // 6. Navigation / Prompt Flow
             if (idcCurrent === 'front') {
-              showIdcBackSidePrompt();
+              if (window._pendingAutoIdBackFile) {
+                var autoBack = window._pendingAutoIdBackFile;
+                window._pendingAutoIdBackFile = null;
+                idcSetLayoutMode('both');
+                idcLoadFileDirect(autoBack, 'back');
+              } else {
+                showIdcBackSidePrompt();
+              }
             } else if (idcCurrent === 'back') {
               idcSetLayoutMode('both');
               idcGoToStep(3);
@@ -4644,11 +5025,27 @@
     }
 
     function showIdcBackSidePrompt() {
+      var sameBtn = document.getElementById('btnIdcUseSamePageBack');
+      if (sameBtn) {
+        sameBtn.style.display = window._pendingSamePageBackSource ? 'flex' : 'none';
+      }
       var modal = document.getElementById('idcBackSidePromptModal');
       if (modal) {
         modal.classList.remove('hidden');
         modal.style.display = 'flex';
       }
+    }
+
+    function idcPromptUseSamePageBack() {
+      hideIdcBackSidePrompt();
+      var srcFile = window._pendingSamePageBackSource;
+      window._pendingSamePageBackSource = null;
+      if (!srcFile) {
+        idcPromptUploadBack();
+        return;
+      }
+      idcSetLayoutMode('both');
+      idcLoadFileDirect(srcFile, 'back');
     }
 
     function hideIdcBackSidePrompt() {

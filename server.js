@@ -14,6 +14,7 @@ const zlib = require('zlib');
 const db = require('./db');
 const tracker = require('./printer-tracker');
 const combiner = require('./print-batch-combiner');
+const idDetector = require('./id-card-detector');
 
 const SUMATRA = path.join(__dirname, 'node_modules', 'pdf-to-printer', 'dist', 'SumatraPDF-3.4.6-32.exe');
 
@@ -681,6 +682,10 @@ const upload = multer({
   },
   limits: { fileSize: 100 * 1024 * 1024 }
 });
+const uploadDetectMem = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 }
+});
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -1063,6 +1068,28 @@ app.post('/api/upload', (req, res) => {
       res.status(500).json({ error: 'Server error: ' + err.message });
     }
   });
+});
+
+// Fast Aadhaar / PAN / Voter ID / Driving License auto-detection (no disk clutter)
+app.post('/api/detect-id-card', uploadDetectMem.single('file'), async (req, res) => {
+  try {
+    const file = req.file;
+    const body = req.body || {};
+    const result = await idDetector.detectIdCard({
+      buffer: file ? file.buffer : null,
+      fileName: body.fileName || (file ? file.originalname : ''),
+      mimetype: body.mimetype || (file ? file.mimetype : ''),
+      clientText: body.clientText || '',
+      width: body.width || 0,
+      height: body.height || 0,
+      pageCount: body.pageCount || 1,
+      isPdf: body.isPdf === '1' || body.isPdf === true || body.isPdf === 'true'
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[ID-DETECT] error:', err.message);
+    res.json({ detected: false, reason: 'detector_error' });
+  }
 });
 
 app.get('/api/orders/:id', (req, res) => {

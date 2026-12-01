@@ -1,0 +1,378 @@
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const zlib = require('zlib');
+const { execFile } = require('child_process');
+const pdfParse = require('pdf-parse');
+
+function fallbackExtractTextFromPdfStreams(buffer) {
+  const raw = buffer.toString('latin1');
+  const out = [];
+  const inflatedChunks = [raw];
+  let searchPos = 0;
+
+  while (true) {
+    const startIdx = raw.indexOf('stream', searchPos);
+    if (startIdx === -1) break;
+    // Skip 'endstream' and identifiers ending with 'stream'
+    if (startIdx >= 1 && /[A-Za-z0-9]/.test(raw[startIdx - 1])) {
+      searchPos = startIdx + 6;
+      continue;
+    }
+    let bodyStart = startIdx + 6;
+    if (raw[bodyStart] === '\r' && raw[bodyStart + 1] === '\n') bodyStart += 2;
+    else if (raw[bodyStart] === '\n' || raw[bodyStart] === '\r') bodyStart += 1;
+    else {
+      searchPos = startIdx + 6;
+      continue;
+    }
+
+    const endIdx = raw.indexOf('endstream', bodyStart);
+    if (endIdx === -1) break;
+    searchPos = endIdx + 9;
+
+    const chunk = buffer.subarray(bodyStart, endIdx);
+    let txt = '';
+    try {
+      txt = zlib.inflateSync(chunk).toString('latin1');
+    } catch (e) {
+      // Trim trailing newline if needed for inflate
+      try {
+        txt = zlib.inflateSync(chunk.subarray(0, Math.max(0, chunk.length - 1))).toString('latin1');
+      } catch (e2) {
+        txt = chunk.toString('latin1');
+      }
+    }
+    inflatedChunks.push(txt);
+
+    // 1. Extract literal strings (...) inside text blocks / general streams
+    const litMatches = txt.match(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g);
+    if (litMatches) {
+      for (const m of litMatches) {
+        const inner = m.slice(1, -1).replace(/\\([()\\])/g, '$1');
+        if (/[a-zA-Z0-9]{2,}/.test(inner) && !/^D:\d{8}/.test(inner)) out.push(inner);
+      }
+    }
+
+    // 2. Extract hex strings <...> inside BT ... ET text objects (used by pdf-lib StandardFonts)
+    const btBlocks = txt.match(/\bBT\b[\s\S]*?\bET\b/g);
+    if (btBlocks) {
+      for (const block of btBlocks) {
+        const hexMatches = block.match(/<([0-9A-Fa-f]{4,})>/g);
+        if (hexMatches) {
+          for (const hm of hexMatches) {
+            const hex = hm.slice(1, -1);
+            let decoded = '';
+            // Handle UTF-16BE if FEFF prefix or null-padded bytes, else 1-byte WinAnsi/ASCII
+            if (hex.startsWith('FEFF') && hex.length % 4 === 0) {
+              for (let i = 4; i < hex.length; i += 4) {
+                const code = parseInt(hex.slice(i, i + 4), 16);
+                if (code >= 32 && code < 65535) decoded += String.fromCharCode(code);
+              }
+            } else {
+              for (let i = 0; i < hex.length; i += 2) {
+                const code = parseInt(hex.slice(i, i + 2), 16);
+                if (code >= 32 && code <= 126) decoded += String.fromCharCode(code);
+              }
+            }
+            if (/[a-zA-Z0-9]{2,}/.test(decoded)) out.push(decoded);
+          }
+        }
+      }
+    }
+  }
+
+  const combinedMeta = inflatedChunks.join('\n');
+  const pageMatches = combinedMeta.match(/\/Type\s*\/Page(?![A-Za-z])/g);
+  return {
+    text: out.join(' '),
+    pageCount: pageMatches ? Math.max(1, pageMatches.length) : 1
+  };
+}
+
+function execFileAsync(cmd, args, timeoutMs = 6000) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { windowsHide: true, timeout: timeoutMs, maxBuffer: 5 * 1024 * 1024 }, (err, stdout, stderr) => {
+      resolve({ err, stdout: stdout || '', stderr: stderr || '' });
+    });
+  });
+}
+
+const NON_ID_DOCUMENT_TERMS = [
+  'certificate of', 'bonafide', 'transfer certificate', 'leaving certificate',
+  'income certificate', 'caste certificate', 'nationality and domicile',
+  'marksheet', 'mark sheet', 'statement of marks', 'grade card',
+  'application form', 'admission form', 'registration form', 'examination form',
+  'hall ticket', 'admit card', 'tax invoice', 'fee receipt', 'salary slip',
+  'curriculum vitae', 'resume', 'affidavit', 'declaration form', 'rent agreement',
+  'bank statement', 'passbook', 'semester', 'cgpa', 'sgpa', 'syllabus'
+];
+
+const AADHAAR_FILENAME_RE = /(aadhar|aadhaar|eaadhaar|e_aadhaar|e-aadhaar|uidai)/i;
+const PAN_FILENAME_RE = /((^|[^a-z])pan([^a-z]|$)|pancard|pan_card|pan-card|epancard|e_pan)/i;
+const VOTER_FILENAME_RE = /(voter|epic_card|voterid|voter_id)/i;
+const DL_FILENAME_RE = /(driving.?licen[cs]e|(^|[^a-z])dl([^a-z]|$))/i;
+
+const AADHAAR_NUM_RE = /\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b/;
+const PAN_NUM_RE = /\b[A-Z]{5}\d{4}[A-Z]\b/;
+const EPIC_NUM_RE = /\b[A-Z]{3}\d{7}\b/;
+
+/**
+ * Classifies extracted text + metadata into ID card type and layout ('card' vs 'full_page').
+ */
+function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, pageCount = 1, isPdf = false }) {
+  const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
+  const lower = cleanText.toLowerCase();
+  const lowerName = String(fileName || '').toLowerCase();
+  const words = cleanText ? cleanText.split(/\s+/).filter(Boolean) : [];
+  const wordCount = words.length;
+
+  // Multi-page documents (>2 pages) are regular documents, not ID cards
+  if (pageCount > 2) {
+    return { detected: false, reason: 'multi_page_document' };
+  }
+
+  // Filename keyword signals
+  const cleanLowerName = lowerName.replace(/[_-]+/g, ' ');
+  const nameHasAadhaar = AADHAAR_FILENAME_RE.test(lowerName);
+  const nameHasPan = PAN_FILENAME_RE.test(lowerName);
+  const nameHasVoter = VOTER_FILENAME_RE.test(lowerName);
+  const nameHasDl = DL_FILENAME_RE.test(lowerName);
+
+  const hasAadhaarNum = AADHAAR_NUM_RE.test(cleanText);
+  const hasGovtIndia = lower.includes('government of india') || lower.includes('govt. of india') || lower.includes('govt of india');
+  const hasPanNum = PAN_NUM_RE.test(cleanText.toUpperCase());
+
+  // Suppress false positives for forms, certificates, marksheets, invoices, resumes, etc.
+  const combinedForNonId = lower + ' ' + cleanLowerName;
+  const nonIdMatchCount = NON_ID_DOCUMENT_TERMS.filter(t => combinedForNonId.includes(t)).length;
+  if (nonIdMatchCount >= 1) {
+    return { detected: false, reason: 'non_id_document_keyword' };
+  }
+
+  // Strong official card / letter markers (requires genuine issuer or card traits, not bare word mention)
+  const hasUidaiStrong = (
+    lower.includes('unique identification authority') ||
+    lower.includes('uidai') ||
+    lower.includes('help@uidai') ||
+    lower.includes('myaadhaar') ||
+    lower.includes('mera aadhaar') ||
+    ((lower.includes('aadhaar') || lower.includes('aadhar')) && (
+      hasAadhaarNum || hasGovtIndia || lower.includes('bharat sarkar') ||
+      lower.includes('enrolment no') || lower.includes('enrollment no') || lower.includes('1947')
+    ))
+  );
+  const hasPanStrong = (
+    lower.includes('income tax department') ||
+    lower.includes('permanent account number')
+  );
+  const hasVoterStrong = (
+    lower.includes('election commission of india') ||
+    lower.includes('elector photo identity') ||
+    (lower.includes('identity card') && lower.includes('elector'))
+  );
+  const hasDlStrong = (
+    lower.includes('driving licence') ||
+    lower.includes('driving license') ||
+    lower.includes('indian union driving')
+  );
+
+  let cardType = null;
+  let cardLabel = '';
+  let confidence = 'none';
+
+  const hasAadhaarTraits = (
+    lower.includes('dob') ||
+    lower.includes('year of birth') ||
+    lower.includes('male') ||
+    lower.includes('female') ||
+    lower.includes('address') ||
+    lower.includes('vid') ||
+    lower.includes('1947') ||
+    lower.includes('bharat sarkar')
+  );
+
+  if (hasUidaiStrong || (hasAadhaarNum && (hasGovtIndia || hasAadhaarTraits)) || (nameHasAadhaar && (hasAadhaarNum || hasAadhaarTraits || wordCount < 35))) {
+    cardType = 'aadhaar';
+    cardLabel = 'Aadhaar Card';
+    confidence = hasUidaiStrong || hasAadhaarNum ? 'high' : 'medium';
+  } else if (hasPanStrong || (hasPanNum && (hasGovtIndia || lower.includes('father') || lower.includes('signature') || nameHasPan)) || (nameHasPan && wordCount < 35)) {
+    cardType = 'pan';
+    cardLabel = 'PAN Card';
+    confidence = hasPanStrong || hasPanNum ? 'high' : 'medium';
+  } else if (hasVoterStrong || (EPIC_NUM_RE.test(cleanText.toUpperCase()) && (lower.includes('voter') || lower.includes('elector') || nameHasVoter)) || (nameHasVoter && wordCount < 35)) {
+    cardType = 'voter_id';
+    cardLabel = 'Voter ID Card';
+    confidence = hasVoterStrong ? 'high' : 'medium';
+  } else if (hasDlStrong || (lower.includes('authorisation to drive') || (nameHasDl && wordCount < 35))) {
+    cardType = 'driving_license';
+    cardLabel = 'Driving License';
+    confidence = hasDlStrong ? 'high' : 'medium';
+  }
+
+  if (!cardType) {
+    return { detected: false, reason: 'no_id_match' };
+  }
+
+  // Decide 'full_page' vs 'card'
+  let layoutType = 'card';
+  const ratio = (width > 0 && height > 0) ? (width / height) : 0;
+  const isPortrait = ratio > 0 && ratio < 0.85;
+
+  const fullPageLetterCues = [
+    'enrolment no', 'enrollment no', 'information', 'download date',
+    'issue date', 'your aadhaar no', 'digitally signed', 'congratulations',
+    'to,', 'instructions', 'cut here', 'acknowledgement', 'pan allotment',
+    'aadhaar generation', 'letter'
+  ];
+  const letterCueCount = fullPageLetterCues.filter(c => lower.includes(c)).length;
+  const hasBothFrontAndBack = (
+    (lower.includes('dob') || lower.includes('male') || lower.includes('female')) &&
+    (lower.includes('address') || lower.includes('1947') || lower.includes('help@uidai'))
+  );
+
+  if (isPdf) {
+    // Official e-Aadhaar / e-PAN PDFs are full A4 pages unless very sparse cut card
+    if (letterCueCount >= 1 || wordCount >= 35 || (hasBothFrontAndBack && wordCount >= 25)) {
+      layoutType = 'full_page';
+    } else if (cardType === 'aadhaar' && (nameHasAadhaar || lower.includes('eaadhaar') || pageCount === 1 && ratio > 0 && ratio < 0.85 && wordCount >= 20)) {
+      layoutType = 'full_page';
+    }
+  } else {
+    // Image: full page A4 letter or pre-combined A4 sheet vs single card photo
+    if (letterCueCount >= 2 || (isPortrait && wordCount >= 55) || (isPortrait && hasBothFrontAndBack && wordCount >= 35)) {
+      layoutType = 'full_page';
+    }
+  }
+
+  return {
+    detected: true,
+    cardType,
+    cardLabel,
+    layoutType,
+    confidence,
+    wordCount
+  };
+}
+
+/**
+ * Extracts text using pdf-parse (for PDF) or Tesseract CLI (for Image / scanned PDF) when available.
+ */
+async function extractTextFromBuffer(buffer, fileName, mimetype) {
+  const ext = path.extname(fileName || '').toLowerCase();
+  const isPdf = ext === '.pdf' || mimetype === 'application/pdf';
+  let extractedText = '';
+  let pageCount = 1;
+
+  // On Linux/VPS, prefer native poppler pdfinfo + pdftotext (fast, handles modern PDF 1.5/1.7 & UIDAI e-Aadhaar)
+  if (isPdf && buffer && buffer.length > 0 && process.platform !== 'win32') {
+    const tmpDir = os.tmpdir();
+    const uid = 'idpdf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    const pdfTmp = path.join(tmpDir, uid + '.pdf');
+    const imgPrefix = path.join(tmpDir, uid + '_pg');
+    const tmpFiles = [pdfTmp];
+    try {
+      fs.writeFileSync(pdfTmp, buffer);
+      const infoRes = await execFileAsync('pdfinfo', [pdfTmp], 3000);
+      const mPages = (infoRes.stdout || '').match(/Pages:\s+(\d+)/i);
+      if (mPages) pageCount = parseInt(mPages[1], 10) || 1;
+      if (pageCount > 2) {
+        return { text: '', pageCount, isPdf: true };
+      }
+
+      const txtRes = await execFileAsync('pdftotext', ['-f', '1', '-l', '2', pdfTmp, '-'], 4000);
+      if (txtRes.stdout && txtRes.stdout.trim().length >= 25) {
+        return { text: txtRes.stdout, pageCount, isPdf: true };
+      }
+
+      // Scanned PDF (image-only PDF): render page 1 and run tesseract OCR
+      await execFileAsync('pdftoppm', ['-png', '-r', '130', '-f', '1', '-l', '1', pdfTmp, imgPrefix], 6000);
+      const generated = fs.existsSync(imgPrefix + '-1.png') ? (imgPrefix + '-1.png') : (fs.existsSync(imgPrefix + '-01.png') ? (imgPrefix + '-01.png') : null);
+      if (generated) {
+        tmpFiles.push(generated);
+        const res = await execFileAsync('tesseract', [generated, 'stdout', '--psm', '6'], 5000);
+        if (res.stdout && res.stdout.trim().length > 0) {
+          return { text: res.stdout, pageCount, isPdf: true };
+        }
+      }
+    } catch (e) {
+    } finally {
+      for (const tf of tmpFiles) {
+        try { if (fs.existsSync(tf)) fs.unlinkSync(tf); } catch (err) {}
+      }
+    }
+  }
+
+  if (isPdf && buffer && buffer.length > 0) {
+    try {
+      const cleanBuf = Buffer.alloc(buffer.length);
+      cleanBuf.set(buffer);
+      const data = await pdfParse(cleanBuf);
+      extractedText = (data && data.text) ? data.text : '';
+      pageCount = (data && data.numpages) ? data.numpages : 1;
+      if (extractedText.trim().length >= 25 || pageCount > 2) {
+        return { text: extractedText, pageCount, isPdf: true };
+      }
+    } catch (e) {}
+
+    // Pure-JS compressed stream text fallback (handles PDF 1.5/1.7 when pdf-parse v1 fails)
+    try {
+      const fb = fallbackExtractTextFromPdfStreams(buffer);
+      if (fb.text && fb.text.trim().length > extractedText.trim().length) {
+        extractedText = fb.text;
+        pageCount = fb.pageCount || pageCount;
+      }
+    } catch (e) {}
+    return { text: extractedText, pageCount, isPdf: true };
+  }
+
+  // Image OCR via Tesseract on Linux/VPS
+  if (buffer && buffer.length > 0 && process.platform !== 'win32') {
+    const tmpDir = os.tmpdir();
+    const uid = 'idimg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    const imgExt = ['.png', '.jpg', '.jpeg', '.webp', '.bmp'].includes(ext) ? ext : '.jpg';
+    const imgTmp = path.join(tmpDir, uid + imgExt);
+    try {
+      fs.writeFileSync(imgTmp, buffer);
+      const res = await execFileAsync('tesseract', [imgTmp, 'stdout', '--psm', '6'], 5000);
+      if (res.stdout && res.stdout.trim().length > 0) {
+        extractedText = res.stdout;
+      }
+    } catch (e) {
+    } finally {
+      try { if (fs.existsSync(imgTmp)) fs.unlinkSync(imgTmp); } catch (err) {}
+    }
+  }
+
+  return { text: extractedText, pageCount, isPdf };
+}
+
+async function detectIdCard({ buffer = null, fileName = '', mimetype = '', clientText = '', width = 0, height = 0, pageCount = 1, isPdf = false }) {
+  let text = clientText || '';
+  let resolvedPages = parseInt(pageCount, 10) || 1;
+  let resolvedIsPdf = !!isPdf || path.extname(fileName || '').toLowerCase() === '.pdf' || mimetype === 'application/pdf';
+
+  if (!text || text.trim().length < 20) {
+    if (buffer && buffer.length > 0) {
+      const extRes = await extractTextFromBuffer(buffer, fileName, mimetype);
+      if (extRes.text) text = (text ? text + ' ' : '') + extRes.text;
+      if (extRes.pageCount) resolvedPages = extRes.pageCount;
+      resolvedIsPdf = extRes.isPdf;
+    }
+  }
+
+  return classifyIdDocument({
+    text,
+    fileName,
+    width: parseInt(width, 10) || 0,
+    height: parseInt(height, 10) || 0,
+    pageCount: resolvedPages,
+    isPdf: resolvedIsPdf
+  });
+}
+
+module.exports = {
+  classifyIdDocument,
+  detectIdCard,
+  extractTextFromBuffer
+};
