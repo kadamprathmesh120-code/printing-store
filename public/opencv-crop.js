@@ -1972,7 +1972,9 @@ function openModal(image, idCopy, callback, originalFile) {
 
     var cropBtn = document.getElementById('ocvCropBtn');
     if (cropBtn) {
-      cropBtn.innerHTML = isIdCopyMode ? '✓ Crop &amp; Done' : 'Next: Color Change ➔';
+      cropBtn.disabled = false;
+      cropBtn.style.background = '#16a34a';
+      cropBtn.innerHTML = '✓ Crop &amp; Done';
     }
 
     var filterBtns = document.querySelectorAll('.ocv-filter-btn');
@@ -2079,13 +2081,13 @@ function createModalHTML() {
       '<div id="ocvCropContainer" style="border-radius:10px;overflow:hidden;background:transparent;position:relative;touch-action:none;display:flex;justify-content:center;align-items:center;margin:0 auto;">' +
         '<canvas id="ocvCropCanvas" style="display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.3);"></canvas>' +
       '</div>' +
-      '<div id="ocvMagicRecBanner" style="' + (isId ? 'display:none;' : '') + 'background:rgba(22,163,74,0.16);border:1.5px solid #16a34a;border-radius:10px;padding:8px 12px;margin:8px 0;align-items:center;justify-content:space-between;color:#22c55e;font-size:0.76rem;font-weight:700;box-shadow:0 0 12px rgba(22,163,74,0.2);">' +
-        '<span>⭐ Recommended: Use <strong>HD QUALITY</strong> in next step for crystal clear HD text &amp; pure white paper!</span>' +
-        '<span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:6px;font-size:0.65rem;font-weight:800;white-space:nowrap;margin-left:6px;">BEST PRINT</span>' +
+      '<div id="ocvMagicRecBanner" style="' + (isId ? 'display:none;' : '') + 'background:rgba(22,163,74,0.16);border:1.5px solid #16a34a;border-radius:10px;padding:7px 11px;margin:8px 0;align-items:center;justify-content:space-between;color:#22c55e;font-size:0.74rem;font-weight:700;box-shadow:0 0 12px rgba(22,163,74,0.2);">' +
+        '<span>✨ Crop ke baad <strong>HD QUALITY</strong> auto-apply hoga (Original option agle screen par hai)</span>' +
+        '<span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:6px;font-size:0.65rem;font-weight:800;white-space:nowrap;margin-left:6px;">AUTO HD</span>' +
       '</div>' +
       '<div style="display:flex;gap:10px;padding:8px 4px 4px;">' +
         '<button onclick="OCV_CROP.cancel()" class="ocv-btn ocv-cancel" style="flex:0.4;background:#475569;padding:10px 14px;border-radius:10px;">Cancel</button>' +
-        '<button id="ocvCropBtn" onclick="OCV_CROP.showPreview()" class="ocv-btn ocv-crop-btn" style="flex:1;background:#2563eb;padding:10px 14px;font-weight:700;font-size:1.05em;border-radius:10px;">' + (isId ? '✓ Crop &amp; Done' : 'Next: Color Change ➔') + '</button>' +
+        '<button id="ocvCropBtn" onclick="OCV_CROP.cropDirect()" class="ocv-btn ocv-crop-btn" style="flex:1;background:#16a34a;padding:10px 14px;font-weight:700;font-size:1.05em;border-radius:10px;">✓ Crop &amp; Done</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(div);
@@ -2521,21 +2523,44 @@ function hypot(t1, t2) {
   return Math.sqrt(dx*dx + dy*dy);
 }
 
-// ---------- Direct crop (no preview modal) ----------
+// ---------- Direct crop (instant crop + auto HD without extra popups) ----------
+function canvasToBlobAsync(canvas, mimeType, quality) {
+  return new Promise(function(resolve) {
+    try {
+      canvas.toBlob(function(blob) { resolve(blob || null); }, mimeType, quality);
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
 function cropDirect() {
   if (!sourceImage || !currentCallback || corners.length !== 4) return;
 
+  var cropBtn = document.getElementById('ocvCropBtn');
+  if (cropBtn) {
+    cropBtn.disabled = true;
+    cropBtn.innerHTML = '✂️ Cropping...';
+  }
+
   var imgW = sourceImage.width, imgH = sourceImage.height;
 
-  // Convert canvas-space corners to original image space
+  // Convert canvas-space corners to original image space and clamp safely inside bounds
   var origCorners = corners.map(function(c) {
-    return canvasToImage(c.x, c.y);
+    var pt = canvasToImage(c.x, c.y);
+    return {
+      x: clamp(pt.x, 0, Math.max(0, imgW - 1)),
+      y: clamp(pt.y, 0, Math.max(0, imgH - 1))
+    };
   });
 
   // Calculate output dimensions in original image space
   var cw = Math.max(distance(origCorners[0], origCorners[1]), distance(origCorners[3], origCorners[2]));
   var ch = Math.max(distance(origCorners[0], origCorners[3]), distance(origCorners[1], origCorners[2]));
-  if (cw < 10 || ch < 10) return;
+  if (cw < 10 || ch < 10) {
+    if (cropBtn) { cropBtn.disabled = false; cropBtn.innerHTML = '✓ Crop &amp; Done'; }
+    return;
+  }
 
   var outW = Math.round(cw), outH = Math.round(ch);
   if (isIdCopyMode) {
@@ -2546,62 +2571,102 @@ function cropDirect() {
       outW = 1275;
       outH = 2031;
     }
-  }
-
-  // Get original image pixel data
-  var tempCanvas = document.createElement('canvas');
-  tempCanvas.width = imgW;
-  tempCanvas.height = imgH;
-  var tempCtx = tempCanvas.getContext('2d');
-  tempCtx.drawImage(sourceImage, 0, 0);
-  var srcData = tempCtx.getImageData(0, 0, imgW, imgH).data;
-
-  // Apply perspective correction at full resolution
-  var fullData = applyPerspective(srcData, imgW, imgH, origCorners, outW, outH);
-
-  // Create output canvas
-  var finalCanvas = document.createElement('canvas');
-  finalCanvas.width = outW;
-  finalCanvas.height = outH;
-  var fCtx = finalCanvas.getContext('2d');
-  fCtx.imageSmoothingQuality = 'high';
-
-  var imageData = fCtx.createImageData(outW, outH);
-  imageData.data.set(fullData);
-  fCtx.putImageData(imageData, 0, 0);
-
-  // Apply selected filter
-  applyFilter(fCtx, outW, outH, selectedFilter);
-
-  // Export
-  var outType = 'image/png';
-  var outQuality2 = undefined;
-  var ext = '.png';
-  if (_originalFileRef && _originalFileRef.name) {
-    var origExt = _originalFileRef.name.split('.').pop().toLowerCase();
-    if (origExt === 'jpg' || origExt === 'jpeg') {
-      outType = 'image/jpeg';
-      outQuality2 = 0.98;
-      ext = '.jpg';
-    }
-  }
-
-  fCtx.canvas.toBlob(function(blob) {
-    if (!blob) return;
-    var baseName = 'cropped_' + Date.now();
-    if (_originalFileRef && _originalFileRef.name) {
-      var lastDot = _originalFileRef.name.lastIndexOf('.');
-      if (lastDot !== -1) {
-        baseName = 'cropped_' + _originalFileRef.name.substring(0, lastDot);
+  } else {
+    // Cap max dimension at 1800px so mobile warp + JPEG export finishes in <300ms with crisp 200+ DPI print quality
+    var maxCropDim = 1800;
+    if (outW > maxCropDim || outH > maxCropDim) {
+      if (outW >= outH) {
+        outH = Math.max(10, Math.round(outH * maxCropDim / outW));
+        outW = maxCropDim;
       } else {
-        baseName = 'cropped_' + _originalFileRef.name;
+        outW = Math.max(10, Math.round(outW * maxCropDim / outH));
+        outH = maxCropDim;
       }
     }
-    var fileName = baseName + ext;
-    var file = new File([blob], fileName, { type: outType });
-    currentCallback(file, selectedFilter);
-    closeModal();
-  }, outType, outQuality2);
+  }
+
+  // Defer 16ms so the "Cropping..." button state paints immediately on mobile
+  setTimeout(async function() {
+    try {
+      // Get original image pixel data
+      var tempCanvas = document.createElement('canvas');
+      tempCanvas.width = imgW;
+      tempCanvas.height = imgH;
+      var tempCtx = tempCanvas.getContext('2d');
+      tempCtx.drawImage(sourceImage, 0, 0);
+      var srcData = tempCtx.getImageData(0, 0, imgW, imgH).data;
+
+      // Apply perspective correction strictly inside selected green corners
+      var fullData = applyPerspective(srcData, imgW, imgH, origCorners, outW, outH);
+
+      // Clean cropped canvas (NO filter applied yet)
+      var finalCanvas = document.createElement('canvas');
+      finalCanvas.width = outW;
+      finalCanvas.height = outH;
+      var fCtx = finalCanvas.getContext('2d');
+      fCtx.imageSmoothingQuality = 'high';
+
+      var imageData = fCtx.createImageData(outW, outH);
+      imageData.data.set(fullData);
+      fCtx.putImageData(imageData, 0, 0);
+
+      var baseName = 'cropped_' + Date.now();
+      if (_originalFileRef && _originalFileRef.name) {
+        var lastDot = _originalFileRef.name.lastIndexOf('.');
+        var cleanRaw = (lastDot !== -1) ? _originalFileRef.name.substring(0, lastDot) : _originalFileRef.name;
+        cleanRaw = cleanRaw.replace(/^(cropped_)+/, '');
+        baseName = 'cropped_' + cleanRaw;
+      }
+
+      if (isIdCopyMode) {
+        // ID Copy mode: preserve PNG export + direct filter behavior
+        applyFilter(fCtx, outW, outH, selectedFilter);
+        var idBlob = await canvasToBlobAsync(finalCanvas, 'image/png');
+        if (!idBlob) throw new Error('Failed to encode cropped ID image');
+        var idFile = new File([idBlob], baseName + '.png', { type: 'image/png' });
+        var cbId = currentCallback;
+        closeModal();
+        cbId(idFile, selectedFilter);
+        return;
+      }
+
+      // Standard Document mode: build BOTH clean cropped Original AND cropped HD QUALITY (Magic Color)
+      var magicDim = 1400;
+      var mw = outW, mh = outH;
+      if (mw > magicDim || mh > magicDim) {
+        if (mw >= mh) { mh = Math.max(10, Math.round(mh * magicDim / mw)); mw = magicDim; }
+        else { mw = Math.max(10, Math.round(mw * magicDim / mh)); mh = magicDim; }
+      }
+      var magicCanvas = document.createElement('canvas');
+      magicCanvas.width = mw;
+      magicCanvas.height = mh;
+      var mCtx = magicCanvas.getContext('2d');
+      mCtx.imageSmoothingQuality = 'high';
+      mCtx.drawImage(finalCanvas, 0, 0, mw, mh);
+      applyFilter(mCtx, mw, mh, 'magic');
+
+      var origPromise = canvasToBlobAsync(finalCanvas, 'image/jpeg', 0.96);
+      var magicPromise = canvasToBlobAsync(magicCanvas, 'image/jpeg', 0.96);
+      var results = await Promise.all([origPromise, magicPromise]);
+      var origBlob = results[0] || results[1];
+      var magicBlob = results[1] || results[0];
+      if (!origBlob) throw new Error('Failed to encode cropped image');
+
+      var origFile = new File([origBlob], baseName + '.jpg', { type: 'image/jpeg' });
+      var magicFile = new File([magicBlob], baseName + '_hd.jpg', { type: 'image/jpeg' });
+      magicFile.isMagicEnhanced = true;
+
+      var cbStd = currentCallback;
+      cbStd(origFile, 'magic', magicFile);
+      closeModal();
+    } catch (err) {
+      console.error('[OCV] cropDirect error:', err);
+      if (cropBtn) {
+        cropBtn.disabled = false;
+        cropBtn.innerHTML = '✓ Crop &amp; Done';
+      }
+    }
+  }, 16);
 }
 
 // ---------- Refresh preview when filter changes ----------
@@ -2654,12 +2719,14 @@ return {
   },
 
   noCrop: function() {
-    if (!canvasEl) return;
+    if (!canvasEl || !sourceImage) return;
+    var iw = sourceImage.naturalWidth || sourceImage.width || 800;
+    var ih = sourceImage.naturalHeight || sourceImage.height || 600;
     corners = [
-      { x: 0, y: 0 },
-      { x: canvasEl.width, y: 0 },
-      { x: canvasEl.width, y: canvasEl.height },
-      { x: 0, y: canvasEl.height }
+      imageToCanvas(0, 0),
+      imageToCanvas(iw, 0),
+      imageToCanvas(iw, ih),
+      imageToCanvas(0, ih)
     ];
     renderCrop();
   },
@@ -2733,7 +2800,7 @@ return {
   },
 
   showPreview: function() {
-    showPreview();
+    cropDirect();
   },
 
   commitCrop: function() {
