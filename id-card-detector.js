@@ -260,15 +260,13 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
   );
 
   if (isPdf) {
-    // Official e-Aadhaar / e-PAN PDFs are full A4 pages unless very sparse cut card
-    if (letterCueCount >= 1 || wordCount >= 35 || (hasBothFrontAndBack && wordCount >= 25)) {
-      layoutType = 'full_page';
-    } else if (cardType === 'aadhaar' && (nameHasAadhaar || lower.includes('eaadhaar') || pageCount === 1 && ratio > 0 && ratio < 0.85 && wordCount >= 20)) {
+    // Official e-Aadhaar / e-PAN PDFs are full A4 pages unless tiny single cut card
+    if (letterCueCount >= 1 || wordCount >= 25 || hasBothFrontAndBack || (cardType === 'aadhaar' && (nameHasAadhaar || lower.includes('eaadhaar') || isPortrait))) {
       layoutType = 'full_page';
     }
   } else {
-    // Image: full page A4 letter or pre-combined A4 sheet vs single card photo
-    if (letterCueCount >= 2 || (isPortrait && wordCount >= 55) || (isPortrait && hasBothFrontAndBack && wordCount >= 35)) {
+    // Image: full page A4 letter or pre-combined Front+Back sheet vs single card photo
+    if (letterCueCount >= 2 || (isPortrait && letterCueCount >= 1) || (isPortrait && wordCount >= 45) || hasBothFrontAndBack) {
       layoutType = 'full_page';
     }
   }

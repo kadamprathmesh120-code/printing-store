@@ -2580,10 +2580,10 @@
     }
 
     function showAutoIdDetectModal(detectResult, imageFiles, pdfFiles, pdfCanRender) {
+      if (!detectResult || !detectResult.detected || detectResult.layoutType === 'full_page') return;
       var modal = document.getElementById('idAutoDetectModal');
       if (!modal) return;
       var cardLabel = detectResult.cardLabel || 'ID Card';
-      var isFullPage = (detectResult.layoutType === 'full_page');
       var hasTwoImages = (imageFiles.length === 2 && pdfFiles.length === 0);
       var singlePdf = (pdfFiles.length === 1 && imageFiles.length === 0);
 
@@ -2605,58 +2605,30 @@
       var btnFullText = document.getElementById('btnIdDetectKeepFullPageText');
       var wrap = document.getElementById('idDetectBtnsWrap');
 
-      if (badgeEl) {
-        badgeEl.textContent = isFullPage ? ('📄 Full Page ' + cardLabel + ' Detected') : ('🪪 ' + cardLabel + ' Detected');
-      }
+      if (badgeEl) badgeEl.textContent = '🪪 ' + cardLabel + ' Detected';
 
-      if (isFullPage) {
-        if (titleEl) titleEl.textContent = 'Full Page ' + cardLabel + ' — Kaise Print Karein?';
-        if (subEl) subEl.textContent = 'Yeh poora A4 ' + cardLabel + ' letter hai. Poora page print karna hai, ya sirf card kaat kar ID size (Front + Back 1 page) banana hai?';
-        if (btnFullText) btnFullText.textContent = 'Poora Full A4 Page Print Karo (Recommended)';
-        if (btnToIdText) btnToIdText.textContent = 'Sirf Card Kaat Kar ID Size (110×69 mm) Banao';
-        if (btnFull && btnToId && wrap) {
-          btnFull.style.background = 'linear-gradient(135deg,#16a34a,#15803d)';
-          btnFull.style.color = '#ffffff';
-          btnFull.style.border = 'none';
-          btnFull.style.boxShadow = '0 6px 18px rgba(22,163,74,0.3)';
-          btnToId.style.background = '#eff6ff';
-          btnToId.style.color = '#1d4ed8';
-          btnToId.style.border = '1.5px solid #93c5fd';
-          btnToId.style.boxShadow = 'none';
-          wrap.insertBefore(btnFull, btnToId);
-        }
-      } else if (hasTwoImages) {
+      if (hasTwoImages) {
         if (titleEl) titleEl.textContent = '2 Photos — Front + Back ID Mode me Print Karein?';
         if (subEl) subEl.textContent = cardLabel + ' ke Front aur Back photos mile hain. ID Card Mode me dono 1 hi A4 page par sahi ID size me print honge!';
         if (btnToIdText) btnToIdText.textContent = 'Haan, Front + Back ID Mode me Jao (Recommended)';
         if (btnFullText) btnFullText.textContent = 'Nahi, Alag-Alag Full A4 Page par Rakho';
-        if (btnFull && btnToId && wrap) {
-          btnToId.style.background = 'linear-gradient(135deg,#16a34a,#15803d)';
-          btnToId.style.color = '#ffffff';
-          btnToId.style.border = 'none';
-          btnToId.style.boxShadow = '0 6px 18px rgba(22,163,74,0.32)';
-          btnFull.style.background = '#f8fafc';
-          btnFull.style.color = '#334155';
-          btnFull.style.border = '1.5px solid #cbd5e1';
-          btnFull.style.boxShadow = 'none';
-          wrap.insertBefore(btnToId, btnFull);
-        }
       } else {
         if (titleEl) titleEl.textContent = cardLabel + ' — ID Card Mode me Print Karein?';
         if (subEl) subEl.textContent = 'Normal upload me yeh poore A4 page par bada print hoga. ID Card Mode me asli card size (110×69 mm) aur Back side add kar sakte hain!';
         if (btnToIdText) btnToIdText.textContent = 'Haan, ID Card Mode me Jao (Recommended)';
         if (btnFullText) btnFullText.textContent = 'Nahi, Full A4 Page par hi Print Karo';
-        if (btnFull && btnToId && wrap) {
-          btnToId.style.background = 'linear-gradient(135deg,#16a34a,#15803d)';
-          btnToId.style.color = '#ffffff';
-          btnToId.style.border = 'none';
-          btnToId.style.boxShadow = '0 6px 18px rgba(22,163,74,0.32)';
-          btnFull.style.background = '#f8fafc';
-          btnFull.style.color = '#334155';
-          btnFull.style.border = '1.5px solid #cbd5e1';
-          btnFull.style.boxShadow = 'none';
-          wrap.insertBefore(btnToId, btnFull);
-        }
+      }
+
+      if (btnFull && btnToId && wrap) {
+        btnToId.style.background = 'linear-gradient(135deg,#16a34a,#15803d)';
+        btnToId.style.color = '#ffffff';
+        btnToId.style.border = 'none';
+        btnToId.style.boxShadow = '0 6px 18px rgba(22,163,74,0.32)';
+        btnFull.style.background = '#f8fafc';
+        btnFull.style.color = '#334155';
+        btnFull.style.border = '1.5px solid #cbd5e1';
+        btnFull.style.boxShadow = 'none';
+        wrap.insertBefore(btnToId, btnFull);
       }
 
       modal.classList.remove('hidden');
@@ -2809,8 +2781,8 @@
                 var payEl = document.getElementById('paymentSelectionModal');
                 var cropOpen = !!(cropEl && cropEl.style.display !== 'none' && !cropEl.classList.contains('hidden'));
                 var payOpen = !!(payEl && payEl.style.display !== 'none' && !payEl.classList.contains('hidden'));
-                console.log('[ID-DETECT-UI] res:', res && res.detected, res && res.cardType, 'step=' + window.currentFlowStep, 'cropOpen=' + cropOpen, 'payOpen=' + payOpen, 'idcMode=' + idcMode);
-                if (res && res.detected && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
+                console.log('[ID-DETECT-UI] res:', res && res.detected, res && res.cardType, res && res.layoutType, 'step=' + window.currentFlowStep, 'cropOpen=' + cropOpen, 'payOpen=' + payOpen, 'idcMode=' + idcMode);
+                if (res && res.detected && res.layoutType !== 'full_page' && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
                   showAutoIdDetectModal(res, imageFiles, pdfFiles, pdfDetectMeta.canRender);
                 }
               }).catch(function () {});
