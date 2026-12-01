@@ -247,13 +247,15 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
   const ratio = (width > 0 && height > 0) ? (width / height) : 0;
   const isPortrait = ratio > 0 && ratio < 0.85;
 
-  const fullPageLetterCues = [
-    'enrolment no', 'enrollment no', 'information', 'download date',
-    'issue date', 'your aadhaar no', 'digitally signed', 'congratulations',
-    'to,', 'instructions', 'cut here', 'acknowledgement', 'pan allotment',
-    'aadhaar generation', 'letter'
+  const strongFullPageCues = [
+    'enrolment no', 'enrollment no', 'download date',
+    'your aadhaar no', 'digitally signed', 'congratulations',
+    'cut here', 'aadhaar generation', 'pan allotment', 'acknowledgement'
   ];
-  const letterCueCount = fullPageLetterCues.filter(c => lower.includes(c)).length;
+  const softFullPageCues = ['information', 'issue date', 'to,', 'instructions', 'letter'];
+  const strongLetterCount = strongFullPageCues.filter(c => lower.includes(c)).length;
+  const softLetterCount = softFullPageCues.filter(c => lower.includes(c)).length;
+  const alphaWordsCount = words.filter(w => /^[a-zA-Z]{3,}$/.test(w)).length;
   const hasBothFrontAndBack = (
     (lower.includes('dob') || lower.includes('male') || lower.includes('female')) &&
     (lower.includes('address') || lower.includes('1947') || lower.includes('help@uidai'))
@@ -261,12 +263,17 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
 
   if (isPdf) {
     // Official e-Aadhaar / e-PAN PDFs are full A4 pages unless tiny single cut card
-    if (letterCueCount >= 1 || wordCount >= 25 || hasBothFrontAndBack || (cardType === 'aadhaar' && (nameHasAadhaar || lower.includes('eaadhaar') || isPortrait))) {
+    if (strongLetterCount >= 1 || softLetterCount >= 1 || alphaWordsCount >= 25 || hasBothFrontAndBack || (cardType === 'aadhaar' && (nameHasAadhaar || lower.includes('eaadhaar') || isPortrait))) {
       layoutType = 'full_page';
     }
   } else {
-    // Image: full page A4 letter or pre-combined Front+Back sheet vs single card photo
-    if (letterCueCount >= 2 || (isPortrait && letterCueCount >= 1) || (isPortrait && wordCount >= 45) || hasBothFrontAndBack) {
+    // Image: vertical phone photos of a card on a counter/desk are STILL 'card'!
+    // Only treat an image as 'full_page' when unmistakable A4 letter markers appear.
+    if (
+      strongLetterCount >= 2 ||
+      (strongLetterCount >= 1 && (hasBothFrontAndBack || (isPortrait && alphaWordsCount >= 35))) ||
+      (isPortrait && hasBothFrontAndBack && alphaWordsCount >= 45 && softLetterCount >= 1)
+    ) {
       layoutType = 'full_page';
     }
   }
@@ -324,7 +331,7 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
     } catch (e) {
     } finally {
       for (const tf of tmpFiles) {
-        try { if (fs.existsSync(tf)) fs.unlinkSync(tf); } catch (err) {}
+        try { if (fs.existsSync(tf)) fs.unlinkSync(tf); } catch (err) { }
       }
     }
   }
@@ -341,7 +348,7 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
       }
       extractedText = fb.text || '';
       pageCount = fb.pageCount || 1;
-    } catch (e) {}
+    } catch (e) { }
 
     try {
       const cleanBuf = Buffer.alloc(buffer.length);
@@ -351,7 +358,7 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
       const pPages = (data && data.numpages) ? data.numpages : pageCount;
       if (pTxt.trim().length > extractedText.trim().length) extractedText = pTxt;
       pageCount = pPages;
-    } catch (e) {}
+    } catch (e) { }
 
     return { text: extractedText, pageCount, isPdf: true };
   }
@@ -383,7 +390,7 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
       }
     } catch (e) {
     } finally {
-      try { if (fs.existsSync(imgTmp)) fs.unlinkSync(imgTmp); } catch (err) {}
+      try { if (fs.existsSync(imgTmp)) fs.unlinkSync(imgTmp); } catch (err) { }
     }
   }
 
