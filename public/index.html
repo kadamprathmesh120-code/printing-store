@@ -56,7 +56,7 @@
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="opencv-crop.js?v=33_purple_autosnap"></script>
+  <script src="opencv-crop.js?v=34_id_magic_toggle"></script>
   <style>
     .hidden {
       display: none !important;
@@ -1462,6 +1462,22 @@
               </div>
             </div>
 
+            <!-- Original vs Magic Color Enhancement Toggle directly below A4 Preview -->
+            <div style="margin:12px 0 2px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:0 2px;">
+                <span style="font-size:0.78em;font-weight:700;color:#475569;">✨ Photo Quality (Card Enhancement)</span>
+                <span style="font-size:0.7em;color:#64748b;font-weight:600;">Instant A4 preview</span>
+              </div>
+              <div class="edit-filter-tabs" style="margin:0;">
+                <button type="button" id="idcFilterOriginal" class="edit-filter-tab" onclick="idcSelectFilter('original')" style="padding:10px 8px;font-size:0.86rem;">
+                  <span>📷 Original</span>
+                </button>
+                <button type="button" id="idcFilterMagic" class="edit-filter-tab active" onclick="idcSelectFilter('magic')" style="padding:10px 8px;font-size:0.86rem;">
+                  <span>✨ Magic Color</span>
+                </button>
+              </div>
+            </div>
+
             <!-- Print Color & Copies Settings Card -->
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;margin:16px 0 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
               <!-- Color Mode Selector -->
@@ -1836,9 +1852,14 @@
 
     // --- ID Copy ---
     var idcMode = 'regular';
+    var selectedIdcFilter = 'magic';
     var idcFrontFile = null, idcBackFile = null;
     var idcFrontCropped = null, idcBackCropped = null;
+    var idcFrontOrig = null, idcFrontMagic = null;
+    var idcBackOrig = null, idcBackMagic = null;
     var idcFrontImgSrc = '#', idcBackImgSrc = '#';
+    var idcFrontOrigSrc = '#', idcFrontMagicSrc = '#';
+    var idcBackOrigSrc = '#', idcBackMagicSrc = '#';
     var idcRotation = 0;
     var idcCurrent = 'front';
     var idcCropImg = null;
@@ -4749,7 +4770,8 @@
 
     function idcStepRotate() {
       var side = idcActiveEditSide || 'front';
-      var src = (side === 'front' ? idcFrontImgSrc : idcBackImgSrc);
+      var origSrc = (side === 'front' ? idcFrontOrigSrc : idcBackOrigSrc);
+      var src = (origSrc && origSrc !== '#') ? origSrc : (side === 'front' ? idcFrontImgSrc : idcBackImgSrc);
       if (!src || src === '#') return;
 
       var img = new Image();
@@ -4763,15 +4785,23 @@
         ctx.drawImage(img, -img.width / 2, -img.height / 2);
 
         tempC.toBlob(function(blob) {
-          var name = (side === 'front' ? idcFrontFile.name : idcBackFile.name);
+          var baseFile = (side === 'front' ? idcFrontFile : idcBackFile);
+          var name = (baseFile && baseFile.name) || (side + '.png');
           var rotFile = new File([blob], name, { type: 'image/png' });
+          var rotUrl = tempC.toDataURL('image/png');
           if (side === 'front') {
-            idcFrontCropped = rotFile;
-            idcFrontImgSrc = tempC.toDataURL('image/png');
+            idcFrontOrig = rotFile;
+            idcFrontOrigSrc = rotUrl;
+            idcFrontMagic = null;
+            idcFrontMagicSrc = '#';
           } else {
-            idcBackCropped = rotFile;
-            idcBackImgSrc = tempC.toDataURL('image/png');
+            idcBackOrig = rotFile;
+            idcBackOrigSrc = rotUrl;
+            idcBackMagic = null;
+            idcBackMagicSrc = '#';
           }
+          idcSyncActiveFilterFiles();
+          idcEnsureMagicVariant(side, rotFile);
           idcRenderEditPreview();
           idcUpdatePreview();
         }, 'image/png');
@@ -4784,12 +4814,56 @@
       idcCrop(side);
     }
 
+    function idcSyncActiveFilterFiles() {
+      var useMagic = (selectedIdcFilter === 'magic');
+      if (idcFrontOrig || idcFrontMagic) {
+        idcFrontCropped = useMagic ? (idcFrontMagic || idcFrontOrig) : (idcFrontOrig || idcFrontMagic);
+        var fUrl = useMagic
+          ? (idcFrontMagicSrc !== '#' ? idcFrontMagicSrc : idcFrontOrigSrc)
+          : (idcFrontOrigSrc !== '#' ? idcFrontOrigSrc : idcFrontMagicSrc);
+        if (fUrl && fUrl !== '#') idcFrontImgSrc = fUrl;
+      }
+      if (idcBackOrig || idcBackMagic) {
+        idcBackCropped = useMagic ? (idcBackMagic || idcBackOrig) : (idcBackOrig || idcBackMagic);
+        var bUrl = useMagic
+          ? (idcBackMagicSrc !== '#' ? idcBackMagicSrc : idcBackOrigSrc)
+          : (idcBackOrigSrc !== '#' ? idcBackOrigSrc : idcBackMagicSrc);
+        if (bUrl && bUrl !== '#') idcBackImgSrc = bUrl;
+      }
+
+      // Sync slot thumbnails & edit preview
+      var fSlot = document.getElementById('idcFrontImg');
+      if (fSlot && idcFrontImgSrc && idcFrontImgSrc !== '#') fSlot.src = idcFrontImgSrc;
+      var bSlot = document.getElementById('idcBackImg');
+      if (bSlot && idcBackImgSrc && idcBackImgSrc !== '#') bSlot.src = idcBackImgSrc;
+    }
+
+    function idcEnsureMagicVariant(side, sourceFile) {
+      if (!sourceFile || typeof processAutoMagicColor !== 'function') return;
+      processAutoMagicColor(sourceFile, function (magicRes) {
+        if (!magicRes || magicRes === sourceFile) return;
+        var currentOrig = (side === 'front') ? idcFrontOrig : idcBackOrig;
+        if (currentOrig && currentOrig !== sourceFile) return; // Superseded by newer crop/rotate
+        var magicUrl = URL.createObjectURL(magicRes);
+        if (side === 'front') {
+          idcFrontMagic = magicRes;
+          idcFrontMagicSrc = magicUrl;
+        } else {
+          idcBackMagic = magicRes;
+          idcBackMagicSrc = magicUrl;
+        }
+        idcSyncActiveFilterFiles();
+        idcRenderEditPreview();
+        idcUpdatePreview();
+      });
+    }
+
     function idcSelectFilter(filterId) {
-      selectedIdcFilter = filterId;
+      selectedIdcFilter = (filterId === 'original') ? 'original' : 'magic';
       var origBtn = document.getElementById('idcFilterOriginal');
       var magicBtn = document.getElementById('idcFilterMagic');
       if (origBtn && magicBtn) {
-        if (filterId === 'magic') {
+        if (selectedIdcFilter === 'magic') {
           magicBtn.classList.add('active');
           origBtn.classList.remove('active');
         } else {
@@ -4797,6 +4871,13 @@
           magicBtn.classList.remove('active');
         }
       }
+      if (selectedIdcFilter === 'magic') {
+        if (!idcFrontMagic && (idcFrontOrig || idcFrontFile)) idcEnsureMagicVariant('front', idcFrontOrig || idcFrontFile);
+        if (!idcBackMagic && (idcBackOrig || idcBackFile)) idcEnsureMagicVariant('back', idcBackOrig || idcBackFile);
+      }
+      idcSyncActiveFilterFiles();
+      idcRenderEditPreview();
+      idcUpdatePreview();
     }
 
     function idcSetPrintColor(color) {
@@ -4827,9 +4908,20 @@
       idcBackFile = null;
       idcFrontCropped = null;
       idcBackCropped = null;
+      idcFrontOrig = null;
+      idcFrontMagic = null;
+      idcBackOrig = null;
+      idcBackMagic = null;
       idcFrontImgSrc = '#';
       idcBackImgSrc = '#';
+      idcFrontOrigSrc = '#';
+      idcFrontMagicSrc = '#';
+      idcBackOrigSrc = '#';
+      idcBackMagicSrc = '#';
       idcLayoutMode = 'both';
+      if (typeof idcSelectFilter === 'function') {
+        idcSelectFilter(selectedPrintType === 'color' ? 'original' : 'magic');
+      }
       idcCopiesCount = 1;
       var copiesEl = document.getElementById('idcCopiesCount');
       if (copiesEl) copiesEl.textContent = '1';
@@ -4861,9 +4953,15 @@
       if (side === 'front') {
         idcFrontFile = f;
         idcFrontCropped = null;
+        idcFrontOrig = f;
+        idcFrontMagic = null;
+        idcFrontMagicSrc = '#';
       } else {
         idcBackFile = f;
         idcBackCropped = null;
+        idcBackOrig = f;
+        idcBackMagic = null;
+        idcBackMagicSrc = '#';
       }
 
       var pillStat = document.getElementById('idc' + (side === 'front' ? 'Front' : 'Back') + 'PillStatus');
@@ -4878,8 +4976,13 @@
       }
 
       var blobUrl = URL.createObjectURL(f);
-      if (side === 'front') idcFrontImgSrc = blobUrl;
-      else idcBackImgSrc = blobUrl;
+      if (side === 'front') {
+        idcFrontOrigSrc = blobUrl;
+        idcFrontImgSrc = blobUrl;
+      } else {
+        idcBackOrigSrc = blobUrl;
+        idcBackImgSrc = blobUrl;
+      }
 
       var imgEl = document.getElementById('idc' + (side === 'front' ? 'Front' : 'Back') + 'Img');
       if (imgEl) {
@@ -4921,11 +5024,13 @@
 
       if (typeof OCV_CROP !== 'undefined' && typeof OCV_CROP.openModal === 'function') {
         try {
-          OCV_CROP.openModal(imgObj, true, function (croppedFile, filter) {
+          OCV_CROP.openModal(imgObj, true, function (croppedFile, filter, magicCroppedFile) {
             var cap = document.getElementById('idcStep1Caption');
             var pillStat = document.getElementById('idc' + (idcCurrent === 'front' ? 'Front' : 'Back') + 'PillStatus');
 
             if (!croppedFile) {
+              var fallbackOrig = (idcCurrent === 'front' ? idcFrontFile : idcBackFile);
+              if (fallbackOrig) idcEnsureMagicVariant(idcCurrent, fallbackOrig);
               if (cap) cap.textContent = idcCurrent === 'front' ? 'Front side loaded (tap to crop)' : 'Back side loaded (tap to crop)';
               if (idcCurrent === 'front') {
                 if (window._pendingAutoIdBackFile) {
@@ -4940,25 +5045,32 @@
               return;
             }
 
-            // 1. Maintain ACTUAL File/Blob
+            // 1. Store BOTH Original and Magic Color cropped files + display URLs
+            var origUrl = URL.createObjectURL(croppedFile);
+            var magicFile = magicCroppedFile || croppedFile;
+            var magicUrl = magicCroppedFile ? URL.createObjectURL(magicCroppedFile) : origUrl;
+
             if (idcCurrent === 'front') {
-              idcFrontCropped = croppedFile;
+              idcFrontOrig = croppedFile;
+              idcFrontMagic = magicFile;
+              idcFrontOrigSrc = origUrl;
+              idcFrontMagicSrc = magicUrl;
             } else {
-              idcBackCropped = croppedFile;
+              idcBackOrig = croppedFile;
+              idcBackMagic = magicFile;
+              idcBackOrigSrc = origUrl;
+              idcBackMagicSrc = magicUrl;
             }
 
-            // 2. Maintain DISPLAY URL ONLY
-            var blobUrl = URL.createObjectURL(croppedFile);
-            if (idcCurrent === 'front') {
-              idcFrontImgSrc = blobUrl;
-            } else {
-              idcBackImgSrc = blobUrl;
-            }
+            var defaultFilter = (selectedPrintType === 'color') ? 'original' : 'magic';
+            if (!selectedIdcFilter) selectedIdcFilter = defaultFilter;
+            idcSyncActiveFilterFiles();
 
             // 3. Update Slot UI
+            var activeUrl = (idcCurrent === 'front') ? idcFrontImgSrc : idcBackImgSrc;
             var imgEl = document.getElementById('idc' + (idcCurrent === 'front' ? 'Front' : 'Back') + 'Img');
             if (imgEl) {
-              imgEl.src = blobUrl;
+              imgEl.src = activeUrl;
               imgEl.classList.remove('hidden');
             }
 
@@ -4973,10 +5085,11 @@
 
             // 5. Update Edit and A4 Print Previews
             if (typeof idcSelectFilter === 'function') {
-              idcSelectFilter('magic');
+              idcSelectFilter(selectedIdcFilter || defaultFilter);
+            } else {
+              idcRenderEditPreview();
+              idcUpdatePreview();
             }
-            idcRenderEditPreview();
-            idcUpdatePreview();
 
             // 6. Navigation / Prompt Flow
             if (idcCurrent === 'front') {
@@ -5168,6 +5281,14 @@
         msgEl.style.display = (hasFront || hasBack) ? 'none' : 'block';
       }
 
+      // Preserve user-adjusted card positions across filter/preview refreshes
+      var prevPos = {};
+      drop.querySelectorAll('.idc-preview-img').forEach(function (el) {
+        if (el.dataset && el.dataset.side && el.style.left && el.style.top) {
+          prevPos[el.dataset.side] = { left: el.style.left, top: el.style.top };
+        }
+      });
+
       // Remove any existing preview card images and dimension lines
       var oldElements = drop.querySelectorAll('.idc-preview-img, .idc-preview-dim');
       oldElements.forEach(function (el) { el.remove(); });
@@ -5188,19 +5309,25 @@
       vLineEl.innerHTML = '<div style="position:absolute;bottom:100%;left:-3px;width:5px;height:5px;border-left:1px solid #94a3b8;border-bottom:1px solid #94a3b8;transform:rotate(45deg);"></div><div style="position:absolute;top:100%;left:-3px;width:5px;height:5px;border-left:1px solid #94a3b8;border-top:1px solid #94a3b8;transform:rotate(-45deg);"></div><span style="position:absolute;top:50%;left:-20px;transform:translateY(-50%) rotate(-90deg);font-size:9px;color:#64748b;white-space:nowrap;font-family:sans-serif;transform-origin:center;font-weight:700;">69 mm</span>';
       drop.appendChild(vLineEl);
 
-      function placeCard(src, leftPct, topPct, side) {
+      function placeCard(src, leftVal, topVal, side) {
         var el = document.createElement('img');
         el.src = src;
         el.className = 'idc-preview-img';
-        el.style.cssText = 'position:absolute;cursor:grab;user-select:none;border-radius:3px;box-shadow:0 2px 8px rgba(0,0,0,0.12);left:' + leftPct + '%;top:' + topPct + '%;width:52.38%;height:23.23%;object-fit:contain;background:#fff;z-index:3;';
+        el.style.cssText = 'position:absolute;cursor:grab;user-select:none;border-radius:3px;box-shadow:0 2px 8px rgba(0,0,0,0.12);left:' + leftVal + ';top:' + topVal + ';width:52.38%;height:23.23%;object-fit:contain;background:#fff;z-index:3;';
         el.dataset.side = side;
         drop.appendChild(el);
         el.addEventListener('mousedown', idcPreviewDragStart);
         el.addEventListener('touchstart', idcPreviewDragStart, { passive: false });
       }
 
-      if (hasFront) placeCard(idcFrontImgSrc, 23.81, 6.73, 'front');
-      if (hasBack) placeCard(idcBackImgSrc, 23.81, 38.38, 'back');
+      if (hasFront) {
+        var fp = prevPos.front || { left: '23.81%', top: '6.73%' };
+        placeCard(idcFrontImgSrc, fp.left, fp.top, 'front');
+      }
+      if (hasBack) {
+        var bp = prevPos.back || { left: '23.81%', top: '38.38%' };
+        placeCard(idcBackImgSrc, bp.left, bp.top, 'back');
+      }
     }
 
     function idcPreviewDragStart(e) {
@@ -5415,7 +5542,7 @@
           fd.append('printSide', 'single');
           fd.append('paymentMethod', paymentMethod);
           fd.append('copies', copies);
-          fd.append('usedMagic', (selectedIdcFilter === 'magic' && printType === 'bw') ? '1' : '0');
+          fd.append('usedMagic', (selectedIdcFilter === 'magic') ? '1' : '0');
           fd.append('wasCropped', '1');
 
           fd.append('front', frontBlob, frontName);

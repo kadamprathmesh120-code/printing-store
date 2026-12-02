@@ -2964,14 +2964,29 @@ function cropDirect() {
       }
 
       if (isIdCopyMode) {
-        // ID Copy mode: preserve PNG export + direct filter behavior
-        applyFilter(fCtx, outW, outH, selectedFilter);
-        var idBlob = await canvasToBlobAsync(finalCanvas, 'image/png');
-        if (!idBlob) throw new Error('Failed to encode cropped ID image');
-        var idFile = new File([idBlob], baseName + '.png', { type: 'image/png' });
+        // ID Copy mode: generate BOTH clean Original PNG and Magic Color PNG so A4 Preview can toggle live!
+        var idMagicCanvas = document.createElement('canvas');
+        idMagicCanvas.width = outW;
+        idMagicCanvas.height = outH;
+        var idMCtx = idMagicCanvas.getContext('2d');
+        idMCtx.imageSmoothingQuality = 'high';
+        idMCtx.drawImage(finalCanvas, 0, 0);
+        applyFilter(idMCtx, outW, outH, 'magic');
+
+        var idOrigPromise = canvasToBlobAsync(finalCanvas, 'image/png');
+        var idMagicPromise = canvasToBlobAsync(idMagicCanvas, 'image/png');
+        var idResults = await Promise.all([idOrigPromise, idMagicPromise]);
+        var idOrigBlob = idResults[0] || idResults[1];
+        var idMagicBlob = idResults[1] || idResults[0];
+        if (!idOrigBlob) throw new Error('Failed to encode cropped ID image');
+
+        var idOrigFile = new File([idOrigBlob], baseName + '.png', { type: 'image/png' });
+        var idMagicFile = new File([idMagicBlob], baseName + '_magic.png', { type: 'image/png' });
+        idMagicFile.isMagicEnhanced = true;
+
         var cbId = currentCallback;
         closeModal();
-        cbId(idFile, selectedFilter);
+        cbId(idOrigFile, 'magic', idMagicFile);
         return;
       }
 
