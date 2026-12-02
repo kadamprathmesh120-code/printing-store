@@ -2181,8 +2181,72 @@
       syncPayScreenValues();
     }
 
+    function playDuplexToggleSound(isOn) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate(isOn ? 15 : 8); } catch (e) { }
+        }
+        var ctx = (typeof getCustomerAudioContext === 'function') ? getCustomerAudioContext() : null;
+        if (!ctx) return;
+
+        var playNotes = function (c) {
+          try {
+            var now = c.currentTime + 0.005;
+            if (isOn) {
+              // Crisp ascending 2-note GPay-style chime (D5 -> A5 + soft shimmer)
+              var notes = [
+                { freq: 587.33, start: 0.0, dur: 0.12, peak: 0.16 },
+                { freq: 880.00, start: 0.07, dur: 0.19, peak: 0.18 },
+                { freq: 1760.00, start: 0.07, dur: 0.14, peak: 0.035 }
+              ];
+              notes.forEach(function (n) {
+                var osc = c.createOscillator();
+                var gain = c.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(n.freq, now + n.start);
+                gain.gain.setValueAtTime(0.0001, now + n.start);
+                gain.gain.linearRampToValueAtTime(n.peak, now + n.start + 0.009);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+                osc.connect(gain);
+                gain.connect(c.destination);
+                osc.start(now + n.start);
+                osc.stop(now + n.start + n.dur + 0.02);
+              });
+            } else {
+              // Soft downward pop for turning Duplex OFF
+              var oscOff = c.createOscillator();
+              var gainOff = c.createGain();
+              oscOff.type = 'sine';
+              oscOff.frequency.setValueAtTime(392.00, now);
+              oscOff.frequency.exponentialRampToValueAtTime(246.94, now + 0.085);
+              gainOff.gain.setValueAtTime(0.0001, now);
+              gainOff.gain.linearRampToValueAtTime(0.11, now + 0.008);
+              gainOff.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+              oscOff.connect(gainOff);
+              gainOff.connect(c.destination);
+              oscOff.start(now);
+              oscOff.stop(now + 0.11);
+            }
+          } catch (err) { }
+        };
+
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          var p = ctx.resume();
+          if (p && typeof p.then === 'function') {
+            p.then(function () { playNotes(ctx); }).catch(function () { });
+          } else {
+            playNotes(ctx);
+          }
+        } else {
+          playNotes(ctx);
+        }
+      } catch (e) { }
+    }
+
     function toggleDuplexOption() {
-      selectPrintSideOption(selectedPrintSide === 'both' ? 'single' : 'both');
+      var nextSide = (selectedPrintSide === 'both') ? 'single' : 'both';
+      selectPrintSideOption(nextSide);
+      playDuplexToggleSound(nextSide === 'both');
     }
 
     window._step3RangeOpen = false;
