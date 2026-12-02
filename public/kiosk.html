@@ -594,6 +594,20 @@
       gap: 6px;
     }
 
+    .panel-printing.has-queue .pill-card-doc {
+      gap: 5px;
+    }
+
+    .panel-printing.has-queue .doc-choices-bar {
+      padding-top: 4px;
+      gap: 5px;
+    }
+
+    .panel-printing.has-queue .choice-pill {
+      padding: 2px 8px;
+      font-size: 0.7rem;
+    }
+
     .panel-printing.has-queue .bar-track {
       height: 12px;
       padding: 2px;
@@ -934,25 +948,151 @@
       pointer-events: none;
     }
 
-    /* ACTIVE / PENDING JOB SECTION (Replaces standbyHeroBanner smoothly when printing/paying) */
+    /* ACTIVE / PENDING JOB SECTION (Tight Balanced Spacing, Zero Dead Gaps) */
     .active-job-block {
       display: none;
       flex-direction: column;
-      gap: clamp(8px, 1.2vh, 14px);
+      gap: clamp(9px, 1.25vh, 14px);
       flex: 1;
-      justify-content: center;
+      justify-content: space-between;
       min-height: 0;
+    }
+
+    .pending-notice-card {
+      display: none;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 1.5px solid #f59e0b;
+      border-radius: 16px;
+      padding: clamp(9px, 1.2vh, 13px) clamp(14px, 1.6vw, 18px);
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.14);
+      animation: payPulse 2s infinite;
+      flex-shrink: 0;
+    }
+
+    .pending-badge-pill {
+      font-family: var(--font-display);
+      font-size: 0.74rem;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.28);
+    }
+
+    .pending-dot-blink {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ffffff;
+      animation: pulse-glow 1.3s infinite;
     }
 
     .pill-card-doc {
       display: flex;
-      align-items: center;
-      gap: 14px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 9px;
       background: #ffffff;
       border: 1.5px solid #e2e8f0;
-      padding: clamp(10px, 1.3vh, 14px) clamp(14px, 1.8vw, 20px);
+      padding: clamp(10px, 1.35vh, 15px) clamp(14px, 1.8vw, 20px);
       border-radius: 18px;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+      flex-shrink: 0;
+    }
+
+    .doc-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .doc-card-left {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .doc-pages-chip {
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: #5b21b6;
+      background: #f5f3ff;
+      border: 1.5px solid #ddd6fe;
+      padding: 4px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .doc-choices-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding-top: 8px;
+      border-top: 1px dashed #e2e8f0;
+    }
+
+    .choice-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-display);
+      font-size: clamp(0.75rem, 0.92vw, 0.85rem);
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+
+    .choice-pill.choice-copies {
+      background: #f5f3ff;
+      border-color: #d8b4fe;
+      color: #5b21b6;
+    }
+
+    .choice-pill.choice-color {
+      background: #fdf2f8;
+      border-color: #fbcfe8;
+      color: #be185d;
+    }
+
+    .choice-pill.choice-bw {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #1e293b;
+    }
+
+    .choice-pill.choice-duplex {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+      color: #3730a3;
+    }
+
+    .choice-pill.choice-hd {
+      background: #ecfdf5;
+      border-color: #86efac;
+      color: #047857;
+    }
+
+    .choice-pill.choice-orig {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #334155;
     }
 
     .doc-icon-box {
@@ -974,7 +1114,7 @@
 
     .doc-info-block strong {
       font-family: var(--font-display);
-      font-size: clamp(1rem, 1.4vw, 1.24rem);
+      font-size: clamp(1.04rem, 1.42vw, 1.26rem);
       font-weight: 800;
       color: #0f172a;
       display: block;
@@ -986,11 +1126,11 @@
     .doc-subspecs {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-top: 3px;
-      font-size: 0.85rem;
+      gap: 9px;
+      margin-top: 2px;
+      font-size: 0.84rem;
       font-weight: 700;
-      color: #6d28d9;
+      color: #475569;
       flex-wrap: wrap;
     }
 
@@ -999,13 +1139,15 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
+      flex-shrink: 0;
     }
 
     .progress-text-row {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-family: var(--font-display);
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 800;
       color: #0f172a;
     }
@@ -1015,13 +1157,23 @@
       font-weight: 900;
     }
 
+    .progress-pct-amber {
+      color: #d97706;
+      font-weight: 900;
+    }
+
     .bar-track {
       width: 100%;
-      height: 18px;
+      height: 16px;
       background: #ede9fe;
       border-radius: 9999px;
       overflow: hidden;
       padding: 3px;
+    }
+
+    .bar-track.is-pending {
+      background: #fef3c7;
+      border: 1px solid #fde68a;
     }
 
     .bar-fill {
@@ -1030,6 +1182,18 @@
       background: linear-gradient(90deg, #6d28d9, #10b981);
       border-radius: 9999px;
       transition: width 0.4s ease;
+    }
+
+    @keyframes pendingSlide {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .bar-fill.pending-waiting {
+      width: 100% !important;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.25) 0%, #f59e0b 45%, #fbbf24 55%, rgba(245, 158, 11, 0.25) 100%) !important;
+      background-size: 200% 100% !important;
+      animation: pendingSlide 2s infinite linear !important;
     }
 
     @keyframes shimmerBar {
@@ -1056,14 +1220,15 @@
       background: #faf8ff;
       border: 1.5px solid #ede9fe;
       border-radius: 16px;
-      padding: clamp(11px, 1.45vh, 16px) clamp(10px, 1.15vw, 15px);
+      padding: clamp(10px, 1.35vh, 15px) clamp(10px, 1.15vw, 15px);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
       text-align: center;
       min-width: 0;
+      height: 100%;
     }
 
     .status-split-top {
@@ -1695,41 +1860,43 @@
 
           <!-- ACTIVE / AWAITING PAYMENT JOB DETAILS (Shown ONLY when printing or awaiting payment) -->
           <div class="active-job-block" id="activeJobBlock">
-            <div id="pendingPaymentNotice"
-              style="display:none;background:#fffbeb;border:2px solid #fbbf24;border-radius:14px;padding:8px 14px;animation:payPulse 1.5s infinite;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:1.15rem;">⏳</span>
-                  <div>
-                    <div style="font-family:var(--font-display);font-size:0.9rem;font-weight:900;color:#92400e;"
-                      id="pendingNoticeCust">Awaiting Payment</div>
-                    <div style="font-size:0.74rem;font-weight:700;color:#b45309;" id="pendingNoticeSub">Complete payment on your phone to print
-                    </div>
+            <div id="pendingPaymentNotice" class="pending-notice-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                  <span style="font-size:1.2rem;flex-shrink:0;">⏳</span>
+                  <div style="min-width:0;">
+                    <div style="font-family:var(--font-display);font-size:0.94rem;font-weight:900;color:#92400e;"
+                      id="pendingNoticeCust">Phone Payment Confirmation Required</div>
+                    <div style="font-size:0.76rem;font-weight:700;color:#b45309;" id="pendingNoticeSub">Tap Pay Now on your phone to start automatic printing</div>
                   </div>
                 </div>
-                <span
-                  style="font-family:var(--font-display);font-size:0.7rem;font-weight:800;background:#f59e0b;color:#78350f;padding:3px 10px;border-radius:12px;white-space:nowrap;">AWAITING
-                  PAYMENT</span>
+                <span class="pending-badge-pill"><span class="pending-dot-blink"></span> AWAITING PAYMENT</span>
               </div>
-              <div id="pendingPaymentExtra" style="display:none;margin-top:5px;padding-top:5px;border-top:1px dashed #fbbf24;font-size:0.74rem;font-weight:800;color:#92400e;"></div>
+              <div id="pendingPaymentExtra" style="display:none;margin-top:6px;padding-top:5px;border-top:1px dashed #f59e0b;font-size:0.75rem;font-weight:800;color:#92400e;"></div>
             </div>
 
             <div class="pill-card-doc">
-              <div class="doc-icon-box">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                </svg>
-              </div>
-              <div class="doc-info-block">
-                <strong id="docName">Document.pdf</strong>
-                <div class="doc-subspecs">
-                  <span>📄 <span id="docPages">1 Page</span></span>
-                  <span>•</span>
-                  <span>📑 <span id="docDuplex">Single Side</span></span>
+              <div class="doc-card-top">
+                <div class="doc-card-left">
+                  <div class="doc-icon-box">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                  </div>
+                  <div class="doc-info-block">
+                    <strong id="docName">Document.pdf</strong>
+                    <div class="doc-subspecs" id="docSubLine">
+                      <span id="docPages">1 Page</span>
+                      <span>•</span>
+                      <span id="docDuplex">Single Side</span>
+                    </div>
+                  </div>
                 </div>
+                <span class="doc-pages-chip" id="docPagesBadge">1 PAGE</span>
               </div>
+              <div class="doc-choices-bar" id="docChoicesBar"></div>
             </div>
 
             <div id="startupBanner"
@@ -1741,7 +1908,7 @@
                     <div id="startupEngineTitle"
                       style="font-family:var(--font-display);font-size:0.9rem;font-weight:900;color:#92400e;">Preparing
                       Laser Engine…</div>
-                    <div style="font-size:0.74rem;font-weight:700;color:#b45309;">Spooling document & warming up</div>
+                    <div style="font-size:0.74rem;font-weight:700;color:#b45309;">Spooling document &amp; warming up</div>
                   </div>
                 </div>
                 <span id="startupSecBadge"
@@ -1754,7 +1921,7 @@
                 <span id="progressLabel">Printing Progress</span>
                 <span class="progress-pct-green" id="progressPctTextActive">0%</span>
               </div>
-              <div class="bar-track">
+              <div class="bar-track" id="progressBarTrack">
                 <div class="bar-fill" id="progressBarFill"></div>
               </div>
             </div>
@@ -2240,6 +2407,44 @@
       }
     }
 
+    function renderDocChoicesBar(obj) {
+      const bar = document.getElementById('docChoicesBar');
+      if (!bar || !obj) return;
+      const pills = [];
+
+      const copies = Math.max(1, parseInt(obj.copies, 10) || 1);
+      pills.push(`<span class="choice-pill choice-copies">📑 ${copies} ${copies === 1 ? 'Copy' : 'Copies'}</span>`);
+
+      const pType = String(obj.printType || obj.print_type || '').toLowerCase();
+      if (pType === 'color') {
+        pills.push('<span class="choice-pill choice-color">🎨 Color</span>');
+      } else if (pType === 'bw') {
+        pills.push('<span class="choice-pill choice-bw">⬛ Black &amp; White</span>');
+      }
+
+      const rawSide = obj.isDuplex ? 'both' : (obj.printSide || obj.print_side);
+      if (rawSide === 'both') {
+        pills.push('<span class="choice-pill choice-duplex">📄 Duplex (Both Sides)</span>');
+      } else if (rawSide === 'single') {
+        pills.push('<span class="choice-pill">📄 Single Side</span>');
+      }
+
+      const orient = obj.orientation;
+      if (orient === 'landscape' || orient === 'portrait') {
+        pills.push(`<span class="choice-pill">📐 ${orient === 'landscape' ? 'Landscape' : 'Portrait'}</span>`);
+      }
+
+      const magicVal = (obj.usedMagic !== undefined) ? obj.usedMagic : obj.used_magic;
+      if (magicVal !== undefined && magicVal !== null) {
+        const isHd = magicVal === true || magicVal === 1 || magicVal === '1' || magicVal === 'true';
+        pills.push(isHd
+          ? '<span class="choice-pill choice-hd">✨ HD Quality</span>'
+          : '<span class="choice-pill choice-orig">🖼️ Original</span>');
+      }
+
+      bar.innerHTML = pills.join('');
+    }
+
     function applyKioskState(data) {
       if (!data) return;
 
@@ -2346,8 +2551,19 @@
         const pages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 0;
         const isJobDuplex = Boolean(data.activeJob.isDuplex || data.activeJob.printSide === 'both');
         const jobPpm = data.activeJob.ppm || (isJobDuplex ? 20 : 40);
+        const jobCopies = Math.max(1, parseInt(data.activeJob.copies, 10) || 1);
         document.getElementById('docPages').textContent = `${pages} Page${pages !== 1 ? 's' : ''} (${jobPpm} PPM)`;
         document.getElementById('docDuplex').textContent = isJobDuplex ? `Duplex (${jobPpm} PPM)` : `Single Side (${jobPpm} PPM)`;
+        const pagesBadge = document.getElementById('docPagesBadge');
+        if (pagesBadge) pagesBadge.textContent = `${pages} PAGE${pages !== 1 ? 'S' : ''}`;
+        renderDocChoicesBar({ ...data.activeJob, copies: jobCopies, printSide: isJobDuplex ? 'both' : 'single' });
+
+        const barTrackEl = document.getElementById('progressBarTrack');
+        const barFillEl = document.getElementById('progressBarFill');
+        const pctActiveEl = document.getElementById('progressPctTextActive');
+        if (barTrackEl) barTrackEl.classList.remove('is-pending');
+        if (barFillEl) barFillEl.classList.remove('pending-waiting');
+        if (pctActiveEl) pctActiveEl.className = 'progress-pct-green';
 
         const sizeBadge = document.getElementById('orderSizeBadge');
         if (sizeBadge) {
@@ -2376,10 +2592,10 @@
         if (splitLeftLbl) splitLeftLbl.textContent = 'Job Status';
         if (splitRightLbl) splitRightLbl.textContent = 'Active Mode';
         if (splitRightText) splitRightText.textContent = isJobDuplex ? `Duplex (${jobPpm} PPM)` : `Single-Side (${jobPpm} PPM)`;
-        if (splitThirdLbl) splitThirdLbl.textContent = 'Printer Speed';
+        if (splitThirdLbl) splitThirdLbl.textContent = 'Printer Model';
         if (splitThirdText) {
           splitThirdText.className = 'status-split-sub';
-          splitThirdText.textContent = `${jobPpm} PPM`;
+          splitThirdText.textContent = data.activeJob.printerName || (data.activeJob.printType === 'color' && colorInfo.name ? colorInfo.name : bwName);
         }
 
         if (currentActiveId !== data.activeJob.id) {
@@ -2430,10 +2646,15 @@
           setMainBadgeMode('pending');
 
           document.getElementById('custName').textContent = p.customerName || 'Customer';
-          document.getElementById('custOrderNum').textContent = p.fileCount > 1 ? `(${p.fileCount} Files Uploaded)` : '(Awaiting Payment)';
+          document.getElementById('custOrderNum').textContent = p.fileCount > 1
+            ? `(${p.fileCount} Files Uploaded • ${p.pages} Pages)`
+            : `(${p.pages} Page${p.pages !== 1 ? 's' : ''} • Uploaded)`;
           document.getElementById('docName').textContent = p.fileName || 'Uploaded Document';
           document.getElementById('docPages').textContent = `${p.pages} Page${p.pages !== 1 ? 's' : ''}`;
-          document.getElementById('docDuplex').textContent = p.printType === 'color' ? 'Color' : 'B&W';
+          document.getElementById('docDuplex').textContent = p.printType === 'color' ? 'Color Print' : 'Black & White';
+          const pagesBadge = document.getElementById('docPagesBadge');
+          if (pagesBadge) pagesBadge.textContent = `${p.pages} PAGE${p.pages !== 1 ? 'S' : ''}`;
+          renderDocChoicesBar(p);
 
           const sizeBadge = document.getElementById('orderSizeBadge');
           if (sizeBadge) {
@@ -2447,20 +2668,35 @@
             }
           }
 
-          document.getElementById('progressBarFill').style.width = '0%';
+          const barTrackEl = document.getElementById('progressBarTrack');
+          const barFillEl = document.getElementById('progressBarFill');
           const pctActive = document.getElementById('progressPctTextActive');
-          if (pctActive) pctActive.textContent = 'Pending';
+          if (barTrackEl) barTrackEl.classList.add('is-pending');
+          if (barFillEl) {
+            barFillEl.classList.remove('shimmer');
+            barFillEl.classList.add('pending-waiting');
+          }
+          if (pctActive) {
+            pctActive.className = 'progress-pct-amber';
+            pctActive.textContent = '⏳ Pending Payment';
+          }
           if (splitLeftLbl) splitLeftLbl.textContent = 'Payment Status';
           if (splitRightLbl) splitRightLbl.textContent = 'Duplex Mode';
           if (splitSubStatus) {
             splitSubStatus.className = 'status-split-sub status-amber';
             splitSubStatus.textContent = 'Pending on Phone';
           }
-          if (splitRightText) splitRightText.textContent = duplexSupported ? 'Auto Front & Back' : 'Ready';
-          if (splitThirdLbl) splitThirdLbl.textContent = 'Color Printer';
+          const pSide = p.isDuplex ? 'both' : (p.printSide || p.print_side);
+          if (splitRightText) {
+            splitRightText.textContent = pSide === 'both'
+              ? 'Duplex (Both)'
+              : (pSide === 'single' ? 'Single Side' : (duplexSupported ? 'Auto Front & Back' : 'Ready'));
+          }
+          if (splitThirdLbl) splitThirdLbl.textContent = 'Printer Model';
           if (splitThirdText) {
             splitThirdText.className = 'status-split-sub';
-            splitThirdText.textContent = isColorOnline && colorInfo.name ? colorInfo.name : 'Available';
+            const assignedPrinter = (p.printType === 'color' && colorInfo.name) ? colorInfo.name : bwName;
+            splitThirdText.textContent = assignedPrinter;
           }
           const progLbl = document.getElementById('progressLabel');
           if (progLbl) progLbl.textContent = 'Payment Status';
@@ -2476,10 +2712,13 @@
           if (pendingNotice) {
             pendingNotice.style.display = 'block';
             const noticeCust = document.getElementById('pendingNoticeCust');
+            const noticeSub = document.getElementById('pendingNoticeSub');
             const extraEl = document.getElementById('pendingPaymentExtra');
             if (noticeCust) {
-              const fileStr = p.fileCount > 1 ? `${p.fileCount} files` : '1 file';
-              noticeCust.textContent = `${p.customerName} — ${fileStr} (${p.pages}p)`;
+              noticeCust.textContent = 'Action Required on Phone';
+            }
+            if (noticeSub) {
+              noticeSub.textContent = 'Tap Pay Now on your phone to start automatic printing';
             }
             if (extraEl) {
               if (pendingList.length > 1) {

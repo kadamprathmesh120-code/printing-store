@@ -2341,6 +2341,8 @@ app.get('/api/kiosk/status', async (req, res) => {
       const percent = totalPages > 0 ? Math.min(100, Math.round((pagesPrinted / totalPages) * 100)) : 0;
 
       const isJobDuplex = headOrders.some(o => o.print_side === 'both');
+      const jobOrientation = (first.orientation || 'portrait').toLowerCase();
+      const jobUsedMagic = headOrders.some(o => o.used_magic === 1 || o.used_magic === true);
       const jobPpm = first.printer_ppm || (machine.toLowerCase().includes('konica') ? (isJobDuplex ? 15 : 20) : (isJobDuplex ? 20 : 40));
 
       activeJob = {
@@ -2355,6 +2357,8 @@ app.get('/api/kiosk/status', async (req, res) => {
         printType: first.print_type,
         printSide: isJobDuplex ? 'both' : 'single',
         isDuplex: isJobDuplex,
+        orientation: jobOrientation,
+        usedMagic: jobUsedMagic,
         ppm: jobPpm,
         speedText: `${jobPpm} PPM`,
         printerName: getFriendlyName(first.printer_name || machine),
@@ -2412,7 +2416,7 @@ app.get('/api/kiosk/status', async (req, res) => {
     let pendingPayment = [];
     try {
       const rawPending = db.prepare(`
-        SELECT id, batch_id, customer_name, file_name, print_type, copies, page_count, created_at
+        SELECT id, batch_id, customer_name, file_name, print_type, print_side, orientation, copies, page_count, used_magic, created_at
         FROM orders
         WHERE status IN ('pending', 'created')
           AND (
@@ -2426,6 +2430,10 @@ app.get('/api/kiosk/status', async (req, res) => {
       for (const p of rawPending) {
         const cName = (p.customer_name || 'Customer').trim();
         const cKey = cName.toLowerCase();
+        const copies = Math.max(1, parseInt(p.copies, 10) || 1);
+        const side = (p.print_side === 'both') ? 'both' : 'single';
+        const orient = (p.orientation || 'portrait').toLowerCase();
+        const magic = (p.used_magic === 1 || p.used_magic === true);
         if (!pendingMap.has(cKey)) {
           pendingMap.set(cKey, {
             id: p.id,
@@ -2434,13 +2442,22 @@ app.get('/api/kiosk/status', async (req, res) => {
             pages: 0,
             firstFileName: p.file_name || 'Uploaded Document',
             printType: p.print_type || 'bw',
+            printSide: side,
+            isDuplex: side === 'both',
+            orientation: orient,
+            copies: copies,
+            usedMagic: magic,
             created_at: p.created_at
           });
         }
         const item = pendingMap.get(cKey);
         item.fileCount += 1;
-        const copies = Math.max(1, parseInt(p.copies, 10) || 1);
         item.pages += Math.max(1, parseInt(p.page_count, 10) || 1) * copies;
+        if (side === 'both') {
+          item.printSide = 'both';
+          item.isDuplex = true;
+        }
+        if (magic) item.usedMagic = true;
       }
 
       pendingPayment = Array.from(pendingMap.values()).slice(0, 6).map(item => ({
@@ -2449,7 +2466,11 @@ app.get('/api/kiosk/status', async (req, res) => {
         fileCount: item.fileCount,
         fileName: item.fileCount > 1 ? `${item.fileCount} Files (${item.firstFileName})` : item.firstFileName,
         printType: item.printType,
-        copies: 1,
+        printSide: item.printSide,
+        isDuplex: item.isDuplex,
+        orientation: item.orientation,
+        copies: item.copies,
+        usedMagic: item.usedMagic,
         pages: item.pages,
         waitingSince: item.created_at
       }));
