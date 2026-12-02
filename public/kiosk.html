@@ -556,7 +556,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: clamp(10px, 1.25vh, 14px);
+      gap: clamp(6px, 0.9vh, 12px);
       min-height: 0;
     }
 
@@ -801,23 +801,257 @@
       color: #ffffff;
     }
 
-    /* STANDBY HERO BANNER: Balanced Height + Smooth 3D Mini Printer Animation */
+    /* STANDBY HERO BANNER: Sleek Compact Ready Header + 3D Stage Below */
     .standby-hero-banner {
       background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
       border: 2px solid #6ee7b7;
-      border-radius: 20px;
-      padding: clamp(14px, 2vh, 22px) clamp(18px, 2.2vw, 28px);
+      border-radius: 18px;
+      padding: clamp(7px, 1.05vh, 12px) clamp(16px, 2vw, 24px);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 3px;
+      position: relative;
+      flex: 0 0 auto;
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.13), 0 2px 0 rgba(16, 185, 129, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.72);
+      transition: all 0.25s ease;
+    }
+
+    /* -------------------------------------------------------------
+       LIVE 3D AUTO-PRINT WORKFLOW STAGE (Kyocera ECOSYS MA4000x)
+    ------------------------------------------------------------- */
+    .kiosk-3d-stage {
       position: relative;
       flex: 1;
-      min-height: clamp(114px, 15.5vh, 146px);
-      max-height: clamp(150px, 21vh, 185px);
-      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.14), 0 3px 0 rgba(16, 185, 129, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.72);
+      min-height: clamp(142px, 21.5vh, 248px);
+      width: 100%;
+      border-radius: 18px;
+      border: 1.5px solid #ddd6fe;
+      background:
+        radial-gradient(circle at 22% 30%, rgba(167, 139, 250, 0.16), transparent 46%),
+        radial-gradient(circle at 78% 24%, rgba(217, 70, 239, 0.12), transparent 44%),
+        linear-gradient(160deg, #faf8ff 0%, #ffffff 55%, #f3efff 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 8px 22px rgba(109, 40, 217, 0.09);
+      overflow: hidden;
+      transition: border-color 0.28s ease, box-shadow 0.28s ease, height 0.25s ease;
+    }
+
+    .kiosk-3d-stage.is-compact {
+      flex: 0 0 auto;
+      min-height: 0;
+      height: clamp(76px, 11.2vh, 152px);
+    }
+
+    .kiosk-3d-stage.is-pending-stage {
+      border-color: #fcd34d;
+      background:
+        radial-gradient(circle at 20% 45%, rgba(245, 158, 11, 0.14), transparent 48%),
+        linear-gradient(160deg, #fffdf7 0%, #ffffff 55%, #faf5ff 100%);
+    }
+
+    .kiosk-3d-stage.is-success-stage {
+      border-color: #34d399;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22), 0 10px 26px rgba(16, 185, 129, 0.18);
+    }
+
+    .kiosk-3d-stage.is-active-stage {
+      border-color: #a7f3d0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 8px 22px rgba(16, 185, 129, 0.11);
+    }
+
+    .kiosk-3d-stage.is-completed-stage {
+      position: relative;
+      z-index: 35;
+      flex: 0 0 auto;
+      min-height: 0;
+      height: clamp(148px, 23vh, 240px);
+      border: 2px solid #6ee7b7;
+      box-shadow: 0 12px 30px rgba(6, 95, 70, 0.25), 0 0 0 3px rgba(255, 255, 255, 0.35);
+    }
+
+    .kiosk-3d-stage.is-offline-stage {
+      border-color: #fca5a5;
+      background: linear-gradient(160deg, #fff5f5 0%, #ffffff 60%, #fef2f2 100%);
+    }
+
+    @media (max-height: 780px) {
+      .panel-printing {
+        padding: 11px 18px;
+        gap: 6px;
+      }
+      .kiosk-3d-stage.is-compact {
+        height: 72px;
+      }
+      .pill-card-main {
+        padding: 7px 14px;
+      }
+      .doc-choices-bar {
+        padding-top: 5px;
+        gap: 5px;
+      }
+      .choice-pill {
+        padding: 2px 8px;
+        font-size: 0.72rem;
+      }
+      .status-split-cell {
+        padding: 7px 10px;
+        gap: 2px;
+      }
+      .giant-countdown-button.pending-mode,
+      .giant-countdown-button.printing-mode {
+        padding: 8px 20px;
+      }
+      .panel-printing.has-queue .kiosk-3d-stage.is-compact {
+        height: 68px;
+      }
+      .panel-printing.has-multi-queue .kiosk-3d-stage {
+        display: none !important;
+      }
+    }
+
+    #kiosk3DCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .kiosk-3d-overlay-top {
+      position: absolute;
+      top: 7px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .kiosk-3d-top-chip {
+      font-family: var(--font-display);
+      font-size: clamp(0.6rem, 0.72vw, 0.7rem);
+      font-weight: 800;
+      letter-spacing: 0.45px;
+      text-transform: uppercase;
+      color: #5b21b6;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(196, 181, 253, 0.7);
+      padding: 2px 9px;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kiosk-3d-state-badge {
+      font-family: var(--font-display);
+      font-size: clamp(0.6rem, 0.72vw, 0.7rem);
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #6ee7b7;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .kiosk-3d-state-badge.is-pending { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
+    .kiosk-3d-state-badge.is-success { background: #10b981; color: #ffffff; border-color: #059669; }
+    .kiosk-3d-state-badge.is-printing { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+    .kiosk-3d-state-badge.is-offline { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+
+    .kiosk-3d-hud-row {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-node-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-display);
+      font-size: clamp(0.58rem, 0.68vw, 0.67rem);
+      font-weight: 800;
+      color: #475569;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
       transition: all 0.25s ease;
+    }
+
+    .hud-node-pill.is-lit {
+      background: linear-gradient(135deg, #6d28d9, #a855f7);
+      border-color: #7c3aed;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(124, 58, 237, 0.28);
+    }
+
+    .hud-node-pill.is-lit-amber {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: #d97706;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.28);
+    }
+
+    .hud-node-pill.is-lit-green {
+      background: linear-gradient(135deg, #16a34a, #059669);
+      border-color: #16a34a;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.28);
+    }
+
+    .hud-flow-arrow {
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: #a855f7;
+      opacity: 0.75;
+    }
+
+    /* Static / SVG Fallback if WebGL unavailable */
+    .kiosk-3d-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 26px;
+      z-index: 2;
+    }
+
+    .kiosk-3d-stage.webgl-fallback #kiosk3DCanvas {
+      display: none;
+    }
+
+    .kiosk-3d-stage.webgl-fallback .kiosk-3d-fallback {
+      display: flex;
+    }
+
+    @keyframes fallbackPaperOut {
+      0% { transform: translateY(-6px); opacity: 0.2; }
+      55% { transform: translateY(3px); opacity: 1; }
+      100% { transform: translateY(7px); opacity: 0.15; }
+    }
+
+    .kiosk-3d-stage[data-kiosk-state="now_printing"] .fb-paper-sheet {
+      animation: fallbackPaperOut 1.25s ease-in-out infinite;
     }
 
     .standby-hero-banner.is-offline {
@@ -907,7 +1141,7 @@
 
     .standby-hero-text {
       font-family: var(--font-display);
-      font-size: clamp(1.75rem, 2.8vw, 2.55rem);
+      font-size: clamp(1.35rem, 2.2vw, 2.05rem);
       font-weight: 900;
       color: #065f46;
       letter-spacing: 0.4px;
@@ -952,9 +1186,9 @@
     .active-job-block {
       display: none;
       flex-direction: column;
-      gap: clamp(9px, 1.25vh, 14px);
-      flex: 1;
-      justify-content: space-between;
+      gap: clamp(5px, 0.7vh, 10px);
+      flex: 0 0 auto;
+      justify-content: flex-start;
       min-height: 0;
     }
 
@@ -962,9 +1196,9 @@
       display: none;
       background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
       border: 1.5px solid #f59e0b;
-      border-radius: 16px;
-      padding: clamp(9px, 1.2vh, 13px) clamp(14px, 1.6vw, 18px);
-      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.14);
+      border-radius: 14px;
+      padding: clamp(6px, 0.85vh, 11px) clamp(12px, 1.4vw, 16px);
+      box-shadow: 0 5px 15px rgba(245, 158, 11, 0.13);
       animation: payPulse 2s infinite;
       flex-shrink: 0;
     }
@@ -997,11 +1231,11 @@
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 9px;
+      gap: 6px;
       background: #ffffff;
       border: 1.5px solid #e2e8f0;
-      padding: clamp(10px, 1.35vh, 15px) clamp(14px, 1.8vw, 20px);
-      border-radius: 18px;
+      padding: clamp(7px, 1vh, 13px) clamp(12px, 1.6vw, 18px);
+      border-radius: 16px;
       box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
       flex-shrink: 0;
     }
@@ -1552,19 +1786,24 @@
     .top-slant-bars span:nth-child(2) { background: #9333ea; }
     .top-slant-bars span:nth-child(3) { background: #ec4899; }
 
-    /* Finished Celebration Overlay */
+    /* Finished Celebration Overlay (Lower Deck leaves top 3D Kyocera Tray Visible) */
     .finish-popup {
       position: absolute;
-      inset: 0;
-      background: linear-gradient(135deg, #16a34a, #059669);
-      border-radius: 22px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: 54%;
+      background: linear-gradient(155deg, #16a34a 0%, #059669 100%);
+      border-radius: 20px 20px 22px 22px;
+      border-top: 2px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 -10px 28px rgba(5, 150, 105, 0.25);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       color: #ffffff;
       text-align: center;
-      padding: 24px;
+      padding: clamp(8px, 1.2vh, 16px) 20px;
       z-index: 30;
       opacity: 0;
       visibility: hidden;
@@ -1580,14 +1819,33 @@
 
     .finish-popup h2 {
       font-family: var(--font-display);
-      font-size: 2.2rem;
+      font-size: clamp(1.35rem, 1.85vw, 1.8rem);
       font-weight: 900;
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
 
     .finish-popup p {
-      font-size: 1.05rem;
+      font-size: clamp(0.82rem, 0.96vw, 0.95rem);
       font-weight: 700;
+    }
+
+    .panel-printing.is-completed-view #mainStatusPillCard,
+    .panel-printing.is-completed-view #standbyHeroBlock,
+    .panel-printing.is-completed-view #activeJobBlock,
+    .panel-printing.is-completed-view .status-split-row,
+    .panel-printing.is-completed-view #countdownPillContainer,
+    .panel-printing.is-completed-view #queueSection {
+      display: none !important;
+    }
+
+    .panel-printing.is-completed-view .right-panel-body {
+      justify-content: flex-start;
+    }
+
+    .panel-printing.is-completed-view .kiosk-3d-stage {
+      display: flex !important;
+      height: clamp(148px, 24vh, 235px);
+      max-height: 44%;
     }
 
     @keyframes payPulse {
@@ -1767,23 +2025,23 @@
       <!-- RIGHT: CLEAN STATUS & LIVE PRINT CARD (NO PRINTER IMAGE) -->
       <section class="panel-printing">
 
-        <!-- Finished Celebration Toast with 15s Pickup Countdown -->
+        <!-- Finished Celebration Toast with 15s Pickup Countdown (Lower Deck so 3D Tray Remains Visible Above) -->
         <div class="finish-popup" id="finishToast">
-          <div style="font-size: 3.4rem; margin-bottom: 4px; animation: bounceBadge 0.9s infinite alternate;">🎉</div>
-          <h2>Order Complete!</h2>
+          <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:2px;">
+            <span style="font-size:2rem;line-height:1;animation:bounceBadge 0.9s infinite alternate;">🎉</span>
+            <h2 style="margin:0;">Order Complete!</h2>
+          </div>
           <div id="finishCustomerName"
-            style="font-family: var(--font-display); font-size: 1.65rem; font-weight: 900; margin: 4px 0; text-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+            style="font-family:var(--font-display);font-size:clamp(1.2rem,1.65vw,1.55rem);font-weight:900;margin:2px 0;text-shadow:0 2px 8px rgba(0,0,0,0.2);">
             Customer Name</div>
-          <p id="finishPopupFile" style="opacity: 0.95; margin-bottom: 14px;">Please collect your prints from the bottom
-            tray.</p>
+          <p id="finishPopupFile" style="opacity:0.95;margin-bottom:8px;">Please collect your prints from the bottom tray.</p>
 
           <div
-            style="background: rgba(255,255,255,0.22); border: 2px solid rgba(255,255,255,0.75); border-radius: 18px; padding: 12px 28px; display: flex; flex-direction: column; align-items: center; gap: 2px;">
-            <div style="font-size: 0.85rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;">Next
-              Print Starts In</div>
+            style="background:rgba(255,255,255,0.22);border:1.5px solid rgba(255,255,255,0.75);border-radius:16px;padding:7px 22px;display:flex;flex-direction:column;align-items:center;gap:1px;">
+            <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;">Next Print Starts In</div>
             <div id="finishCountdownSec"
-              style="font-family: var(--font-display); font-size: 3.1rem; font-weight: 900; line-height: 1;">15s</div>
-            <div id="finishNextCustomer" style="font-size: 0.95rem; font-weight: 700; opacity: 0.95; margin-top: 2px;">
+              style="font-family:var(--font-display);font-size:clamp(2.1rem,2.9vw,2.85rem);font-weight:900;line-height:1;">15s</div>
+            <div id="finishNextCustomer" style="font-size:0.84rem;font-weight:700;opacity:0.95;margin-top:2px;">
               Up Next: Printer Ready</div>
           </div>
         </div>
@@ -1858,6 +2116,56 @@
             <div class="standby-hero-sub" id="standbyHeroSub">Checking live printer &amp; print queue status</div>
           </div>
 
+          <!-- LIVE 3D KYOCERA AUTO-PRINT WORKFLOW STAGE (WebGL + Automatic SVG Fallback) -->
+          <div class="kiosk-3d-stage" id="kiosk3DStage" data-kiosk-state="standby">
+            <canvas id="kiosk3DCanvas"></canvas>
+
+            <!-- Automatic Lightweight SVG Fallback (shown if WebGL unavailable) -->
+            <div class="kiosk-3d-fallback" id="kiosk3DFallback" aria-hidden="true">
+              <svg viewBox="0 0 600 130" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                  <linearGradient id="fbPipeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#7c3aed"/>
+                    <stop offset="50%" stop-color="#d946ef"/>
+                    <stop offset="100%" stop-color="#16a34a"/>
+                  </linearGradient>
+                </defs>
+                <path d="M90 66 C 170 30, 215 30, 260 66 C 315 32, 360 32, 415 62 L 520 74" fill="none" stroke="url(#fbPipeGrad)" stroke-width="3.5" stroke-dasharray="7 5" opacity="0.72"/>
+                <rect x="48" y="34" width="44" height="68" rx="9" fill="#1e1b4b" stroke="#8b5cf6" stroke-width="2.5"/>
+                <rect x="54" y="43" width="32" height="46" rx="4" fill="#312e81"/>
+                <rect x="234" y="38" width="46" height="58" rx="6" fill="#ffffff" stroke="#a855f7" stroke-width="2.5"/>
+                <line x1="243" y1="52" x2="271" y2="52" stroke="#7c3aed" stroke-width="3" stroke-linecap="round"/>
+                <line x1="243" y1="62" x2="266" y2="62" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="243" y1="71" x2="262" y2="71" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+                <!-- Kyocera Stylized Vector -->
+                <rect x="372" y="26" width="96" height="76" rx="9" fill="#f8fafc" stroke="#334155" stroke-width="2.5"/>
+                <rect x="380" y="32" width="80" height="16" rx="4" fill="#334155"/>
+                <rect x="386" y="54" width="68" height="20" rx="4" fill="#0f172a"/>
+                <circle cx="445" cy="40" r="3.5" fill="#22c55e"/>
+                <g class="fb-paper-sheet">
+                  <rect x="498" y="52" width="42" height="44" rx="4" fill="#ffffff" stroke="#16a34a" stroke-width="2.2"/>
+                  <line x1="506" y1="64" x2="532" y2="64" stroke="#64748b" stroke-width="2.5"/>
+                  <line x1="506" y1="73" x2="528" y2="73" stroke="#94a3b8" stroke-width="2"/>
+                </g>
+              </svg>
+            </div>
+
+            <div class="kiosk-3d-overlay-top">
+              <span class="kiosk-3d-top-chip" id="kiosk3DTopChip">3D AUTO-PRINT • KYOCERA ECOSYS MA4000x</span>
+              <span class="kiosk-3d-state-badge" id="kiosk3DStateBadge">READY</span>
+            </div>
+
+            <div class="kiosk-3d-hud-row">
+              <span class="hud-node-pill" id="hudNodePhone">📱 Phone</span>
+              <span class="hud-flow-arrow">→</span>
+              <span class="hud-node-pill" id="hudNodeDoc">📄 Document</span>
+              <span class="hud-flow-arrow">→</span>
+              <span class="hud-node-pill" id="hudNodePrinter">🖨️ Kyocera MA4000x</span>
+              <span class="hud-flow-arrow">→</span>
+              <span class="hud-node-pill" id="hudNodeTray">📑 Printed Pages</span>
+            </div>
+          </div>
+
           <!-- ACTIVE / AWAITING PAYMENT JOB DETAILS (Shown ONLY when printing or awaiting payment) -->
           <div class="active-job-block" id="activeJobBlock">
             <div id="pendingPaymentNotice" class="pending-notice-card">
@@ -1900,7 +2208,7 @@
             </div>
 
             <div id="startupBanner"
-              style="display:none;background:#fef3c7;border:2px solid #f59e0b;border-radius:14px;padding:8px 14px;animation:payPulse 1.2s infinite;">
+              style="display:none;background:#fef3c7;border:2px solid #f59e0b;border-radius:13px;padding:6px 12px;animation:payPulse 1.2s infinite;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div style="display:flex;align-items:center;gap:8px;">
                   <span style="font-size:1.15rem;">⚡</span>
@@ -2089,8 +2397,9 @@
 
   </div>
 
-  <!-- Audio Chime -->
+  <!-- Audio Chime & Local 3D Engine -->
   <audio id="pickupAudio" src="/pickup.mp3" preload="auto"></audio>
+  <script src="/vendor/three.min.js"></script>
 
   <script>
     // -------------------------------------------------------------
@@ -2278,6 +2587,704 @@
     let currentMachineName = '';
     let currentMachineSpeedShort = '';
     let kioskFetchErrors = 0;
+    const lastPendingIds = new Set();
+    let paymentSuccessUntil = 0;
+    let paymentSuccessTimer = null;
+
+    // -------------------------------------------------------------
+    // 3D AUTO-PRINT ENGINE (Three.js Procedural Kyocera + SVG Fallback)
+    // -------------------------------------------------------------
+    const Kiosk3DEngine = (() => {
+      const stageEl = () => document.getElementById('kiosk3DStage');
+      const canvasEl = () => document.getElementById('kiosk3DCanvas');
+      let initialized = false;
+      let webglOk = false;
+      let renderer = null;
+      let scene = null;
+      let camera = null;
+      let rafId = null;
+      let lastFrameTime = 0;
+      let resizeObserver = null;
+      let needsResize = true;
+
+      // Scene objects (pooled once, zero runtime allocations)
+      let phoneGroup = null;
+      let phoneGlowMesh = null;
+      let phoneScreenMat = null;
+      let docGroup = null;
+      let docCardMeshes = [];
+      let docGlowRing = null;
+      let kyoceraGroup = null;
+      let kyoceraLedMat = null;
+      let trayGlowRing = null;
+      let pipelineCurve = null;
+      let energyBeads = [];
+      let queueDocMeshes = [];
+      let paperPool = [];
+      let trayStackMeshes = [];
+      let bwPaperMat = null;
+      let colorPaperMat = null;
+      let phoneTexCache = {};
+
+      const state = {
+        mode: 'standby', // standby | awaiting_payment | payment_success | now_printing | completed | offline
+        warmupActive: false,
+        percent: 0,
+        pagesPrinted: 0,
+        totalPages: 0,
+        pendingCount: 0,
+        pendingFiles: 1,
+        queueCount: 0,
+        ppm: 40,
+        printType: 'bw',
+        isDuplex: false,
+        printerName: 'Kyocera ECOSYS MA4000x',
+        phaseClock: 0,
+        paperSpawnClock: 0
+      };
+
+      function createSoftShadowTex() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+        g.addColorStop(0, 'rgba(76, 29, 149, 0.24)');
+        g.addColorStop(0.55, 'rgba(109, 40, 217, 0.09)');
+        g.addColorStop(1, 'rgba(109, 40, 217, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createPhoneScreenTex(accentHex, label) {
+        const key = accentHex + '_' + label;
+        if (phoneTexCache[key]) return phoneTexCache[key];
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 256;
+        const ctx = c.getContext('2d');
+        const bg = ctx.createLinearGradient(0, 0, 0, 256);
+        bg.addColorStop(0, '#312e81');
+        bg.addColorStop(1, '#1e1b4b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 128, 256);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(14, 24, 100, 36);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(22, 82, 84, 66);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(28, 166, 72, 24);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, 64, 47);
+        const tex = new THREE.CanvasTexture(c);
+        phoneTexCache[key] = tex;
+        return tex;
+      }
+
+      function createDocTexture(isColor) {
+        const c = document.createElement('canvas');
+        c.width = 192; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 192, 256);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 186, 250);
+        // Header stripe
+        ctx.fillStyle = isColor ? '#ec4899' : '#6d28d9';
+        ctx.fillRect(18, 22, 156, 22);
+        // Simulated lines
+        const barColors = isColor ? ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6'] : ['#475569', '#94a3b8', '#64748b', '#94a3b8'];
+        for (let i = 0; i < 6; i++) {
+          ctx.fillStyle = barColors[i % barColors.length];
+          const w = (i === 5) ? 95 : (130 + ((i * 19) % 24));
+          ctx.fillRect(18, 62 + i * 28, w, 11);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createKyoceraBadgeTex() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 256, 64);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(12, 12, 10, 40);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('KYOCERA', 32, 34);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText('ECOSYS MA4000x', 32, 52);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function buildCurvedSheetGeometry() {
+        const geom = new THREE.PlaneGeometry(0.68, 0.50, 8, 1);
+        geom.rotateX(-Math.PI / 2);
+        const pos = geom.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          // Gentle natural paper arch along feed axis
+          const arch = Math.sin((x + 0.34) / 0.68 * Math.PI) * 0.032;
+          pos.setY(i, pos.getY(i) + arch);
+        }
+        geom.computeVertexNormals();
+        return geom;
+      }
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+        const stage = stageEl();
+        const canvas = canvasEl();
+        if (!stage || !canvas || !window.THREE) {
+          if (stage) stage.classList.add('webgl-fallback');
+          return;
+        }
+
+        try {
+          renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: true,
+            alpha: true,
+            powerPreference: 'default'
+          });
+        } catch (err) {
+          stage.classList.add('webgl-fallback');
+          return;
+        }
+
+        canvas.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+          webglOk = false;
+          if (rafId) cancelAnimationFrame(rafId);
+          stage.classList.add('webgl-fallback');
+        }, false);
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.outputEncoding = THREE.sRGBEncoding;
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(32, 3.0, 0.1, 40);
+        camera.position.set(0.05, 1.55, 6.25);
+        camera.lookAt(0.05, 0.12, 0);
+
+        // Soft studio purple/lavender lighting (balanced, zero harsh neon)
+        scene.add(new THREE.AmbientLight(0xf3f0ff, 0.95));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+        keyLight.position.set(3.2, 5.5, 4.2);
+        scene.add(keyLight);
+        const purpleFill = new THREE.PointLight(0x8b5cf6, 0.55, 16);
+        purpleFill.position.set(-3.4, 2.2, 2.5);
+        scene.add(purpleFill);
+        const magentaRim = new THREE.PointLight(0xd946ef, 0.36, 14);
+        magentaRim.position.set(3.6, 1.8, -1.8);
+        scene.add(magentaRim);
+
+        const shadowTex = createSoftShadowTex();
+        const addContactShadow = (x, y, sx, sz) => {
+          const m = new THREE.Mesh(
+            new THREE.PlaneGeometry(sx, sz),
+            new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.75 })
+          );
+          m.rotation.x = -Math.PI / 2;
+          m.position.set(x, y, 0);
+          scene.add(m);
+        };
+        addContactShadow(-2.85, -0.58, 1.25, 0.85);
+        addContactShadow(-1.12, -0.58, 1.35, 0.90);
+        addContactShadow(0.88, -0.58, 2.35, 1.55);
+        addContactShadow(2.45, -0.58, 1.35, 0.95);
+
+        // Shared document paper materials
+        const texBW = createDocTexture(false);
+        const texClr = createDocTexture(true);
+        bwPaperMat = new THREE.MeshStandardMaterial({ map: texBW, roughness: 0.55, metalness: 0.04, side: THREE.DoubleSide });
+        colorPaperMat = new THREE.MeshStandardMaterial({ map: texClr, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
+
+        // -------------------------------------------------------------
+        // 1. SMARTPHONE NODE (x = -2.85)
+        // -------------------------------------------------------------
+        phoneGroup = new THREE.Group();
+        phoneGroup.position.set(-2.85, 0.05, 0.05);
+        const phoneBody = new THREE.Mesh(
+          new THREE.BoxGeometry(0.62, 1.12, 0.09),
+          new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.25, metalness: 0.55 })
+        );
+        phoneGroup.add(phoneBody);
+        phoneScreenMat = new THREE.MeshBasicMaterial({ map: createPhoneScreenTex('#7c3aed', 'SCAN') });
+        const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.98), phoneScreenMat);
+        phoneScreen.position.z = 0.048;
+        phoneGroup.add(phoneScreen);
+        phoneGlowMesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.45, 0.58, 32),
+          new THREE.MeshBasicMaterial({ color: 0x8b5cf6, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+        );
+        phoneGlowMesh.rotation.x = -Math.PI / 2;
+        phoneGlowMesh.position.y = -0.58;
+        phoneGroup.add(phoneGlowMesh);
+        scene.add(phoneGroup);
+
+        // -------------------------------------------------------------
+        // 2. FLOATING DOCUMENT NODE + LIVE QUEUE RAIL (x = -1.12)
+        // -------------------------------------------------------------
+        docGroup = new THREE.Group();
+        docGroup.position.set(-1.12, 0.08, 0.05);
+        for (let i = 0; i < 3; i++) {
+          const card = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.80, 0.025), bwPaperMat);
+          card.position.set(-i * 0.06, -i * 0.03, -i * 0.05);
+          docGroup.add(card);
+          docCardMeshes.push(card);
+        }
+        docGlowRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.42, 0.54, 32),
+          new THREE.MeshBasicMaterial({ color: 0xd946ef, side: THREE.DoubleSide, transparent: true, opacity: 0.38 })
+        );
+        docGlowRing.rotation.x = -Math.PI / 2;
+        docGlowRing.position.y = -0.60;
+        docGroup.add(docGlowRing);
+        scene.add(docGroup);
+
+        // Pooled Queue Waiting Mini-Docs
+        for (let i = 0; i < 3; i++) {
+          const qDoc = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.02), bwPaperMat);
+          qDoc.position.set(-1.72 - i * 0.24, 0.35 + i * 0.06, -0.35 - i * 0.08);
+          qDoc.rotation.y = 0.25;
+          qDoc.visible = false;
+          scene.add(qDoc);
+          queueDocMeshes.push(qDoc);
+        }
+
+        // -------------------------------------------------------------
+        // 3. PROCEDURAL KYOCERA ECOSYS MA4000x PRINTER (x = +0.85)
+        // -------------------------------------------------------------
+        kyoceraGroup = new THREE.Group();
+        kyoceraGroup.position.set(0.82, -0.02, 0);
+        kyoceraGroup.rotation.y = -0.26; // subtle 3/4 view showing both front cassette & right output tray
+
+        const whiteChassis = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42, metalness: 0.08 });
+        const darkCharcoal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.18 });
+        const slateTrim = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
+        const deepRecess = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+
+        // Base plinth + Cassette Paper Drawer
+        const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.40, 1.18), darkCharcoal);
+        basePlinth.position.y = -0.36;
+        kyoceraGroup.add(basePlinth);
+        const cassetteDrawer = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.30, 0.08), whiteChassis);
+        cassetteDrawer.position.set(0, -0.35, 0.58);
+        kyoceraGroup.add(cassetteDrawer);
+        const cassetteGrip = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.04), slateTrim);
+        cassetteGrip.position.set(0, -0.33, 0.62);
+        kyoceraGroup.add(cassetteGrip);
+
+        // Main Left & Rear Body forming Kyocera recessed central output cavity
+        const leftColumn = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.60, 1.16), whiteChassis);
+        leftColumn.position.set(-0.55, 0.14, 0);
+        kyoceraGroup.add(leftColumn);
+
+        const rearWall = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.60, 0.42), whiteChassis);
+        rearWall.position.set(0.20, 0.14, -0.37);
+        kyoceraGroup.add(rearWall);
+
+        const frontPillar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.60, 0.26), whiteChassis);
+        frontPillar.position.set(0.61, 0.14, 0.44);
+        kyoceraGroup.add(frontPillar);
+
+        // Dark recessed print bay cavity inside center
+        const cavityFloor = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 0.92), deepRecess);
+        cavityFloor.position.set(0.22, -0.13, 0.12);
+        kyoceraGroup.add(cavityFloor);
+
+        // Recessed Kyocera Branding Plate
+        const brandPlate = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.56, 0.14),
+          new THREE.MeshBasicMaterial({ map: createKyoceraBadgeTex() })
+        );
+        brandPlate.position.set(-0.18, -0.10, 0.60);
+        kyoceraGroup.add(brandPlate);
+
+        // Scanner Platen Deck + Top ADF Lid (signature Kyocera stepped top)
+        const scannerDeck = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.16, 1.20), whiteChassis);
+        scannerDeck.position.set(0, 0.52, 0);
+        kyoceraGroup.add(scannerDeck);
+
+        const adfHead = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.17, 1.08), slateTrim);
+        adfHead.position.set(-0.26, 0.68, -0.02);
+        kyoceraGroup.add(adfHead);
+
+        const adfInputTray = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.03, 0.72), whiteChassis);
+        adfInputTray.position.set(0.46, 0.62, -0.02);
+        adfInputTray.rotation.z = -0.14;
+        kyoceraGroup.add(adfInputTray);
+
+        // Front Angled Control Panel + Emissive Status LED Strip
+        const ctrlBezel = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.22), darkCharcoal);
+        ctrlBezel.position.set(0.25, 0.56, 0.62);
+        ctrlBezel.rotation.x = -0.45;
+        kyoceraGroup.add(ctrlBezel);
+
+        kyoceraLedMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+        const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.045, 0.03), kyoceraLedMat);
+        ledBar.position.set(0.25, 0.58, 0.71);
+        ledBar.rotation.x = -0.45;
+        kyoceraGroup.add(ledBar);
+
+        // Extended Output Catch Tray on right side (x = +1.72 relative to group or world tray x = +2.45)
+        const catchTray = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 0.82), slateTrim);
+        catchTray.position.set(1.18, -0.18, 0.10);
+        catchTray.rotation.z = -0.14;
+        kyoceraGroup.add(catchTray);
+
+        scene.add(kyoceraGroup);
+
+        // -------------------------------------------------------------
+        // 4. WORKFLOW PIPELINE CONDUIT (Smartphone -> Doc -> Kyocera -> Tray)
+        // -------------------------------------------------------------
+        pipelineCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-2.65, 0.06, 0.05),
+          new THREE.Vector3(-1.95, 0.24, 0.08),
+          new THREE.Vector3(-1.12, 0.12, 0.05),
+          new THREE.Vector3(-0.15, 0.34, 0.05),
+          new THREE.Vector3(0.75, 0.42, 0.05),
+          new THREE.Vector3(1.85, 0.05, 0.18),
+          new THREE.Vector3(2.45, -0.20, 0.22)
+        ]);
+        const pipeGeom = new THREE.TubeGeometry(pipelineCurve, 48, 0.022, 8, false);
+        const pipeMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.35 });
+        scene.add(new THREE.Mesh(pipeGeom, pipeMat));
+
+        const beadGeom = new THREE.SphereGeometry(0.052, 10, 10);
+        for (let i = 0; i < 6; i++) {
+          const beadMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x7c3aed : 0xd946ef });
+          const bead = new THREE.Mesh(beadGeom, beadMat);
+          scene.add(bead);
+          energyBeads.push({ mesh: bead, mat: beadMat, offset: i / 6 });
+        }
+
+        // -------------------------------------------------------------
+        // 5. POOLED PRINTED SHEETS + OUTPUT TRAY STACK
+        // -------------------------------------------------------------
+        const curvedGeom = buildCurvedSheetGeometry();
+        for (let i = 0; i < 6; i++) {
+          const sheet = new THREE.Mesh(curvedGeom, bwPaperMat);
+          sheet.visible = false;
+          scene.add(sheet);
+          paperPool.push({ mesh: sheet, active: false, t: 0 });
+        }
+
+        trayGlowRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.46, 0.58, 32),
+          new THREE.MeshBasicMaterial({ color: 0x16a34a, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
+        );
+        trayGlowRing.rotation.x = -Math.PI / 2;
+        trayGlowRing.position.set(2.38, -0.56, 0.18);
+        scene.add(trayGlowRing);
+
+        const flatSheetGeom = new THREE.BoxGeometry(0.68, 0.018, 0.52);
+        for (let i = 0; i < 6; i++) {
+          const stSheet = new THREE.Mesh(flatSheetGeom, bwPaperMat);
+          stSheet.position.set(2.32 + (i % 2) * 0.015, -0.26 + i * 0.022, 0.16);
+          stSheet.rotation.y = -0.24 + (i - 2.5) * 0.02;
+          stSheet.visible = false;
+          scene.add(stSheet);
+          trayStackMeshes.push(stSheet);
+        }
+
+        webglOk = true;
+        needsResize = true;
+        if (window.ResizeObserver) {
+          resizeObserver = new ResizeObserver(() => { needsResize = true; });
+          resizeObserver.observe(stage);
+        }
+        window.addEventListener('resize', () => { needsResize = true; });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && webglOk) lastFrameTime = performance.now();
+        });
+
+        lastFrameTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function syncSize() {
+        if (!webglOk || !renderer || !camera) return;
+        const stage = stageEl();
+        if (!stage) return;
+        const w = stage.clientWidth;
+        const h = stage.clientHeight;
+        if (w < 10 || h < 10) return;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        // Adjust Z distance cleanly for compact vs tall stages so full 4-node workflow always fits cleanly
+        camera.position.z = (camera.aspect < 2.6) ? 7.2 : (camera.aspect > 4.2 ? 5.65 : 6.15);
+        camera.updateProjectionMatrix();
+        needsResize = false;
+      }
+
+      function updateHudAndBadges() {
+        const stage = stageEl();
+        const badge = document.getElementById('kiosk3DStateBadge');
+        const chip = document.getElementById('kiosk3DTopChip');
+        const nPhone = document.getElementById('hudNodePhone');
+        const nDoc = document.getElementById('hudNodeDoc');
+        const nPrinter = document.getElementById('hudNodePrinter');
+        const nTray = document.getElementById('hudNodeTray');
+        if (!stage) return;
+
+        stage.setAttribute('data-kiosk-state', state.mode);
+        stage.classList.remove('is-compact', 'is-pending-stage', 'is-success-stage', 'is-active-stage', 'is-completed-stage', 'is-offline-stage');
+
+        const isCompact = (state.mode === 'awaiting_payment' || state.mode === 'payment_success' || state.mode === 'now_printing');
+        if (isCompact) stage.classList.add('is-compact');
+
+        if (nPhone) nPhone.className = 'hud-node-pill';
+        if (nDoc) nDoc.className = 'hud-node-pill';
+        if (nPrinter) nPrinter.className = 'hud-node-pill';
+        if (nTray) nTray.className = 'hud-node-pill';
+
+        if (badge) badge.className = 'kiosk-3d-state-badge';
+
+        if (chip) {
+          chip.textContent = state.queueCount > 0
+            ? `3D AUTO-PRINT • ${state.printerName.toUpperCase()} (${state.queueCount} QUEUED)`
+            : `3D AUTO-PRINT • ${state.printerName.toUpperCase()}`;
+        }
+
+        if (state.mode === 'awaiting_payment') {
+          stage.classList.add('is-pending-stage');
+          if (badge) { badge.classList.add('is-pending'); badge.textContent = 'AWAITING PAYMENT'; }
+          if (nPhone) nPhone.classList.add('is-lit-amber');
+          if (nDoc) nDoc.classList.add('is-lit-amber');
+        } else if (state.mode === 'payment_success') {
+          stage.classList.add('is-success-stage');
+          if (badge) { badge.classList.add('is-success'); badge.textContent = 'PAYMENT CONFIRMED'; }
+          if (nPhone) nPhone.classList.add('is-lit-green');
+          if (nDoc) nDoc.classList.add('is-lit-green');
+          if (nPrinter) nPrinter.classList.add('is-lit-green');
+        } else if (state.mode === 'now_printing') {
+          stage.classList.add('is-active-stage');
+          if (badge) {
+            badge.classList.add('is-printing');
+            badge.textContent = state.warmupActive
+              ? 'WARMING UP'
+              : (state.pagesPrinted > 0 && state.totalPages > 0
+                  ? `PRINTING ${state.pagesPrinted}/${state.totalPages} (${state.percent}%)`
+                  : `PRINTING ${state.percent}%`);
+          }
+          if (nDoc) nDoc.classList.add('is-lit');
+          if (nPrinter) nPrinter.classList.add('is-lit-green');
+          if (!state.warmupActive && nTray) nTray.classList.add('is-lit-green');
+        } else if (state.mode === 'completed') {
+          stage.classList.add('is-completed-stage');
+          if (badge) { badge.classList.add('is-success'); badge.textContent = 'COLLECT PRINTED PAGES'; }
+          if (nPrinter) nPrinter.classList.add('is-lit-green');
+          if (nTray) nTray.classList.add('is-lit-green');
+        } else if (state.mode === 'offline') {
+          stage.classList.add('is-offline-stage');
+          if (badge) { badge.classList.add('is-offline'); badge.textContent = 'PRINTER OFFLINE'; }
+        } else {
+          if (badge) badge.textContent = 'WORKFLOW IDLE';
+          if (nPhone) nPhone.classList.add('is-lit');
+          if (nPrinter) nPrinter.classList.add('is-lit-green');
+        }
+      }
+
+      function applyMaterialsForState() {
+        if (!webglOk) return;
+        const paperMat = (state.printType === 'color') ? colorPaperMat : bwPaperMat;
+        for (const c of docCardMeshes) c.material = paperMat;
+        for (const p of paperPool) p.mesh.material = paperMat;
+        for (const s of trayStackMeshes) s.material = paperMat;
+
+        if (state.mode === 'awaiting_payment') {
+          phoneScreenMat.map = createPhoneScreenTex('#f59e0b', 'PAY NOW');
+          kyoceraLedMat.color.setHex(0xf59e0b);
+          phoneGlowMesh.material.color.setHex(0xf59e0b);
+          docGlowRing.material.color.setHex(0xf59e0b);
+        } else if (state.mode === 'payment_success') {
+          phoneScreenMat.map = createPhoneScreenTex('#10b981', 'PAID ✓');
+          kyoceraLedMat.color.setHex(0x10b981);
+          phoneGlowMesh.material.color.setHex(0x10b981);
+          docGlowRing.material.color.setHex(0x10b981);
+        } else if (state.mode === 'now_printing') {
+          phoneScreenMat.map = createPhoneScreenTex('#7c3aed', 'SENT ✓');
+          kyoceraLedMat.color.setHex(state.warmupActive ? 0x38bdf8 : 0x22c55e);
+          phoneGlowMesh.material.color.setHex(0x7c3aed);
+          docGlowRing.material.color.setHex(0x7c3aed);
+        } else if (state.mode === 'completed') {
+          phoneScreenMat.map = createPhoneScreenTex('#16a34a', 'DONE ✓');
+          kyoceraLedMat.color.setHex(0x22c55e);
+          phoneGlowMesh.material.color.setHex(0x16a34a);
+          docGlowRing.material.color.setHex(0x16a34a);
+        } else if (state.mode === 'offline') {
+          phoneScreenMat.map = createPhoneScreenTex('#ef4444', 'OFFLINE');
+          kyoceraLedMat.color.setHex(0xef4444);
+          phoneGlowMesh.material.color.setHex(0xef4444);
+          docGlowRing.material.color.setHex(0xef4444);
+        } else {
+          phoneScreenMat.map = createPhoneScreenTex('#7c3aed', 'SCAN');
+          kyoceraLedMat.color.setHex(0x22c55e);
+          phoneGlowMesh.material.color.setHex(0x8b5cf6);
+          docGlowRing.material.color.setHex(0xd946ef);
+        }
+        phoneScreenMat.needsUpdate = true;
+
+        // Visible stack count inside pending document & waiting queue nodes
+        const docCardsToShow = (state.mode === 'awaiting_payment' || state.mode === 'payment_success' || state.mode === 'now_printing')
+          ? Math.min(3, Math.max(1, state.pendingFiles || 1))
+          : 1;
+        docCardMeshes.forEach((m, idx) => { m.visible = idx < docCardsToShow; });
+
+        const qCount = Math.min(3, Math.max(0, state.queueCount || 0));
+        queueDocMeshes.forEach((m, idx) => { m.visible = idx < qCount; });
+      }
+
+      function tick(now) {
+        rafId = requestAnimationFrame(tick);
+        if (!webglOk || document.hidden) return;
+
+        // Adaptive 24/7 Kiosk Frame Rate Pacing: ~20 FPS idle/standby, ~50 FPS active motion
+        const targetFps = (state.mode === 'now_printing' || state.mode === 'payment_success') ? 48 : 20;
+        const minIntervalMs = 1000 / targetFps;
+        const elapsedMs = now - lastFrameTime;
+        if (elapsedMs < minIntervalMs) return;
+        const dt = Math.min(elapsedMs / 1000, 0.06);
+        lastFrameTime = now;
+
+        if (needsResize) syncSize();
+        state.phaseClock += dt;
+        const t = state.phaseClock;
+
+        // 1. Gentle smartphone & printer motion
+        phoneGroup.position.y = 0.06 + Math.sin(t * 1.9) * 0.035;
+        phoneGroup.rotation.y = 0.22 + Math.sin(t * 1.1) * 0.05;
+        kyoceraGroup.position.y = -0.02 + Math.sin(t * 1.3) * 0.012;
+
+        // 2. Document position along workflow depending on real state
+        if (state.mode === 'awaiting_payment') {
+          // Hover document near smartphone waiting for payment confirmation; printer idle
+          docGroup.visible = true;
+          docGroup.position.set(-1.35 + Math.sin(t * 2.2) * 0.04, 0.10 + Math.cos(t * 2.4) * 0.04, 0.06);
+          docGroup.rotation.y = Math.sin(t * 1.4) * 0.10;
+          docGlowRing.material.opacity = 0.35 + Math.sin(t * 4.5) * 0.2;
+        } else if (state.mode === 'payment_success') {
+          // Fast glide from phone/doc gate smoothly toward Kyocera top input
+          docGroup.visible = true;
+          const glide = (t % 1.4) / 1.4;
+          docGroup.position.set(-1.25 + glide * 1.65, 0.14 + Math.sin(glide * Math.PI) * 0.28, 0.06);
+          docGroup.rotation.y = glide * 0.35;
+          docGlowRing.material.opacity = 0.65;
+        } else if (state.mode === 'now_printing') {
+          // Document feeds steadily into Kyocera ADF slot
+          docGroup.visible = true;
+          const feedCycle = (t * 0.65) % 1;
+          docGroup.position.set(-1.05 + feedCycle * 1.05, 0.14 + Math.sin(feedCycle * Math.PI) * 0.14, 0.05);
+          docGroup.rotation.y = 0.12;
+          docGlowRing.material.opacity = 0.32;
+        } else if (state.mode === 'completed') {
+          docGroup.visible = false;
+        } else {
+          // Standby / Offline gentle idle showcase
+          docGroup.visible = true;
+          docGroup.position.set(-1.12, 0.08 + Math.sin(t * 1.6 + 1.0) * 0.035, 0.05);
+          docGroup.rotation.y = Math.sin(t * 0.9) * 0.06;
+          docGlowRing.material.opacity = 0.25;
+        }
+
+        // Queue waiting docs gentle hover
+        queueDocMeshes.forEach((m, idx) => {
+          if (m.visible) m.position.y = 0.35 + idx * 0.06 + Math.sin(t * 2.1 + idx) * 0.03;
+        });
+
+        // 3. Pipeline energy beads flowing along CatmullRomCurve3
+        const beadSpeed = (state.mode === 'payment_success') ? 0.68
+          : (state.mode === 'now_printing' ? 0.36
+          : (state.mode === 'awaiting_payment' ? 0.14
+          : (state.mode === 'offline' ? 0.0 : 0.16)));
+        energyBeads.forEach((b, idx) => {
+          if (state.mode === 'offline') {
+            b.mesh.visible = false;
+            return;
+          }
+          b.mesh.visible = true;
+          const uRaw = (b.offset + t * beadSpeed) % 1;
+          // In awaiting_payment, pulse particles mainly between phone & document gate (0..0.42)
+          const u = (state.mode === 'awaiting_payment') ? (uRaw * 0.40) : uRaw;
+          const pt = pipelineCurve.getPointAt(u);
+          b.mesh.position.copy(pt);
+          b.mat.color.setHex(
+            state.mode === 'awaiting_payment' ? 0xf59e0b
+              : (state.mode === 'payment_success' || state.mode === 'completed' ? 0x10b981
+              : (idx % 2 === 0 ? 0x7c3aed : 0xd946ef))
+          );
+        });
+
+        // 4. REALISTIC PAPER FEEDING (Strictly ONLY when actual job is actively printing post-warmup!)
+        const shouldFeedPaper = (state.mode === 'now_printing' && !state.warmupActive);
+        if (shouldFeedPaper) {
+          const ppmFactor = Math.max(0.75, Math.min(1.65, (state.ppm || 30) / 26));
+          state.paperSpawnClock += dt * ppmFactor;
+          if (state.paperSpawnClock >= 0.72) {
+            state.paperSpawnClock = 0;
+            const slot = paperPool.find(p => !p.active);
+            if (slot) { slot.active = true; slot.t = 0; slot.mesh.visible = true; }
+          }
+          paperPool.forEach(p => {
+            if (!p.active) return;
+            p.t += dt * 1.15 * ppmFactor;
+            if (p.t >= 1) {
+              p.active = false;
+              p.mesh.visible = false;
+              return;
+            }
+            const k = p.t;
+            // Emerge from recessed Kyocera cavity (x=1.22, y=0.05) sliding down onto catch tray (x=2.32, y=-0.24)
+            p.mesh.position.set(1.22 + k * 1.10, 0.05 - Math.pow(k, 1.35) * 0.29, 0.16);
+            p.mesh.rotation.set(0, -0.24, -0.18 * Math.sin(k * Math.PI * 0.75));
+          });
+        } else {
+          state.paperSpawnClock = 0;
+          paperPool.forEach(p => { p.active = false; p.mesh.visible = false; });
+        }
+
+        // 5. Printed Stack in Output Tray (Proportional to actual progress, or full stack on Completed)
+        let stackVisibleCount = 0;
+        if (state.mode === 'completed') {
+          stackVisibleCount = 6;
+        } else if (state.mode === 'now_printing' && !state.warmupActive) {
+          const frac = (state.totalPages > 0 && state.pagesPrinted > 0)
+            ? (state.pagesPrinted / state.totalPages)
+            : (state.percent / 100);
+          stackVisibleCount = Math.max(1, Math.min(6, Math.ceil(frac * 6)));
+        }
+        trayStackMeshes.forEach((m, idx) => { m.visible = idx < stackVisibleCount; });
+
+        trayGlowRing.material.opacity = (state.mode === 'completed')
+          ? (0.45 + Math.sin(t * 3.8) * 0.2)
+          : (stackVisibleCount > 0 ? 0.22 : 0.0);
+
+        renderer.render(scene, camera);
+      }
+
+      function setState(next) {
+        if (!initialized) init();
+        const prevMode = state.mode;
+        // Do not let background standby/active updates clobber the 15s completed tray view unless explicitly exiting completion
+        if (typeof isHoldingCompletion !== 'undefined' && isHoldingCompletion && next && next.mode && next.mode !== 'completed') {
+          return;
+        }
+        Object.assign(state, next || {});
+        if (prevMode !== state.mode || next) {
+          updateHudAndBadges();
+          applyMaterialsForState();
+        }
+      }
+
+      return { init, setState, getState: () => ({ ...state }) };
+    })();
 
     function updateStatusOrb(orbEl, state) {
       if (!orbEl) return;
@@ -2347,6 +3354,12 @@
       if (splitThirdLbl) splitThirdLbl.textContent = 'Color Printer';
       if (splitThirdText) splitThirdText.textContent = 'Offline';
       if (timerBadge) timerBadge.textContent = 'Retrying live status sync automatically…';
+      Kiosk3DEngine.setState({
+        mode: 'offline',
+        warmupActive: false,
+        queueCount: 0,
+        printerName: currentMachineName || 'Kyocera ECOSYS MA4000x'
+      });
     }
 
     async function fetchKioskState() {
@@ -2599,8 +3612,19 @@
         }
 
         if (currentActiveId !== data.activeJob.id) {
+          const cameFromPending = Boolean(data.activeJob.id && lastPendingIds.has(data.activeJob.id));
           currentActiveId = data.activeJob.id;
           currentActiveName = data.activeJob.customerName || 'Customer';
+          if (cameFromPending || !isFirstKioskLoad) {
+            paymentSuccessUntil = Date.now() + 2200;
+            clearTimeout(paymentSuccessTimer);
+            paymentSuccessTimer = setTimeout(() => {
+              paymentSuccessUntil = 0;
+              if (!isHoldingCompletion && latestCachedData && latestCachedData.activeJob) {
+                Kiosk3DEngine.setState({ mode: 'now_printing', warmupActive: isStartupRunning });
+              }
+            }, 2250);
+          }
           const printSec = Math.max(3, parseInt(data.activeJob.remainingPrintSec, 10) || 12);
           const totalPages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 1;
           const warmupSec = data.activeJob.warmupSec || (totalPages >= 5 ? 8.0 : 10.0);
@@ -2626,15 +3650,35 @@
           if (progLbl) progLbl.textContent = 'Printing Progress';
         }
 
+        const isPayConfirmBurst = Date.now() < paymentSuccessUntil;
+        Kiosk3DEngine.setState({
+          mode: isPayConfirmBurst ? 'payment_success' : 'now_printing',
+          warmupActive: isStartupRunning,
+          percent: Math.max(0, Math.min(100, Number(data.activeJob.percent) || 0)),
+          pagesPrinted: Number(data.activeJob.pagesPrinted || 0),
+          totalPages: Number(data.activeJob.totalPages || pages || 0),
+          pendingCount: pendingList.length,
+          pendingFiles: Math.max(1, Number(data.activeJob.fileCount) || 1),
+          queueCount: queueList.length,
+          ppm: jobPpm,
+          printType: data.activeJob.printType || 'bw',
+          isDuplex: isJobDuplex,
+          printerName: data.activeJob.printerName || bwName
+        });
+
       } else {
         currentActiveId = null;
         currentActiveName = '';
+        paymentSuccessUntil = 0;
+        clearTimeout(paymentSuccessTimer);
         clearInterval(countdownTimer);
         clearInterval(startupInterval);
         const startupBanner = document.getElementById('startupBanner');
         if (startupBanner) startupBanner.style.display = 'none';
 
         if (pendingList.length > 0) {
+          lastPendingIds.clear();
+          pendingList.forEach(item => { if (item && item.id) lastPendingIds.add(item.id); });
           const p = pendingList[0];
           if (standbyHero) standbyHero.style.display = 'none';
           if (activeBlock) activeBlock.style.display = 'flex';
@@ -2731,6 +3775,19 @@
               }
             }
           }
+          Kiosk3DEngine.setState({
+            mode: 'awaiting_payment',
+            warmupActive: false,
+            percent: 0,
+            pagesPrinted: 0,
+            totalPages: Number(p.pages) || 1,
+            pendingCount: pendingList.length,
+            pendingFiles: Math.max(1, Number(p.fileCount) || 1),
+            queueCount: queueList.length,
+            printType: p.printType || 'bw',
+            isDuplex: Boolean(p.isDuplex || p.printSide === 'both'),
+            printerName: (p.printType === 'color' && colorInfo.name) ? colorInfo.name : bwName
+          });
         } else if (!isBwOnline) {
           // Real Printer Offline State from backend payload
           if (standbyHero) {
@@ -2774,6 +3831,13 @@
           if (pillClock) pillClock.style.display = 'none';
           document.getElementById('timerTextBadge').textContent = 'Waiting for printer to come back online…';
           if (pendingNotice) pendingNotice.style.display = 'none';
+          Kiosk3DEngine.setState({
+            mode: 'offline',
+            warmupActive: false,
+            pendingCount: 0,
+            queueCount: queueList.length,
+            printerName: bwName
+          });
         } else {
           // Real Connected & Ready Standby State from backend payload
           if (standbyHero) {
@@ -2831,6 +3895,19 @@
           }
 
           if (pendingNotice) pendingNotice.style.display = 'none';
+          lastPendingIds.clear();
+          Kiosk3DEngine.setState({
+            mode: 'standby',
+            warmupActive: false,
+            percent: 0,
+            pagesPrinted: 0,
+            totalPages: 0,
+            pendingCount: 0,
+            pendingFiles: 1,
+            queueCount: queueList.length,
+            printType: 'bw',
+            printerName: bwName
+          });
         }
       }
 
@@ -2848,7 +3925,10 @@
       const queueCount = document.getElementById('queueCount');
       const overflowChip = document.getElementById('queueOverflowChip');
 
-      if (panel) panel.classList.toggle('has-queue', queue.length > 0);
+      if (panel) {
+        panel.classList.toggle('has-queue', queue.length > 0);
+        panel.classList.toggle('has-multi-queue', queue.length >= 2);
+      }
 
       if (queue.length > 0) {
         if (queueCount) queueCount.textContent = queue.length;
@@ -2950,6 +4030,14 @@
 
       playPickupAudio();
 
+      const panel = document.querySelector('.panel-printing');
+      if (panel) panel.classList.add('is-completed-view');
+      Kiosk3DEngine.setState({
+        mode: 'completed',
+        warmupActive: false,
+        percent: 100
+      });
+
       const popup = document.getElementById('finishToast');
       const custEl = document.getElementById('finishCustomerName');
       const nextEl = document.getElementById('finishNextCustomer');
@@ -2971,6 +4059,7 @@
             triggerCompletion(nextCompleted.customer_name || 'Customer', null, latestCachedData);
           } else {
             isHoldingCompletion = false;
+            if (panel) panel.classList.remove('is-completed-view');
             if (popup) popup.classList.remove('show');
             applyKioskState(latestCachedData || pendingState);
           }
@@ -3026,6 +4115,8 @@
         } else {
           clearInterval(startupInterval);
           isStartupRunning = false;
+          paymentSuccessUntil = 0;
+          clearTimeout(paymentSuccessTimer);
           if (banner) banner.style.display = 'none';
           if (progressBar) {
             progressBar.classList.remove('shimmer');
@@ -3033,6 +4124,9 @@
           }
           if (progressPct) progressPct.textContent = '• 10%';
           if (progressPctActive) progressPctActive.textContent = '10%';
+          if (!isHoldingCompletion) {
+            Kiosk3DEngine.setState({ mode: 'now_printing', warmupActive: false, percent: Math.max(10, Kiosk3DEngine.getState().percent || 10) });
+          }
 
           const rawSec = parseInt(printDurationSec, 10) || 12;
           localSeconds = Math.max(2, Math.round(rawSec > targetSec ? (rawSec - targetSec) : rawSec));
@@ -3061,7 +4155,8 @@
       triggerCompletion(currentActiveName || 'Customer', null, latestCachedData);
     }
 
-    // Start live loop
+    // Start live loop & 3D Kiosk Stage
+    Kiosk3DEngine.init();
     fetchKioskState();
     window._kioskPollInterval = setInterval(fetchKioskState, 1500);
   </script>
