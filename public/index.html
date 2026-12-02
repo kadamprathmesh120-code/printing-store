@@ -50,7 +50,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=37_step3_unified">
+  <link rel="stylesheet" href="style.css?v=38_step3_mobile_fit">
   <script src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"
     onload="if(typeof lucide!=='undefined')lucide.createIcons()"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -845,7 +845,7 @@
           <!-- Live Paper Preview Stage with Circular Side Navigation Arrows -->
           <div class="step3-preview-stage">
             <button type="button" id="btnAddMoreStep3" onclick="document.getElementById('addMoreInput').click()"
-              style="position:absolute;top:8px;right:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:3px 9px;font-size:0.72rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:3px;color:#2563eb;z-index:6;">
+              style="position:absolute;top:6px;right:6px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:2px 7px;font-size:0.65rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:2px;color:#2563eb;z-index:6;">
               <span>➕</span> <span>Add More</span>
             </button>
 
@@ -2008,7 +2008,7 @@
       }
       if (mainSheet) {
         mainSheet.style.aspectRatio = isLandscape ? '1.414 / 1' : '1 / 1.414';
-        mainSheet.style.maxWidth = isLandscape ? '360px' : '290px';
+        mainSheet.style.maxWidth = '100%';
       }
 
       // Update Page Navigator in Step 3
@@ -2150,7 +2150,7 @@
       }
       if (mainSheet) {
         mainSheet.style.aspectRatio = isLandscape ? '1.414 / 1' : '1 / 1.414';
-        mainSheet.style.maxWidth = isLandscape ? '360px' : '290px';
+        mainSheet.style.maxWidth = '100%';
       }
 
       if (typeof updatePrice === 'function') updatePrice();
