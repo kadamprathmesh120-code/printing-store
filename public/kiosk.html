@@ -55,10 +55,10 @@
     .kiosk-frame-container {
       width: 100vw;
       height: 100vh;
-      padding: clamp(12px, 1.8vh, 20px) clamp(18px, 2.2vw, 30px) clamp(8px, 1.2vh, 14px);
+      padding: clamp(10px, 1.4vh, 16px) clamp(18px, 2.2vw, 28px) clamp(8px, 1vh, 12px);
       display: flex;
       flex-direction: column;
-      gap: clamp(10px, 1.5vh, 16px);
+      gap: clamp(8px, 1.25vh, 14px);
       position: relative;
       z-index: 1;
     }
@@ -246,11 +246,11 @@
     }
 
     /* -------------------------------------------------------------
-       2. MAIN 2-PANEL GRID (Left QR 39% | Right Status 61%)
+       2. MAIN 2-PANEL GRID (Balanced 43% QR | 57% Printer Status)
     ------------------------------------------------------------- */
     .main-grid {
       display: grid;
-      grid-template-columns: 39% 1fr;
+      grid-template-columns: 43% 1fr;
       gap: clamp(14px, 1.8vw, 22px);
       flex: 1;
       min-height: 0;
@@ -261,12 +261,13 @@
       background: var(--card-white);
       border: 1.5px solid var(--border-soft);
       border-radius: 24px;
-      padding: clamp(14px, 2vh, 22px) clamp(16px, 2vw, 24px);
+      padding: clamp(14px, 1.8vh, 20px) clamp(18px, 2vw, 26px);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 10px 30px rgba(76, 29, 149, 0.07);
+      gap: clamp(6px, 0.9vh, 12px);
+      box-shadow: 0 10px 30px rgba(76, 29, 149, 0.08);
       position: relative;
       min-height: 0;
     }
@@ -275,16 +276,44 @@
       background: linear-gradient(90deg, #4f46e5 0%, #8b5cf6 52%, #db2777 100%);
       color: #ffffff;
       border-radius: 9999px;
-      padding: clamp(8px, 1vh, 11px) clamp(20px, 2.2vw, 30px);
+      padding: clamp(8px, 1vh, 11px) clamp(24px, 2.5vw, 36px);
       display: inline-flex;
       align-items: center;
       gap: 10px;
       font-family: var(--font-display);
-      font-size: clamp(1rem, 1.45vw, 1.35rem);
+      font-size: clamp(1.05rem, 1.45vw, 1.38rem);
       font-weight: 800;
-      letter-spacing: 0.5px;
-      box-shadow: 0 8px 20px rgba(124, 58, 237, 0.28);
+      letter-spacing: 0.6px;
+      box-shadow: 0 8px 22px rgba(124, 58, 237, 0.32), 0 3px 0 rgba(67, 56, 202, 0.45), inset 0 1.5px 0 rgba(255, 255, 255, 0.38);
       flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+      animation: float3DPill 4.2s ease-in-out infinite;
+    }
+
+    .scan-pill-badge::after,
+    .giant-countdown-button::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -35%;
+      width: 28%;
+      height: 200%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transform: skewX(-24deg);
+      animation: pillGlossSweep 4.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes float3DPill {
+      0%, 100% { transform: perspective(500px) translateY(0) rotateX(0deg); }
+      50% { transform: perspective(500px) translateY(-2px) rotateX(4deg); }
+    }
+
+    @keyframes pillGlossSweep {
+      0%, 62% { left: -35%; opacity: 0; }
+      70% { opacity: 1; }
+      92%, 100% { left: 120%; opacity: 0; }
     }
 
     .scan-pill-badge svg {
@@ -293,69 +322,100 @@
       flex-shrink: 0;
     }
 
-    .qr-bracket-box {
-      position: relative;
-      padding: clamp(8px, 1vh, 12px);
-      border-radius: 22px;
-      background: #ffffff;
-      box-shadow: 0 0 36px rgba(139, 92, 246, 0.12);
+    .qr-stage-center {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
-      height: min(100%, clamp(185px, 37vh, 330px));
+      padding: 4px 0;
+    }
+
+    .qr-bracket-box {
+      position: relative;
+      padding: clamp(10px, 1.4vh, 16px);
+      border-radius: 26px;
+      background: #ffffff;
+      border: 2px solid #e9d5ff;
+      box-shadow: 0 14px 40px rgba(124, 58, 237, 0.16), 0 0 0 6px rgba(139, 92, 246, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      max-height: 100%;
+      max-width: 92%;
       aspect-ratio: 1 / 1;
-      max-width: 88%;
-      margin: auto 0;
+    }
+
+    @keyframes cornerGlowPulse {
+      0%, 100% {
+        border-color: #7c3aed;
+        filter: drop-shadow(0 0 0 rgba(124, 58, 237, 0));
+      }
+      50% {
+        border-color: #a855f7;
+        filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.45));
+      }
     }
 
     .qr-corner {
       position: absolute;
-      width: 24px;
-      height: 24px;
-      border: 3px solid #8b5cf6;
+      width: clamp(26px, 2.6vw, 34px);
+      height: clamp(26px, 2.6vw, 34px);
+      border: 4.5px solid #7c3aed;
       pointer-events: none;
+      animation: cornerGlowPulse 3.2s ease-in-out infinite;
     }
 
     .qr-corner.tl {
-      top: 0;
-      left: 0;
+      top: -2px;
+      left: -2px;
       border-right: none;
       border-bottom: none;
-      border-top-left-radius: 16px;
+      border-top-left-radius: 18px;
     }
 
     .qr-corner.tr {
-      top: 0;
-      right: 0;
+      top: -2px;
+      right: -2px;
       border-left: none;
       border-bottom: none;
-      border-top-right-radius: 16px;
+      border-top-right-radius: 18px;
     }
 
     .qr-corner.bl {
-      bottom: 0;
-      left: 0;
+      bottom: -2px;
+      left: -2px;
       border-right: none;
       border-top: none;
-      border-bottom-left-radius: 16px;
+      border-bottom-left-radius: 18px;
     }
 
     .qr-corner.br {
-      bottom: 0;
-      right: 0;
+      bottom: -2px;
+      right: -2px;
       border-left: none;
       border-top: none;
-      border-bottom-right-radius: 16px;
+      border-bottom-right-radius: 18px;
     }
 
     .qr-img {
       width: 100%;
       height: 100%;
       display: block;
-      border-radius: 12px;
+      border-radius: 14px;
       object-fit: contain;
       background: #ffffff;
       padding: 4px;
+    }
+
+    .qr-bottom-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
     }
 
     .qr-bottom-cta {
@@ -364,22 +424,35 @@
       justify-content: center;
       gap: 9px;
       font-family: var(--font-display);
-      font-size: clamp(0.95rem, 1.3vw, 1.25rem);
+      font-size: clamp(1rem, 1.38vw, 1.32rem);
       font-weight: 900;
+      letter-spacing: 0.3px;
       color: #0f172a;
-      flex-shrink: 0;
       white-space: nowrap;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: #faf5ff;
+      border: 1px solid #ede9fe;
     }
 
     .qr-bottom-cta svg {
-      width: 24px;
-      height: 24px;
-      color: #312e81;
+      width: 22px;
+      height: 22px;
+      color: #6d28d9;
       flex-shrink: 0;
     }
 
     .qr-bottom-cta span {
-      color: #9333ea;
+      color: #7c3aed;
+    }
+
+    .qr-bottom-hint {
+      font-family: var(--font-body);
+      font-size: clamp(0.75rem, 0.92vw, 0.88rem);
+      font-weight: 700;
+      color: #64748b;
+      letter-spacing: 0.2px;
+      line-height: 1.1;
     }
 
     /* -------------------------------------------------------------
@@ -389,12 +462,12 @@
       background: var(--card-white);
       border: 1.5px solid var(--border-soft);
       border-radius: 24px;
-      padding: clamp(16px, 2.2vh, 24px) clamp(20px, 2.6vw, 32px);
+      padding: clamp(14px, 2vh, 22px) clamp(18px, 2.3vw, 28px);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: clamp(10px, 1.4vh, 16px);
-      box-shadow: 0 10px 30px rgba(76, 29, 149, 0.07);
+      gap: clamp(10px, 1.25vh, 14px);
+      box-shadow: 0 10px 30px rgba(76, 29, 149, 0.08);
       position: relative;
       overflow: hidden;
       min-height: 0;
@@ -405,22 +478,23 @@
       align-items: center;
       justify-content: space-between;
       flex-shrink: 0;
+      gap: 12px;
     }
 
     .printing-heading {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
       font-family: var(--font-display);
-      font-size: clamp(1.35rem, 2vw, 1.85rem);
+      font-size: clamp(1.3rem, 1.85vw, 1.72rem);
       font-weight: 800;
       letter-spacing: -0.3px;
       color: #0f172a;
     }
 
     .printing-heading svg {
-      width: clamp(28px, 2.4vw, 34px);
-      height: clamp(28px, 2.4vw, 34px);
+      width: clamp(26px, 2.2vw, 32px);
+      height: clamp(26px, 2.2vw, 32px);
       color: #6d28d9;
       flex-shrink: 0;
     }
@@ -433,39 +507,187 @@
       color: #d97706;
     }
 
+    .printing-heading.is-offline {
+      color: #dc2626;
+    }
+
+    .live-conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 13px;
+      border-radius: 9999px;
+      background: #ecfdf5;
+      border: 1.5px solid #a7f3d0;
+      color: #065f46;
+      font-family: var(--font-display);
+      font-size: clamp(0.75rem, 0.9vw, 0.86rem);
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .live-conn-pill.is-pending {
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .live-conn-pill.is-offline {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+
+    .status-orb.is-offline {
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
+    }
+
+    .status-orb.is-pending {
+      background: #f59e0b;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.65);
+    }
+
     /* Inner Vertical Flow inside Right Card */
     .right-panel-body {
       flex: 1;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: clamp(10px, 1.4vh, 16px);
+      gap: clamp(10px, 1.25vh, 14px);
       min-height: 0;
     }
 
-    /* Top Frosted Pill: Machine Info (Standby) OR Customer Info (Active/Pending) */
+    /* Compact Multi-Customer Queue Mode (Prevents overlap on 1280x720) */
+    .panel-printing.has-queue {
+      padding: clamp(10px, 1.35vh, 15px) clamp(16px, 2vw, 24px);
+      gap: clamp(6px, 0.85vh, 9px);
+    }
+
+    .panel-printing.has-queue .right-panel-body {
+      flex: 0 0 auto;
+      justify-content: flex-start;
+      gap: clamp(6px, 0.8vh, 8px);
+    }
+
+    .panel-printing.has-queue .pill-card-main,
+    .panel-printing.has-queue .pill-card-doc {
+      padding: clamp(6px, 0.85vh, 9px) clamp(12px, 1.4vw, 16px);
+      border-radius: 14px;
+    }
+
+    .panel-printing.has-queue .pill-badge-circle,
+    .panel-printing.has-queue .doc-icon-box {
+      width: 34px;
+      height: 34px;
+    }
+
+    .panel-printing.has-queue .customer-text-line strong,
+    .panel-printing.has-queue .doc-info-block strong {
+      font-size: clamp(0.95rem, 1.28vw, 1.14rem);
+    }
+
+    .panel-printing.has-queue .active-job-block {
+      flex: 0 0 auto;
+      gap: 6px;
+    }
+
+    .panel-printing.has-queue .bar-track {
+      height: 12px;
+      padding: 2px;
+    }
+
+    .panel-printing.has-queue .status-split-cell {
+      padding: clamp(6px, 0.85vh, 9px) 10px;
+      border-radius: 13px;
+      gap: 2px;
+    }
+
+    .panel-printing.has-queue .status-split-sub {
+      font-size: clamp(0.84rem, 1.08vw, 1rem);
+    }
+
+    .panel-printing.has-queue .giant-countdown-button {
+      padding: clamp(7px, 1vh, 10px) 18px;
+      font-size: clamp(1rem, 1.45vw, 1.35rem);
+    }
+
+    .queue-section-box {
+      display: none;
+      margin-top: 2px;
+      padding: 9px 12px;
+      background: #faf5ff;
+      border: 1.5px solid #e9d5ff;
+      border-radius: 16px;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+
+    .panel-printing.has-queue .queue-section-box {
+      display: flex;
+    }
+
+    .queue-grid-rest {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 5px;
+    }
+
+    /* Top Card: Machine Model & Speed (Standby) OR Customer Name (Active/Pending) */
     .pill-card-main {
       display: flex;
       align-items: center;
-      gap: 16px;
-      background: linear-gradient(90deg, #f3f0ff 0%, #f8fafc 70%, #ffffff 100%);
+      justify-content: space-between;
+      gap: 14px;
+      background: linear-gradient(90deg, #f3f0ff 0%, #f8fafc 72%, #ffffff 100%);
       border: 1.5px solid #e9e4ff;
-      padding: clamp(10px, 1.3vh, 14px) clamp(16px, 2vw, 24px);
-      border-radius: 9999px;
+      padding: clamp(10px, 1.35vh, 15px) clamp(16px, 1.8vw, 22px);
+      border-radius: 18px;
       box-shadow: 0 4px 16px rgba(109, 40, 217, 0.05);
-      align-self: stretch;
+      width: 100%;
       flex-shrink: 0;
       transition: all 0.2s ease;
     }
 
-    .pill-card-main.standby-pill {
-      align-self: center;
-      width: min(88%, 540px);
+    .pill-card-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .machine-right-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      color: #4c1d95;
+      font-family: var(--font-display);
+      font-size: clamp(0.76rem, 0.92vw, 0.88rem);
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(109, 40, 217, 0.06);
+    }
+
+    .pill-card-right {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
     }
 
     .customer-title-row.standby-stack {
       flex-direction: column;
-      gap: 1px;
+      gap: 2px;
     }
 
     .pill-badge-circle {
@@ -489,6 +711,11 @@
     .pill-badge-circle.pending-mode {
       background: linear-gradient(135deg, #f59e0b, #d97706);
       box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+    }
+
+    .pill-badge-circle.offline-mode {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.32);
     }
 
     .pill-badge-circle svg {
@@ -560,44 +787,113 @@
       color: #ffffff;
     }
 
-    /* STANDBY HERO BANNER: Matches Mockup "READY TO PRINT" Mint Card */
+    /* STANDBY HERO BANNER: Balanced Height + Smooth 3D Mini Printer Animation */
     .standby-hero-banner {
-      background: linear-gradient(135deg, #ecfdf5 0%, #e6f9ed 100%);
-      border: 1.5px solid #a7f3d0;
-      border-radius: 22px;
-      padding: clamp(14px, 2.2vh, 24px) clamp(18px, 2.4vw, 30px);
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+      border: 2px solid #6ee7b7;
+      border-radius: 20px;
+      padding: clamp(14px, 2vh, 22px) clamp(18px, 2.2vw, 28px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      position: relative;
+      flex: 1;
+      min-height: clamp(114px, 15.5vh, 146px);
+      max-height: clamp(150px, 21vh, 185px);
+      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.14), 0 3px 0 rgba(16, 185, 129, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.72);
+      transition: all 0.25s ease;
+    }
+
+    .standby-hero-banner.is-offline {
+      background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+      border-color: #fca5a5;
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.12);
+    }
+
+    .standby-hero-banner.is-connecting {
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border-color: #cbd5e1;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    .standby-hero-main-row {
       display: flex;
       align-items: center;
       justify-content: center;
       gap: clamp(14px, 1.8vw, 22px);
-      position: relative;
-      flex: 1;
-      max-height: 140px;
-      margin: auto 0;
-      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.08);
+      perspective: 650px;
     }
 
-    .standby-check-circle {
-      width: clamp(46px, 4.4vw, 60px);
-      height: clamp(46px, 4.4vw, 60px);
-      border-radius: 50%;
-      background: #16a34a;
+    @keyframes printer3DFloat {
+      0%, 100% {
+        transform: rotateX(7deg) rotateY(-9deg) translateY(0px);
+        box-shadow: -4px 10px 22px rgba(22, 163, 74, 0.34), 0 3px 0 #15803d, inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+      }
+      50% {
+        transform: rotateX(-5deg) rotateY(9deg) translateY(-3px);
+        box-shadow: 4px 14px 26px rgba(22, 163, 74, 0.42), 0 3px 0 #15803d, inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+      }
+    }
+
+    .mini-printer-badge {
+      width: clamp(50px, 4.4vw, 62px);
+      height: clamp(50px, 4.4vw, 62px);
+      border-radius: 17px;
+      background: linear-gradient(135deg, #16a34a, #059669);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
       flex-shrink: 0;
-      box-shadow: 0 6px 16px rgba(22, 163, 74, 0.28);
+      transform-style: preserve-3d;
+      animation: printer3DFloat 3.8s ease-in-out infinite;
+      overflow: hidden;
     }
 
-    .standby-check-circle svg {
-      width: 58%;
-      height: 58%;
+    .standby-hero-banner.is-offline .mini-printer-badge,
+    .standby-hero-banner.is-connecting .mini-printer-badge {
+      animation: none;
+    }
+
+    .standby-hero-banner.is-offline .mini-printer-badge {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      box-shadow: 0 6px 18px rgba(220, 38, 38, 0.28);
+    }
+
+    .standby-hero-banner.is-connecting .mini-printer-badge {
+      background: linear-gradient(135deg, #64748b, #475569);
+      box-shadow: 0 6px 18px rgba(71, 85, 105, 0.24);
+    }
+
+    .mini-printer-badge svg {
+      width: 66%;
+      height: 66%;
+    }
+
+    @keyframes sheetGlide {
+      0%, 15% {
+        transform: translateY(-2.5px);
+        opacity: 0.35;
+      }
+      45%, 75% {
+        transform: translateY(0.5px);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(2.5px);
+        opacity: 0.25;
+      }
+    }
+
+    .printer-sheet-anim {
+      animation: sheetGlide 2.6s ease-in-out infinite;
     }
 
     .standby-hero-text {
       font-family: var(--font-display);
-      font-size: clamp(1.7rem, 2.9vw, 2.65rem);
+      font-size: clamp(1.75rem, 2.8vw, 2.55rem);
       font-weight: 900;
       color: #065f46;
       letter-spacing: 0.4px;
@@ -605,13 +901,36 @@
       white-space: nowrap;
     }
 
-    /* Green decorative rays at top-right of READY TO PRINT box */
+    .standby-hero-banner.is-offline .standby-hero-text {
+      color: #991b1b;
+    }
+
+    .standby-hero-banner.is-connecting .standby-hero-text {
+      color: #334155;
+    }
+
+    .standby-hero-sub {
+      font-size: clamp(0.84rem, 1.06vw, 0.98rem);
+      font-weight: 700;
+      color: #047857;
+      text-align: center;
+    }
+
+    .standby-hero-banner.is-offline .standby-hero-sub {
+      color: #b91c1c;
+    }
+
+    .standby-hero-banner.is-connecting .standby-hero-sub {
+      color: #475569;
+    }
+
+    /* Green decorative rays at top-right of PRINTER READY box */
     .hero-rays {
       position: absolute;
-      top: -10px;
-      right: -6px;
-      width: 34px;
-      height: 34px;
+      top: 8px;
+      right: 12px;
+      width: 28px;
+      height: 28px;
       pointer-events: none;
     }
 
@@ -725,46 +1044,68 @@
       width: 100% !important;
     }
 
-    /* Split Meta Row above Giant Pill (Exact Match to Mockup) */
+    /* Capabilities Strip: 3 Symmetrical Edge-to-Edge Cards */
     .status-split-row {
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      border-top: 1px solid #e2e8f0;
-      padding-top: clamp(8px, 1vh, 12px);
-      gap: 12px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, 1vw, 13px);
       flex-shrink: 0;
     }
 
     .status-split-cell {
+      background: #faf8ff;
+      border: 1.5px solid #ede9fe;
+      border-radius: 16px;
+      padding: clamp(11px, 1.45vh, 16px) clamp(10px, 1.15vw, 15px);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 5px;
       text-align: center;
+      min-width: 0;
     }
 
     .status-split-top {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-family: var(--font-display);
-      font-size: clamp(0.88rem, 1.15vw, 1.05rem);
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-body);
+      font-size: clamp(0.68rem, 0.8vw, 0.78rem);
       font-weight: 800;
-      color: #0f172a;
+      letter-spacing: 0.65px;
+      text-transform: uppercase;
+      color: #64748b;
+      white-space: nowrap;
     }
 
     .status-split-sub {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #16a34a;
-      margin-top: 1px;
+      font-family: var(--font-display);
+      font-size: clamp(0.92rem, 1.2vw, 1.14rem);
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
     }
 
-    .status-split-divider {
-      width: 1.5px;
-      height: 30px;
-      background: #cbd5e1;
+    .status-split-sub.status-green {
+      color: #16a34a;
+    }
+
+    .status-split-sub.status-purple {
+      color: #6d28d9;
+    }
+
+    .status-split-sub.status-amber {
+      color: #d97706;
+    }
+
+    .status-split-sub.status-red {
+      color: #dc2626;
     }
 
     /* Bottom Giant Gradient Pill Button */
@@ -772,24 +1113,27 @@
       background: linear-gradient(90deg, #4338ca 0%, #7c3aed 48%, #db2777 100%);
       border: none;
       color: #ffffff;
-      padding: clamp(11px, 1.5vh, 16px) clamp(20px, 2.5vw, 34px);
+      padding: clamp(11px, 1.45vh, 16px) clamp(20px, 2.4vw, 32px);
       border-radius: 9999px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       font-family: var(--font-display);
-      font-size: clamp(1.3rem, 2vw, 1.95rem);
+      font-size: clamp(0.96rem, 1.35vw, 1.28rem);
       font-weight: 800;
       letter-spacing: 0.2px;
       white-space: nowrap;
-      box-shadow: 0 10px 26px rgba(124, 58, 237, 0.34), inset 0 2px 6px rgba(255, 255, 255, 0.28);
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 10px 26px rgba(124, 58, 237, 0.34), 0 3px 0 rgba(67, 56, 202, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.3);
       width: 100%;
       flex-shrink: 0;
     }
 
     .giant-countdown-button.printing-mode {
       background: linear-gradient(90deg, #059669 0%, #0d9488 55%, #0284c7 100%);
+      font-size: clamp(1.3rem, 2vw, 1.95rem);
       box-shadow: 0 10px 26px rgba(5, 150, 105, 0.34), inset 0 2px 6px rgba(255, 255, 255, 0.25);
     }
 
@@ -808,8 +1152,8 @@
     }
 
     .giant-countdown-button svg {
-      width: clamp(24px, 2.2vw, 32px);
-      height: clamp(24px, 2.2vw, 32px);
+      width: clamp(22px, 2vw, 28px);
+      height: clamp(22px, 2vw, 28px);
       flex-shrink: 0;
     }
 
@@ -822,35 +1166,69 @@
     }
 
     /* -------------------------------------------------------------
-       3. FULL-WIDTH 3-STEPS BAR (Scan -> Upload -> Collect)
+       3. FULL-WIDTH 3-STEPS BAR (Large, Clear 1-2-3 Instructions)
     ------------------------------------------------------------- */
     .steps-strip-bar {
       background: var(--card-white);
       border: 1.5px solid var(--border-soft);
       border-radius: 20px;
-      padding: clamp(8px, 1.15vh, 13px) clamp(20px, 3vw, 48px);
-      display: flex;
+      padding: clamp(10px, 1.3vh, 15px) clamp(16px, 2vw, 28px);
+      display: grid;
+      grid-template-columns: minmax(0, 0.88fr) auto minmax(0, 1.02fr) auto minmax(0, 1.32fr);
       align-items: center;
-      justify-content: space-around;
       flex-shrink: 0;
-      box-shadow: 0 6px 20px rgba(76, 29, 149, 0.06);
-      gap: 12px;
+      box-shadow: 0 6px 22px rgba(76, 29, 149, 0.07);
+      gap: clamp(8px, 1.1vw, 16px);
     }
 
     .strip-step-item {
       display: flex;
       align-items: center;
-      gap: clamp(10px, 1.2vw, 16px);
+      justify-content: center;
+      gap: clamp(10px, 1.1vw, 15px);
+      min-width: 0;
+      perspective: 500px;
+    }
+
+    @keyframes stepBadge3DPulse {
+      0%, 100% {
+        transform: translateY(0) scale(1);
+        box-shadow: none;
+      }
+      14%, 26% {
+        transform: translateY(-2.5px) scale(1.08) rotateX(6deg);
+        box-shadow: 0 6px 14px rgba(124, 58, 237, 0.25);
+      }
+      38% {
+        transform: translateY(0) scale(1);
+        box-shadow: none;
+      }
+    }
+
+    .strip-step-item:nth-of-type(1) .strip-num-badge,
+    .strip-step-item:nth-of-type(1) .strip-step-icon-box {
+      animation: stepBadge3DPulse 4.8s ease-in-out infinite 0s;
+    }
+
+    .strip-step-item:nth-of-type(2) .strip-num-badge,
+    .strip-step-item:nth-of-type(2) .strip-step-icon-box {
+      animation: stepBadge3DPulse 4.8s ease-in-out infinite 1.6s;
+    }
+
+    .strip-step-item:nth-of-type(3) .strip-num-badge,
+    .strip-step-item:nth-of-type(3) .strip-step-icon-box {
+      animation: stepBadge3DPulse 4.8s ease-in-out infinite 3.2s;
     }
 
     .strip-num-badge {
-      width: clamp(32px, 2.8vw, 40px);
-      height: clamp(32px, 2.8vw, 40px);
+      width: clamp(36px, 3vw, 44px);
+      height: clamp(36px, 3vw, 44px);
       border-radius: 50%;
-      background: #ede9fe;
+      background: linear-gradient(135deg, #ede9fe, #f3e8ff);
+      border: 1.5px solid #d8b4fe;
       color: #5b21b6;
       font-family: var(--font-display);
-      font-size: clamp(1rem, 1.3vw, 1.25rem);
+      font-size: clamp(1.05rem, 1.35vw, 1.3rem);
       font-weight: 900;
       display: flex;
       align-items: center;
@@ -858,49 +1236,94 @@
       flex-shrink: 0;
     }
 
-    .strip-step-icon {
-      width: clamp(30px, 2.8vw, 40px);
-      height: clamp(30px, 2.8vw, 40px);
-      color: #312e81;
+    .strip-step-icon-box {
+      width: clamp(40px, 3.3vw, 48px);
+      height: clamp(40px, 3.3vw, 48px);
+      border-radius: 13px;
+      background: #f5f3ff;
+      border: 1.5px solid #e9d5ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #5b21b6;
       flex-shrink: 0;
+    }
+
+    .strip-step-icon {
+      width: 62%;
+      height: 62%;
+    }
+
+    .strip-step-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 1px;
     }
 
     .strip-step-label {
       font-family: var(--font-display);
-      font-size: clamp(1.05rem, 1.45vw, 1.35rem);
-      font-weight: 800;
-      color: #0f172a;
+      font-size: clamp(1.06rem, 1.42vw, 1.34rem);
+      font-weight: 900;
+      color: #1e1b4b;
+      letter-spacing: 0.45px;
+      line-height: 1.12;
       white-space: nowrap;
     }
 
+    .strip-step-desc {
+      font-size: clamp(0.8rem, 0.98vw, 0.95rem);
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.25;
+    }
+
     .strip-arrow {
-      font-size: clamp(1.3rem, 1.8vw, 1.75rem);
+      font-size: clamp(1.4rem, 1.9vw, 1.85rem);
       font-weight: 900;
-      color: #9333ea;
-      opacity: 0.75;
+      color: #8b5cf6;
+      opacity: 0.8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
 
     /* -------------------------------------------------------------
-       4. BOTTOM FOOTER BAR (Matches Mockup)
+       4. BOTTOM FOOTER BAR (Clean & Compact)
     ------------------------------------------------------------- */
     .footer-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-shrink: 0;
-      padding: 4px 6px 0;
+      padding: 2px 6px 0;
       gap: 12px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
     }
 
     .footer-group {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
       font-family: var(--font-display);
-      font-size: clamp(0.88rem, 1.05vw, 1.02rem);
+      font-size: clamp(0.84rem, 1vw, 0.98rem);
       font-weight: 700;
       color: #475569;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .footer-group svg {
+      flex-shrink: 0;
+    }
+
+    .footer-group.output,
+    .footer-controls {
+      flex-shrink: 0;
+      overflow: visible;
     }
 
     .footer-group strong {
@@ -979,12 +1402,14 @@
       padding: 24px;
       z-index: 30;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
-      transition: opacity 0.35s ease;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
     }
 
     .finish-popup.show {
       opacity: 1;
+      visibility: visible;
       pointer-events: auto;
     }
 
@@ -1038,22 +1463,39 @@
         grid-template-columns: 1fr;
       }
 
+      .pill-card-main {
+        flex-wrap: wrap;
+      }
+
+      .status-split-row {
+        grid-template-columns: 1fr;
+      }
+
       .qr-bracket-box {
         height: auto;
-        width: min(76vw, 270px);
+        width: min(78vw, 290px);
       }
 
       .steps-strip-bar {
-        padding: 10px 14px;
-        gap: 8px;
+        grid-template-columns: 1fr;
+        padding: 12px 14px;
+        gap: 10px;
       }
 
       .strip-step-item {
-        gap: 6px;
+        justify-content: flex-start;
+      }
+
+      .strip-arrow {
+        display: none;
       }
 
       .footer-divider-pipe {
         display: none;
+      }
+
+      .footer-bar {
+        flex-wrap: wrap;
       }
     }
   </style>
@@ -1085,10 +1527,10 @@
 
       <!-- Center Machine Capsule -->
       <div class="machine-status-capsule">
-        <div class="status-orb"></div>
+        <div class="status-orb" id="topStatusOrb"></div>
         <div class="machine-label-info">
-          <strong id="kioskMachineName">Kyocera ECOSYS MA4000x</strong>
-          <span id="kioskMachineSpeed">Online (40 PPM, High Speed Laser)</span>
+          <strong id="kioskMachineName">Connecting to Printer…</strong>
+          <span id="kioskMachineSpeed">Syncing live status…</span>
         </div>
       </div>
 
@@ -1132,23 +1574,28 @@
           <span>SCAN TO PRINT</span>
         </div>
 
-        <div class="qr-bracket-box">
-          <div class="qr-corner tl"></div>
-          <div class="qr-corner tr"></div>
-          <div class="qr-corner bl"></div>
-          <div class="qr-corner br"></div>
-          <img id="qrCodeTarget" src="" alt="Scan QR to Print" class="qr-img" />
+        <div class="qr-stage-center">
+          <div class="qr-bracket-box">
+            <div class="qr-corner tl"></div>
+            <div class="qr-corner tr"></div>
+            <div class="qr-corner bl"></div>
+            <div class="qr-corner br"></div>
+            <img id="qrCodeTarget" src="" alt="Scan QR to Print" class="qr-img" />
+          </div>
         </div>
 
-        <div class="qr-bottom-cta">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
-            stroke-linejoin="round">
-            <rect x="6" y="2" width="12" height="20" rx="2"></rect>
-            <line x1="12" y1="18" x2="12.01" y2="18"></line>
-            <path d="M14 10h6"></path>
-            <polyline points="17 7 20 10 17 13"></polyline>
-          </svg>
-          <div>SCAN WITH PHONE TO <span>PRINT</span></div>
+        <div class="qr-bottom-group">
+          <div class="qr-bottom-cta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
+              stroke-linejoin="round">
+              <rect x="6" y="2" width="12" height="20" rx="2"></rect>
+              <line x1="12" y1="18" x2="12.01" y2="18"></line>
+              <path d="M14 10h6"></path>
+              <polyline points="17 7 20 10 17 13"></polyline>
+            </svg>
+            <div>SCAN WITH PHONE TO <span>PRINT</span></div>
+          </div>
+          <div class="qr-bottom-hint">Open Camera / Google Lens</div>
         </div>
       </section>
 
@@ -1185,43 +1632,65 @@
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
               <rect x="6" y="14" width="12" height="8"></rect>
             </svg>
-            <span id="panelHeadingText">Printer Ready</span>
+            <span id="panelHeadingText">Live Printer Status</span>
+          </div>
+          <div class="live-conn-pill" id="liveConnBadge">
+            <span class="status-orb" id="liveConnOrb" style="width:9px;height:9px;"></span>
+            <span id="liveConnText">Checking…</span>
           </div>
         </div>
 
         <div class="right-panel-body">
 
-          <!-- Top Pill Card: Machine Ready (Standby) OR Customer Name (Active/Pending) -->
+          <!-- Top Card: Machine Model & Speed (Standby) OR Customer Name (Active/Pending) -->
           <div class="pill-card-main" id="mainStatusPillCard">
-            <div class="pill-badge-circle" id="mainBadgeCircle">
-              <svg id="mainBadgeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
-                stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-            </div>
-            <div class="customer-text-line">
-              <div class="customer-title-row">
-                <strong id="custName">Kyocera ECOSYS MA4000x</strong>
-                <span class="order-meta-sub" id="custOrderNum">Online • 40 PPM</span>
+            <div class="pill-card-left">
+              <div class="pill-badge-circle" id="mainBadgeCircle">
+                <svg id="mainBadgeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
               </div>
-              <div id="orderSizeBadge" class="order-size-badge" style="display:none;"></div>
+              <div class="customer-text-line">
+                <div class="customer-title-row standby-stack">
+                  <strong id="custName">Checking Printer…</strong>
+                  <span class="order-meta-sub" id="custOrderNum">Syncing backend status</span>
+                </div>
+              </div>
+            </div>
+            <div class="pill-card-right">
+              <div class="machine-right-chip" id="machineRightChip">
+                <span class="status-orb" id="chipStatusOrb" style="width:8px;height:8px;"></span>
+                <span id="machineRightChipText">Syncing…</span>
+              </div>
+              <div id="orderSizeBadge" class="order-size-badge" style="display:none;margin-top:0;"></div>
             </div>
           </div>
 
-          <!-- STANDBY HERO BANNER (Shown ONLY in Ready/Standby State — matches mockup 1:1) -->
-          <div class="standby-hero-banner" id="standbyHeroBlock">
-            <svg class="hero-rays" viewBox="0 0 40 40" fill="none">
+          <!-- STANDBY HERO BANNER: Balanced Emerald Card + Minimal Animated Vector Printer -->
+          <div class="standby-hero-banner is-connecting" id="standbyHeroBlock">
+            <svg class="hero-rays" id="standbyHeroRays" viewBox="0 0 40 40" fill="none" style="display:none;">
               <path d="M10 14L15 5" stroke="#16a34a" stroke-width="3.2" stroke-linecap="round" />
               <path d="M18 18L29 12" stroke="#16a34a" stroke-width="3.2" stroke-linecap="round" />
               <path d="M21 26L33 25" stroke="#16a34a" stroke-width="3.2" stroke-linecap="round" />
             </svg>
-            <div class="standby-check-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"
-                stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
+            <div class="standby-hero-main-row">
+              <div class="mini-printer-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M7 9V4h10v5"></path>
+                  <path d="M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"></path>
+                  <circle cx="17.5" cy="12.5" r="0.9" fill="#bbf7d0" stroke="none"></circle>
+                  <g class="printer-sheet-anim">
+                    <rect x="7" y="14" width="10" height="7" rx="1" fill="#ffffff" stroke="#ffffff" stroke-width="1"></rect>
+                    <line x1="9" y1="16.8" x2="15" y2="16.8" stroke="#16a34a" stroke-width="1.3"></line>
+                    <line x1="9" y1="19" x2="13.5" y2="19" stroke="#16a34a" stroke-width="1.3"></line>
+                  </g>
+                </svg>
+              </div>
+              <div class="standby-hero-text" id="standbyHeroText">CONNECTING…</div>
             </div>
-            <div class="standby-hero-text">READY TO PRINT</div>
+            <div class="standby-hero-sub" id="standbyHeroSub">Checking live printer &amp; print queue status</div>
           </div>
 
           <!-- ACTIVE / AWAITING PAYMENT JOB DETAILS (Shown ONLY when printing or awaiting payment) -->
@@ -1234,7 +1703,7 @@
                   <div>
                     <div style="font-family:var(--font-display);font-size:0.9rem;font-weight:900;color:#92400e;"
                       id="pendingNoticeCust">Awaiting Payment</div>
-                    <div style="font-size:0.74rem;font-weight:700;color:#b45309;">Complete payment on your phone to print
+                    <div style="font-size:0.74rem;font-weight:700;color:#b45309;" id="pendingNoticeSub">Complete payment on your phone to print
                     </div>
                   </div>
                 </div>
@@ -1242,6 +1711,7 @@
                   style="font-family:var(--font-display);font-size:0.7rem;font-weight:800;background:#f59e0b;color:#78350f;padding:3px 10px;border-radius:12px;white-space:nowrap;">AWAITING
                   PAYMENT</span>
               </div>
+              <div id="pendingPaymentExtra" style="display:none;margin-top:5px;padding-top:5px;border-top:1px dashed #fbbf24;font-size:0.74rem;font-weight:800;color:#92400e;"></div>
             </div>
 
             <div class="pill-card-doc">
@@ -1290,59 +1760,73 @@
             </div>
           </div>
 
-          <!-- Split Meta Row (Matches Mockup: Printer Status • Ready | Duplex Ready) -->
+          <!-- Split Capabilities Row: 3 Symmetrical Aligned Cards -->
           <div class="status-split-row">
             <div class="status-split-cell">
               <div class="status-split-top">
-                <span class="status-orb" style="width:10px;height:10px;"></span>
+                <span class="status-orb" id="splitStatusOrb" style="width:8px;height:8px;"></span>
                 <span id="splitLeftLabel">Printer Status</span>
               </div>
-              <div class="status-split-sub" id="progressPctText">• Ready</div>
+              <div class="status-split-sub" id="progressPctText">Checking…</div>
             </div>
-
-            <div class="status-split-divider"></div>
 
             <div class="status-split-cell">
               <div class="status-split-top">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#6d28d9" stroke-width="2.2"
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6d28d9" stroke-width="2.2"
                   stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                   <polyline points="14 2 14 8 20 8"></polyline>
                   <path d="M9 14l2 2 4-4"></path>
                 </svg>
-                <span id="splitRightText">Duplex Ready</span>
+                <span id="splitRightLabel">Duplex Mode</span>
               </div>
+              <div class="status-split-sub status-purple" id="splitRightText">Syncing…</div>
+            </div>
+
+            <div class="status-split-cell">
+              <div class="status-split-top">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#db2777" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+                  <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+                  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+                  <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+                  <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+                </svg>
+                <span id="splitThirdLabel">Color Printer</span>
+              </div>
+              <div class="status-split-sub" id="splitThirdText">Checking…</div>
             </div>
           </div>
 
           <!-- Bottom Full-Width Gradient Pill -->
           <div class="giant-countdown-button" id="countdownPillContainer">
-            <span class="bracket-arrow" id="bracketArrowLeft">&lt;</span>
+            <span class="bracket-arrow" id="bracketArrowLeft" style="display:none;">&lt;</span>
             <div class="giant-pill-center">
-              <svg id="pillClockIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              <svg id="pillClockIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
                 stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
               </svg>
-              <span id="timerTextBadge">Ready to Print</span>
+              <span id="timerTextBadge">Connecting to Print Server…</span>
             </div>
-            <span class="bracket-arrow" id="bracketArrowRight">&gt;</span>
+            <span class="bracket-arrow" id="bracketArrowRight" style="display:none;">&gt;</span>
           </div>
 
         </div>
 
-        <!-- QUEUE LIST SECTION (Compact drawer when queued jobs exist) -->
-        <div id="queueSection"
-          style="display:none;margin-top:6px;padding:10px 14px;background:#faf5ff;border:1.5px solid #e9d5ff;border-radius:16px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-            <span style="font-family:var(--font-display);font-size:0.9rem;font-weight:900;color:#5b21b6;">📋 PRINT
+        <!-- QUEUE LIST SECTION (Compact zero-scroll drawer when queued jobs exist) -->
+        <div id="queueSection" class="queue-section-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;">
+            <span style="font-family:var(--font-display);font-size:0.86rem;font-weight:900;color:#5b21b6;">📋 PRINT
               QUEUE (<span id="queueCount">0</span> WAITING)</span>
-            <span
-              style="font-size:0.72rem;font-weight:800;color:#7c3aed;background:#ede9fe;padding:2px 9px;border-radius:10px;">Auto
-              printing</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span id="queueOverflowChip" style="display:none;font-size:0.7rem;font-weight:900;color:#ffffff;background:#7c3aed;padding:2px 8px;border-radius:10px;"></span>
+              <span
+                style="font-size:0.7rem;font-weight:800;color:#7c3aed;background:#ede9fe;padding:2px 9px;border-radius:10px;">Auto
+                printing</span>
+            </div>
           </div>
-          <div id="queueListCards"
-            style="display:flex;flex-direction:column;gap:6px;max-height:110px;overflow-y:auto;padding-right:2px;">
+          <div id="queueListCards" style="display:flex;flex-direction:column;">
           </div>
         </div>
 
@@ -1353,41 +1837,55 @@
     <section class="steps-strip-bar">
       <div class="strip-step-item">
         <div class="strip-num-badge">1</div>
-        <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <rect x="6" y="2" width="12" height="20" rx="2"></rect>
-          <path d="M9 8h2v2H9z"></path>
-          <path d="M13 8h2v2h-2z"></path>
-          <path d="M9 13h6"></path>
-        </svg>
-        <div class="strip-step-label">Scan</div>
+        <div class="strip-step-icon-box">
+          <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2" width="12" height="20" rx="2"></rect>
+            <path d="M9 8h2v2H9z"></path>
+            <path d="M13 8h2v2h-2z"></path>
+            <path d="M9 13h6"></path>
+          </svg>
+        </div>
+        <div class="strip-step-text">
+          <div class="strip-step-label">SCAN</div>
+          <div class="strip-step-desc">Scan QR using phone.</div>
+        </div>
       </div>
 
       <div class="strip-arrow">→</div>
 
       <div class="strip-step-item">
         <div class="strip-num-badge">2</div>
-        <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"></path>
-          <polyline points="12 11 12 20"></polyline>
-          <polyline points="9 14 12 11 15 14"></polyline>
-        </svg>
-        <div class="strip-step-label">Upload</div>
+        <div class="strip-step-icon-box">
+          <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"></path>
+            <polyline points="12 11 12 20"></polyline>
+            <polyline points="9 14 12 11 15 14"></polyline>
+          </svg>
+        </div>
+        <div class="strip-step-text">
+          <div class="strip-step-label">UPLOAD</div>
+          <div class="strip-step-desc">Select and upload document.</div>
+        </div>
       </div>
 
       <div class="strip-arrow">→</div>
 
       <div class="strip-step-item">
         <div class="strip-num-badge">3</div>
-        <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <circle cx="15.5" cy="15.5" r="3" fill="#312e81" stroke="none"></circle>
-          <polyline points="14.2 15.5 15.2 16.5 17 14.5" stroke="#ffffff" stroke-width="1.6"></polyline>
-        </svg>
-        <div class="strip-step-label">Collect</div>
+        <div class="strip-step-icon-box">
+          <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <path d="M9 14l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div class="strip-step-text">
+          <div class="strip-step-label">COLLECT</div>
+          <div class="strip-step-desc">Collect printed pages from bottom tray.</div>
+        </div>
       </div>
     </section>
 
@@ -1610,14 +2108,92 @@
     let countdownTimer = null;
     let latestCachedData = null;
 
-    let currentMachineName = 'Kyocera ECOSYS MA4000x';
-    let currentMachineSpeedShort = 'Online • 40 PPM';
+    let currentMachineName = '';
+    let currentMachineSpeedShort = '';
+    let kioskFetchErrors = 0;
+
+    function updateStatusOrb(orbEl, state) {
+      if (!orbEl) return;
+      orbEl.classList.remove('is-offline', 'is-pending');
+      if (state === 'offline') orbEl.classList.add('is-offline');
+      else if (state === 'pending') orbEl.classList.add('is-pending');
+    }
+
+    function setConnectionPill(state, text) {
+      const badge = document.getElementById('liveConnBadge');
+      const txt = document.getElementById('liveConnText');
+      const orb = document.getElementById('liveConnOrb');
+      if (badge) {
+        badge.classList.remove('is-offline', 'is-pending');
+        if (state === 'offline') badge.classList.add('is-offline');
+        else if (state === 'pending') badge.classList.add('is-pending');
+      }
+      if (txt) txt.textContent = text;
+      updateStatusOrb(orb, state);
+    }
+
+    function applyBackendOfflineState(reasonText) {
+      const standbyHero = document.getElementById('standbyHeroBlock');
+      const activeBlock = document.getElementById('activeJobBlock');
+      const rays = document.getElementById('standbyHeroRays');
+      const heroTitle = document.getElementById('standbyHeroText');
+      const heroSub = document.getElementById('standbyHeroSub');
+      const heading = document.getElementById('panelHeading');
+      const headingText = document.getElementById('panelHeadingText');
+      const splitSubStatus = document.getElementById('progressPctText');
+      const splitRightText = document.getElementById('splitRightText');
+      const splitThirdLbl = document.getElementById('splitThirdLabel');
+      const splitThirdText = document.getElementById('splitThirdText');
+      const machineChip = document.getElementById('machineRightChip');
+      const machineChipText = document.getElementById('machineRightChipText');
+      const chipOrb = document.getElementById('chipStatusOrb');
+      const timerBadge = document.getElementById('timerTextBadge');
+      const topOrb = document.getElementById('topStatusOrb');
+      const splitOrb = document.getElementById('splitStatusOrb');
+
+      if (standbyHero) {
+        standbyHero.style.display = 'flex';
+        standbyHero.className = 'standby-hero-banner is-offline';
+      }
+      if (activeBlock) activeBlock.style.display = 'none';
+      if (rays) rays.style.display = 'none';
+      if (heading) heading.className = 'printing-heading is-offline';
+      if (headingText) headingText.textContent = 'Connection Alert';
+      setConnectionPill('offline', 'Reconnecting…');
+      updateStatusOrb(topOrb, 'offline');
+      updateStatusOrb(splitOrb, 'offline');
+      updateStatusOrb(chipOrb, 'offline');
+      if (machineChip) machineChip.style.display = 'inline-flex';
+      if (machineChipText) machineChipText.textContent = 'Connection Lost';
+      setMainBadgeMode('offline');
+
+      document.getElementById('kioskMachineSpeed').textContent = 'Server Reconnecting…';
+      document.getElementById('custName').textContent = currentMachineName || 'Print Server';
+      document.getElementById('custOrderNum').textContent = reasonText || 'Checking connection to print server…';
+      if (heroTitle) heroTitle.textContent = 'PRINTER OFFLINE';
+      if (heroSub) heroSub.textContent = reasonText || 'Reconnecting to server — please wait a moment';
+      if (splitSubStatus) {
+        splitSubStatus.className = 'status-split-sub status-red';
+        splitSubStatus.textContent = 'Connection Lost';
+      }
+      if (splitRightText) splitRightText.textContent = 'Waiting…';
+      if (splitThirdLbl) splitThirdLbl.textContent = 'Color Printer';
+      if (splitThirdText) splitThirdText.textContent = 'Offline';
+      if (timerBadge) timerBadge.textContent = 'Retrying live status sync automatically…';
+    }
 
     async function fetchKioskState() {
       try {
         const res = await fetch('/api/kiosk/status');
-        if (!res.ok) return;
+        if (!res.ok) {
+          kioskFetchErrors++;
+          if (kioskFetchErrors >= 2 || !latestCachedData) {
+            applyBackendOfflineState(`Server returned HTTP ${res.status}`);
+          }
+          return;
+        }
         const data = await res.json();
+        kioskFetchErrors = 0;
         latestCachedData = data;
 
         if (isHoldingCompletion) {
@@ -1627,17 +2203,19 @@
 
         applyKioskState(data);
       } catch (err) {
+        kioskFetchErrors++;
         console.warn('Poll warning:', err.message);
+        if (kioskFetchErrors >= 2 || !latestCachedData) {
+          applyBackendOfflineState('Unable to reach print server');
+        }
       }
     }
 
     function setMainBadgeMode(mode) {
       const circle = document.getElementById('mainBadgeCircle');
       const icon = document.getElementById('mainBadgeIcon');
-      const pill = document.getElementById('mainStatusPillCard');
       const titleRow = document.querySelector('#mainStatusPillCard .customer-title-row');
-      if (pill) pill.classList.toggle('standby-pill', mode === 'standby');
-      if (titleRow) titleRow.classList.toggle('standby-stack', mode === 'standby');
+      if (titleRow) titleRow.classList.toggle('standby-stack', mode === 'standby' || mode === 'offline');
       if (!circle || !icon) return;
       if (mode === 'active') {
         circle.className = 'pill-badge-circle user-mode';
@@ -1649,6 +2227,11 @@
         icon.setAttribute('fill', 'none');
         icon.setAttribute('stroke', 'currentColor');
         icon.innerHTML = '<circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline>';
+      } else if (mode === 'offline') {
+        circle.className = 'pill-badge-circle offline-mode';
+        icon.setAttribute('fill', 'none');
+        icon.setAttribute('stroke', 'currentColor');
+        icon.innerHTML = '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>';
       } else {
         circle.className = 'pill-badge-circle';
         icon.setAttribute('fill', 'none');
@@ -1660,6 +2243,11 @@
     function applyKioskState(data) {
       if (!data) return;
 
+      const bwInfo = (data.printer && data.printer.bw) ? data.printer.bw : {};
+      const colorInfo = (data.printer && data.printer.color) ? data.printer.color : {};
+      const isBwOnline = bwInfo.status ? String(bwInfo.status).toLowerCase() === 'online' : true;
+      const isColorOnline = colorInfo.status ? String(colorInfo.status).toLowerCase() === 'online' : false;
+
       // 1. QR Code Image
       if (data.qrDataUrl) {
         const qrEl = document.getElementById('qrCodeTarget');
@@ -1668,15 +2256,19 @@
         }
       }
 
-      // 2. Machine details
-      if (data.activePrinterName) {
-        currentMachineName = data.activePrinterName;
-        document.getElementById('kioskMachineName').textContent = currentMachineName;
-      }
-      if (data.activePrinterSpeed) {
-        document.getElementById('kioskMachineSpeed').textContent = `Online (${data.activePrinterSpeed})`;
-        currentMachineSpeedShort = `Online • ${data.activePrinterSpeed.split('/')[0].trim()}`;
-      }
+      // 2. Machine details dynamically from backend payload
+      const bwName = bwInfo.name || data.activePrinterName || 'Printer';
+      const bwSpeed = bwInfo.speed || data.activePrinterSpeed || '';
+      currentMachineName = bwName;
+      currentMachineSpeedShort = bwSpeed
+        ? `${bwSpeed}${isColorOnline && colorInfo.name ? ` • Color: ${colorInfo.name}` : ''}`
+        : (isBwOnline ? 'Connected • Ready' : 'Printer Offline');
+
+      document.getElementById('kioskMachineName').textContent = bwName;
+      document.getElementById('kioskMachineSpeed').textContent = bwSpeed
+        ? `${isBwOnline ? 'Online' : 'Offline'} (${bwSpeed})`
+        : (isBwOnline ? 'Online' : 'Offline');
+      updateStatusOrb(document.getElementById('topStatusOrb'), isBwOnline ? 'online' : 'offline');
 
       // Check recentlyCompleted
       if (Array.isArray(data.recentlyCompleted)) {
@@ -1713,7 +2305,11 @@
       // 4. Right Panel States
       const pendingNotice = document.getElementById('pendingPaymentNotice');
       const pendingList = data.pendingPayment || [];
+      const queueList = data.queue || [];
       const standbyHero = document.getElementById('standbyHeroBlock');
+      const standbyRays = document.getElementById('standbyHeroRays');
+      const heroTitle = document.getElementById('standbyHeroText');
+      const heroSub = document.getElementById('standbyHeroSub');
       const activeBlock = document.getElementById('activeJobBlock');
       const heading = document.getElementById('panelHeading');
       const headingText = document.getElementById('panelHeadingText');
@@ -1722,14 +2318,25 @@
       const rightArrow = document.getElementById('bracketArrowRight');
       const pillClock = document.getElementById('pillClockIcon');
       const splitLeftLbl = document.getElementById('splitLeftLabel');
+      const splitRightLbl = document.getElementById('splitRightLabel');
       const splitSubStatus = document.getElementById('progressPctText');
       const splitRightText = document.getElementById('splitRightText');
+      const splitThirdLbl = document.getElementById('splitThirdLabel');
+      const splitThirdText = document.getElementById('splitThirdText');
+      const machineChip = document.getElementById('machineRightChip');
+      const machineChipText = document.getElementById('machineRightChipText');
+      const chipOrb = document.getElementById('chipStatusOrb');
+      const splitOrb = document.getElementById('splitStatusOrb');
+      const duplexSupported = bwSpeed.toLowerCase().includes('duplex');
 
       if (data.activeJob) {
         if (standbyHero) standbyHero.style.display = 'none';
         if (activeBlock) activeBlock.style.display = 'flex';
         if (heading) heading.className = 'printing-heading is-active';
         if (headingText) headingText.textContent = 'Now Printing';
+        if (machineChip) machineChip.style.display = 'none';
+        setConnectionPill('online', data.activeJob.printerName ? `${data.activeJob.printerName} • Active` : 'Printing Live');
+        updateStatusOrb(splitOrb, 'online');
         setMainBadgeMode('active');
 
         document.getElementById('custName').textContent = data.activeJob.customerName || 'Customer';
@@ -1737,10 +2344,10 @@
         document.getElementById('docName').textContent = data.activeJob.fileName || '';
 
         const pages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 0;
-        const isJobDuplex = data.activeJob.printSide === 'both';
+        const isJobDuplex = Boolean(data.activeJob.isDuplex || data.activeJob.printSide === 'both');
         const jobPpm = data.activeJob.ppm || (isJobDuplex ? 20 : 40);
         document.getElementById('docPages').textContent = `${pages} Page${pages !== 1 ? 's' : ''} (${jobPpm} PPM)`;
-        document.getElementById('docDuplex').textContent = isJobDuplex ? 'Duplex (20 PPM)' : 'Single Side (40 PPM)';
+        document.getElementById('docDuplex').textContent = isJobDuplex ? `Duplex (${jobPpm} PPM)` : `Single Side (${jobPpm} PPM)`;
 
         const sizeBadge = document.getElementById('orderSizeBadge');
         if (sizeBadge) {
@@ -1762,9 +2369,18 @@
         if (pillContainer) pillContainer.className = 'giant-countdown-button printing-mode';
         if (leftArrow) leftArrow.style.display = 'inline';
         if (rightArrow) rightArrow.style.display = 'inline';
-        if (pillClock) pillClock.style.display = 'block';
-        if (splitLeftLbl) splitLeftLbl.textContent = 'Printer Status';
-        if (splitRightText) splitRightText.textContent = isJobDuplex ? 'Duplex Printing' : 'Single-Side Print';
+        if (pillClock) {
+          pillClock.style.display = 'block';
+          pillClock.innerHTML = '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>';
+        }
+        if (splitLeftLbl) splitLeftLbl.textContent = 'Job Status';
+        if (splitRightLbl) splitRightLbl.textContent = 'Active Mode';
+        if (splitRightText) splitRightText.textContent = isJobDuplex ? `Duplex (${jobPpm} PPM)` : `Single-Side (${jobPpm} PPM)`;
+        if (splitThirdLbl) splitThirdLbl.textContent = 'Printer Speed';
+        if (splitThirdText) {
+          splitThirdText.className = 'status-split-sub';
+          splitThirdText.textContent = `${jobPpm} PPM`;
+        }
 
         if (currentActiveId !== data.activeJob.id) {
           currentActiveId = data.activeJob.id;
@@ -1782,7 +2398,14 @@
           }
           const pctActive = document.getElementById('progressPctTextActive');
           if (pctActive) pctActive.textContent = pct + '%';
-          if (splitSubStatus) splitSubStatus.textContent = `• Printing (${pct}%)`;
+          if (splitSubStatus) {
+            splitSubStatus.className = 'status-split-sub status-green';
+            const printed = Number(data.activeJob.pagesPrinted || 0);
+            const total = Number(data.activeJob.totalPages || pages || 0);
+            splitSubStatus.textContent = (printed > 0 && total > 0)
+              ? `Page ${printed}/${total} (${pct}%)`
+              : `Printing (${pct}%)`;
+          }
           const progLbl = document.getElementById('progressLabel');
           if (progLbl) progLbl.textContent = 'Printing Progress';
         }
@@ -1801,6 +2424,9 @@
           if (activeBlock) activeBlock.style.display = 'flex';
           if (heading) heading.className = 'printing-heading is-pending';
           if (headingText) headingText.textContent = 'Awaiting Payment';
+          if (machineChip) machineChip.style.display = 'none';
+          setConnectionPill('pending', `${pendingList.length} Order${pendingList.length > 1 ? 's' : ''} Pending`);
+          updateStatusOrb(splitOrb, 'pending');
           setMainBadgeMode('pending');
 
           document.getElementById('custName').textContent = p.customerName || 'Customer';
@@ -1825,8 +2451,17 @@
           const pctActive = document.getElementById('progressPctTextActive');
           if (pctActive) pctActive.textContent = 'Pending';
           if (splitLeftLbl) splitLeftLbl.textContent = 'Payment Status';
-          if (splitSubStatus) splitSubStatus.textContent = '• Pending';
-          if (splitRightText) splitRightText.textContent = 'Duplex Ready';
+          if (splitRightLbl) splitRightLbl.textContent = 'Duplex Mode';
+          if (splitSubStatus) {
+            splitSubStatus.className = 'status-split-sub status-amber';
+            splitSubStatus.textContent = 'Pending on Phone';
+          }
+          if (splitRightText) splitRightText.textContent = duplexSupported ? 'Auto Front & Back' : 'Ready';
+          if (splitThirdLbl) splitThirdLbl.textContent = 'Color Printer';
+          if (splitThirdText) {
+            splitThirdText.className = 'status-split-sub';
+            splitThirdText.textContent = isColorOnline && colorInfo.name ? colorInfo.name : 'Available';
+          }
           const progLbl = document.getElementById('progressLabel');
           if (progLbl) progLbl.textContent = 'Payment Status';
 
@@ -1841,37 +2476,120 @@
           if (pendingNotice) {
             pendingNotice.style.display = 'block';
             const noticeCust = document.getElementById('pendingNoticeCust');
+            const extraEl = document.getElementById('pendingPaymentExtra');
             if (noticeCust) {
               const fileStr = p.fileCount > 1 ? `${p.fileCount} files` : '1 file';
               noticeCust.textContent = `${p.customerName} — ${fileStr} (${p.pages}p)`;
             }
+            if (extraEl) {
+              if (pendingList.length > 1) {
+                const others = pendingList.slice(1, 4).map(o => `${o.customerName} (${o.pages}p)`).join(' • ');
+                const tail = pendingList.length > 4 ? ` +${pendingList.length - 4} more` : '';
+                extraEl.style.display = 'block';
+                extraEl.textContent = `Also awaiting payment (${pendingList.length - 1}): ${others}${tail}`;
+              } else {
+                extraEl.style.display = 'none';
+              }
+            }
           }
-        } else {
-          // Completely Standby State -> Exact Match to User Mockup!
-          if (standbyHero) standbyHero.style.display = 'flex';
+        } else if (!isBwOnline) {
+          // Real Printer Offline State from backend payload
+          if (standbyHero) {
+            standbyHero.style.display = 'flex';
+            standbyHero.className = 'standby-hero-banner is-offline';
+          }
           if (activeBlock) activeBlock.style.display = 'none';
+          if (standbyRays) standbyRays.style.display = 'none';
+          if (heading) heading.className = 'printing-heading is-offline';
+          if (headingText) headingText.textContent = 'Printer Attention Needed';
+          if (machineChip) machineChip.style.display = 'inline-flex';
+          if (machineChipText) machineChipText.textContent = 'Printer Offline';
+          updateStatusOrb(chipOrb, 'offline');
+          setConnectionPill('offline', 'Printer Offline');
+          updateStatusOrb(splitOrb, 'offline');
+          setMainBadgeMode('offline');
+
+          document.getElementById('custName').textContent = bwName;
+          document.getElementById('custOrderNum').textContent = `${bwSpeed || 'Laser Printer'} • Offline`;
+
+          const sizeBadge = document.getElementById('orderSizeBadge');
+          if (sizeBadge) sizeBadge.style.display = 'none';
+
+          if (heroTitle) heroTitle.textContent = 'PRINTER OFFLINE';
+          if (heroSub) heroSub.textContent = `${bwName} is currently offline — please ask staff or wait`;
+          if (splitLeftLbl) splitLeftLbl.textContent = 'Printer Status';
+          if (splitRightLbl) splitRightLbl.textContent = 'Duplex Mode';
+          if (splitSubStatus) {
+            splitSubStatus.className = 'status-split-sub status-red';
+            splitSubStatus.textContent = 'Offline';
+          }
+          if (splitRightText) splitRightText.textContent = 'Unavailable';
+          if (splitThirdLbl) splitThirdLbl.textContent = 'Color Printer';
+          if (splitThirdText) {
+            splitThirdText.className = isColorOnline ? 'status-split-sub status-green' : 'status-split-sub status-red';
+            splitThirdText.textContent = isColorOnline && colorInfo.name ? colorInfo.name : 'Offline';
+          }
+          if (pillContainer) pillContainer.className = 'giant-countdown-button pending-mode';
+          if (leftArrow) leftArrow.style.display = 'none';
+          if (rightArrow) rightArrow.style.display = 'none';
+          if (pillClock) pillClock.style.display = 'none';
+          document.getElementById('timerTextBadge').textContent = 'Waiting for printer to come back online…';
+          if (pendingNotice) pendingNotice.style.display = 'none';
+        } else {
+          // Real Connected & Ready Standby State from backend payload
+          if (standbyHero) {
+            standbyHero.style.display = 'flex';
+            standbyHero.className = 'standby-hero-banner';
+          }
+          if (activeBlock) activeBlock.style.display = 'none';
+          if (standbyRays) standbyRays.style.display = 'block';
           if (heading) heading.className = 'printing-heading';
-          if (headingText) headingText.textContent = 'Printer Ready';
+          if (headingText) headingText.textContent = 'Live Printer Status';
+          if (machineChip) machineChip.style.display = 'inline-flex';
+          if (machineChipText) machineChipText.textContent = bwSpeed ? bwSpeed.split('(')[0].trim() : 'Laser Online';
+          updateStatusOrb(chipOrb, 'online');
+          setConnectionPill('online', 'Connected • Live');
+          updateStatusOrb(splitOrb, 'online');
           setMainBadgeMode('standby');
 
           document.getElementById('custName').textContent = currentMachineName;
-          document.getElementById('custOrderNum').textContent = currentMachineSpeedShort;
+          document.getElementById('custOrderNum').textContent = bwSpeed || 'High-Speed Laser • Online';
 
           const sizeBadge = document.getElementById('orderSizeBadge');
           if (sizeBadge) sizeBadge.style.display = 'none';
 
           document.getElementById('progressBarFill').style.width = '0%';
+          if (heroTitle) heroTitle.textContent = 'PRINTER READY';
+          if (heroSub) heroSub.textContent = 'Scan the QR code to upload your file & print automatically';
           if (splitLeftLbl) splitLeftLbl.textContent = 'Printer Status';
-          if (splitSubStatus) splitSubStatus.textContent = '• Ready';
-          if (splitRightText) splitRightText.textContent = 'Duplex Ready';
+          if (splitRightLbl) splitRightLbl.textContent = 'Duplex Mode';
+          if (splitSubStatus) {
+            splitSubStatus.className = 'status-split-sub status-green';
+            splitSubStatus.textContent = queueList.length > 0 ? `Online • ${queueList.length} Queued` : 'Online • Idle';
+          }
+          if (splitRightText) {
+            splitRightText.textContent = duplexSupported ? 'Auto Front & Back' : 'Single-Side Laser';
+          }
+          if (splitThirdLbl) splitThirdLbl.textContent = 'Color Printer';
+          if (splitThirdText) {
+            splitThirdText.className = isColorOnline ? 'status-split-sub' : 'status-split-sub status-amber';
+            splitThirdText.textContent = isColorOnline && colorInfo.name ? colorInfo.name : 'Standby';
+          }
 
           if (pillContainer) pillContainer.className = 'giant-countdown-button';
-          if (leftArrow) leftArrow.style.display = 'inline';
-          if (rightArrow) rightArrow.style.display = 'inline';
-          if (pillClock) pillClock.style.display = 'block';
+          if (leftArrow) leftArrow.style.display = 'none';
+          if (rightArrow) rightArrow.style.display = 'none';
+          if (pillClock) {
+            pillClock.style.display = 'block';
+            pillClock.innerHTML = '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>';
+          }
 
           const timerBadge = document.getElementById('timerTextBadge');
-          if (timerBadge) timerBadge.textContent = 'Ready to Print';
+          if (timerBadge) {
+            timerBadge.textContent = queueList.length > 0
+              ? `${queueList.length} Paid Job${queueList.length > 1 ? 's' : ''} Waiting in Auto-Queue`
+              : `${bwName} Online • Auto Print Queue Empty`;
+          }
 
           if (pendingNotice) pendingNotice.style.display = 'none';
         }
@@ -1886,53 +2604,65 @@
     function updateBackgroundQueue(data) {
       if (!data) return;
       const queue = data.queue || [];
-      const queueSection = document.getElementById('queueSection');
+      const panel = document.querySelector('.panel-printing');
       const queueCards = document.getElementById('queueListCards');
       const queueCount = document.getElementById('queueCount');
+      const overflowChip = document.getElementById('queueOverflowChip');
+
+      if (panel) panel.classList.toggle('has-queue', queue.length > 0);
 
       if (queue.length > 0) {
-        if (queueSection) queueSection.style.display = 'block';
         if (queueCount) queueCount.textContent = queue.length;
+        if (overflowChip) {
+          if (queue.length > 3) {
+            overflowChip.style.display = 'inline-block';
+            overflowChip.textContent = `+${queue.length - 3} more`;
+          } else {
+            overflowChip.style.display = 'none';
+          }
+        }
         if (queueCards) {
           const upNext = queue[0];
           const upNextType = upNext.printType === 'color' ? '🎨 Color' : '⬛ Laser B&W';
-          const upNextFile = upNext.fileName.length > 30 ? upNext.fileName.substring(0, 28) + '…' : upNext.fileName;
+          const upNextFile = upNext.fileName.length > 32 ? upNext.fileName.substring(0, 30) + '…' : upNext.fileName;
           const upNextWait = upNext.estimatedWaitSec || 15;
-          const upNextBig = upNext.pages >= 20 ? `<span style="font-size:0.74rem;font-weight:900;background:#f59e0b;color:#fff;padding:2px 8px;border-radius:6px;margin-left:6px;">🔥 BIG (${upNext.pages}p)</span>` : '';
+          const upNextBig = upNext.pages >= 20 ? `<span style="font-size:0.7rem;font-weight:900;background:#f59e0b;color:#fff;padding:1px 7px;border-radius:6px;margin-left:5px;">🔥 BIG</span>` : '';
 
           let cardsHtml = `
-            <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:8px 12px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">
-                <span style="font-size:0.76rem;font-weight:900;background:#16a34a;color:#fff;padding:2px 10px;border-radius:20px;">⭐ UP NEXT</span>
-                <span style="font-size:0.8rem;font-weight:900;color:#15803d;">⏱️ ~${upNextWait}s</span>
+            <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:11px;padding:6px 10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
+                <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+                  <span style="font-size:0.68rem;font-weight:900;background:#16a34a;color:#fff;padding:2px 8px;border-radius:20px;flex-shrink:0;">⭐ UP NEXT</span>
+                  <span style="font-family:var(--font-display);font-size:0.98rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${upNext.customerName}${upNextBig}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                  <span style="font-size:0.76rem;font-weight:800;color:#166534;">${upNext.pages}p • ${upNextType}</span>
+                  <span style="font-size:0.76rem;font-weight:900;color:#15803d;background:#dcfce7;padding:1px 7px;border-radius:8px;">⏱️ ~${upNextWait}s</span>
+                </div>
               </div>
-              <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <span style="font-family:var(--font-display);font-size:1.1rem;font-weight:900;color:#0f172a;">${upNext.customerName}${upNextBig}</span>
-                <span style="font-size:0.82rem;font-weight:800;color:#166534;">${upNext.pages}p • ${upNextType}</span>
-              </div>
-              <div style="font-size:0.74rem;font-weight:600;color:#335c3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📄 ${upNextFile}</div>
+              <div style="font-size:0.72rem;font-weight:600;color:#335c3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📄 ${upNextFile}</div>
             </div>
           `;
 
           if (queue.length > 1) {
-            cardsHtml += queue.slice(1).map((q, idx) => {
+            cardsHtml += `<div class="queue-grid-rest">`;
+            cardsHtml += queue.slice(1, 3).map((q, idx) => {
               const typeLabel = q.printType === 'color' ? '🎨 Color' : '⬛ B&W';
-              const shortFile = q.fileName.length > 24 ? q.fileName.substring(0, 22) + '…' : q.fileName;
+              const shortFile = q.fileName.length > 18 ? q.fileName.substring(0, 16) + '…' : q.fileName;
               const waitTime = q.estimatedWaitSec || ((idx + 2) * 15);
-              return `<div style="background:#ffffff;border:1.5px solid #e9d5ff;border-radius:10px;padding:6px 10px;display:flex;align-items:center;gap:8px;">
-                <span style="font-size:0.72rem;font-weight:900;background:#6d28d9;color:#fff;padding:2px 7px;border-radius:7px;">#${idx + 2}</span>
+              return `<div style="background:#ffffff;border:1.5px solid #e9d5ff;border-radius:10px;padding:5px 8px;display:flex;align-items:center;gap:6px;min-width:0;">
+                <span style="font-size:0.68rem;font-weight:900;background:#6d28d9;color:#fff;padding:2px 6px;border-radius:6px;flex-shrink:0;">#${idx + 2}</span>
                 <div style="flex:1;min-width:0;">
-                  <div style="font-family:var(--font-display);font-size:0.95rem;font-weight:800;color:#1e1b4b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${q.customerName}</div>
-                  <div style="font-size:0.74rem;font-weight:700;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${shortFile} • ${typeLabel} • ${q.pages}p</div>
+                  <div style="font-family:var(--font-display);font-size:0.86rem;font-weight:800;color:#1e1b4b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${q.customerName}</div>
+                  <div style="font-size:0.68rem;font-weight:700;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${shortFile} • ${q.pages}p • ${typeLabel}</div>
                 </div>
-                <span style="font-size:0.75rem;font-weight:800;color:#5b21b6;background:#ede9fe;padding:3px 9px;border-radius:10px;">~${waitTime}s</span>
+                <span style="font-size:0.7rem;font-weight:800;color:#5b21b6;background:#ede9fe;padding:2px 6px;border-radius:8px;flex-shrink:0;">~${waitTime}s</span>
               </div>`;
             }).join('');
+            cardsHtml += `</div>`;
           }
           queueCards.innerHTML = cardsHtml;
         }
-      } else {
-        if (queueSection) queueSection.style.display = 'none';
       }
 
       // Footer ticker
@@ -1941,12 +2671,16 @@
       if (data.activeJob) {
         const activeName = data.activeJob.customerName || 'Customer';
         const activePages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 1;
-        const activeText = `🖨️ NOW PRINTING: <strong style="color:#6d28d9;">${activeName} (${activePages}p)</strong>`;
+        const activeText = `🖨️ PRINTING: <strong style="color:#6d28d9;">${activeName} (${activePages}p)</strong>`;
         let upNextText = '';
         if (queue.length > 0) {
-          upNextText = ` • <strong style="color:#16a34a;">⭐ UP NEXT: ${queue[0].customerName} (${queue[0].pages}p)</strong>`;
+          upNextText = ` • <strong style="color:#16a34a;">⭐ NEXT: ${queue[0].customerName} (${queue[0].pages}p)</strong>`;
         }
-        if (queueDisplay) queueDisplay.innerHTML = `${activeText}${upNextText}`;
+        let moreText = '';
+        if (queue.length > 1) {
+          moreText = ` <span style="color:#64748b;">(+${queue.length - 1})</span>`;
+        }
+        if (queueDisplay) queueDisplay.innerHTML = `${activeText}${upNextText}${moreText}`;
       } else if (queue.length > 0) {
         const nextOrd = queue[0];
         if (queueDisplay) queueDisplay.innerHTML = `<strong style="color:#16a34a;">⭐ UP NEXT: ${nextOrd.customerName} (${nextOrd.pages}p ~${nextOrd.estimatedWaitSec || 15}s)</strong>`;
