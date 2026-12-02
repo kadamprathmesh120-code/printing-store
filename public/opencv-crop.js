@@ -132,33 +132,21 @@ function findQuadCornersPure(data, w, h) {
   var leftLine = fitLine(leftLineData, 'x');
   var rightLine = fitLine(rightLineData, 'x');
 
-  // Intersection of lines to find 4 corners
-  function intersect(line1, line2, axis) {
-    // line1: y = m1*x + b1 (x-axis)
-    // line2: x = m2*y + b2 (y-axis) - stored as y = m2'*x + b2' after swap
-    // For horizontal line (m1, b1) and vertical line (m2_swapped, b2_swapped)
-    // m2_swapped is slope when treating y as x, so original: x = m2_swapped * y + b2_swapped
-    // y = (x - b2_swapped) / m2_swapped
-    // at intersection: m1*x + b1 = (x - b2_swapped) / m2_swapped
-    // m1*m2_swapped*x + b1*m2_swapped = x - b2_swapped
-    // x - m1*m2_swapped*x = b1*m2_swapped + b2_swapped
-    // x * (1 - m1*m2_swapped) = b1*m2_swapped + b2_swapped
-    if (axis === 'tl' || axis === 'tr') {
-      var m1 = line1.slope, b1 = line1.intercept;
-      var m2 = line2.slope, b2 = line2.intercept; // line2 is from swapped data (y as x)
-      var denom = 1 - m1 * m2;
-      if (Math.abs(denom) < 0.001) denom = 0.001;
-      var ix = (b1 * m2 + b2) / denom;
-      var iy = m1 * ix + b1;
-      return { x: ix, y: iy };
-    }
-    return { x: 0, y: 0 };
+  // Intersection of horizontal (y = m1*x + b1) and vertical (x = m2*y + b2) lines
+  function intersectHV(hLine, vLine) {
+    var m1 = hLine.slope, b1 = hLine.intercept;
+    var m2 = vLine.slope, b2 = vLine.intercept;
+    var denom = 1 - m1 * m2;
+    if (Math.abs(denom) < 0.001) denom = denom < 0 ? -0.001 : 0.001;
+    var ix = (b1 * m2 + b2) / denom;
+    var iy = m1 * ix + b1;
+    return { x: ix, y: iy };
   }
 
-  var tl = intersect(topLine, leftLine, 'tl');
-  var tr = intersect(topLine, rightLine, 'tr');
-  var bl = intersect(bottomLine, leftLine, 'bl');
-  var br = intersect(bottomLine, rightLine, 'br');
+  var tl = intersectHV(topLine, leftLine);
+  var tr = intersectHV(topLine, rightLine);
+  var bl = intersectHV(bottomLine, leftLine);
+  var br = intersectHV(bottomLine, rightLine);
 
   // Validate corners are within image bounds
   function clampCorner(c) {
@@ -740,8 +728,339 @@ function isConvex(pts) {
   return true;
 }
 
+// ---------- Fast Pure-JS Card & Document Auto-Snap Detector (~15ms, zero external dependency) ----------
+function findDocumentQuadFast(srcCanvas) {
+  var origW = srcCanvas.width, origH = srcCanvas.height;
+  if (origW < 20 || origH < 20) return null;
+
+  var targetMax = 260;
+  var scale = Math.min(1, targetMax / Math.max(origW, origH));
+  var pw = Math.max(20, Math.round(origW * scale));
+  var ph = Math.max(20, Math.round(origH * scale));
+
+  var pc = document.createElement('canvas');
+  pc.width = pw;
+  pc.height = ph;
+  var pCtx = pc.getContext('2d');
+  pCtx.drawImage(srcCanvas, 0, 0, pw, ph);
+  var imgData = pCtx.getImageData(0, 0, pw, ph).data;
+  var total = pw * ph;
+
+  var lumMap = new Uint8Array(total);
+  var whiteMap = new Uint8Array(total);
+  for (var i = 0; i < total; i++) {
+    var r = imgData[i * 4], g = imgData[i * 4 + 1], b = imgData[i * 4 + 2];
+    var lum = (r * 77 + g * 150 + b * 29) >> 8;
+    var maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    var minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    var sat = maxC - minC;
+    var ws = lum - Math.round(sat * 0.35);
+    lumMap[i] = lum;
+    whiteMap[i] = ws < 0 ? 0 : (ws > 255 ? 255 : ws);
+  }
+
+  function otsuThreshold(map) {
+    var hist = new Int32Array(256);
+    for (var idx = 0; idx < total; idx++) hist[map[idx]]++;
+    var sum = 0;
+    for (var k = 0; k < 256; k++) sum += k * hist[k];
+    var sumB = 0, wB = 0, maxVar = -1, bestT = 128;
+    for (var t = 0; t < 256; t++) {
+      wB += hist[t];
+      if (wB === 0) continue;
+      var wF = total - wB;
+      if (wF === 0) break;
+      sumB += t * hist[t];
+      var mB = sumB / wB;
+      var mF = (sum - sumB) / wF;
+      var v = wB * wF * (mB - mF) * (mB - mF);
+      if (v > maxVar) { maxVar = v; bestT = t; }
+    }
+    return bestT;
+  }
+
+  function morphClose3(mask) {
+    var dil = new Uint8Array(total);
+    var ero = new Uint8Array(total);
+    for (var y = 0; y < ph; y++) {
+      var y0 = y > 0 ? y - 1 : 0, y1 = y < ph - 1 ? y + 1 : ph - 1;
+      for (var x = 0; x < pw; x++) {
+        var x0 = x > 0 ? x - 1 : 0, x1 = x < pw - 1 ? x + 1 : pw - 1;
+        var found = 0;
+        for (var yy = y0; yy <= y1 && !found; yy++) {
+          for (var xx = x0; xx <= x1; xx++) {
+            if (mask[yy * pw + xx]) { found = 1; break; }
+          }
+        }
+        dil[y * pw + x] = found;
+      }
+    }
+    for (var y2 = 0; y2 < ph; y2++) {
+      var yy0 = y2 > 0 ? y2 - 1 : 0, yy1 = y2 < ph - 1 ? y2 + 1 : ph - 1;
+      for (var x2 = 0; x2 < pw; x2++) {
+        var xx0 = x2 > 0 ? x2 - 1 : 0, xx1 = x2 < pw - 1 ? x2 + 1 : pw - 1;
+        var all1 = 1;
+        for (var ry = yy0; ry <= yy1 && all1; ry++) {
+          for (var rx = xx0; rx <= xx1; rx++) {
+            if (!dil[ry * pw + rx]) { all1 = 0; break; }
+          }
+        }
+        ero[y2 * pw + x2] = all1;
+      }
+    }
+    return ero;
+  }
+
+  function fitLineRobust(pts, mode) {
+    if (!pts || pts.length < 6) return null;
+    var wts = new Float32Array(pts.length);
+    for (var i = 0; i < pts.length; i++) wts[i] = 1;
+    var m = 0, b = 0;
+    for (var iter = 0; iter < 3; iter++) {
+      var sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (var j = 0; j < pts.length; j++) {
+        var w = wts[j];
+        if (w <= 0) continue;
+        var xv = mode === 'u' ? pts[j].u : pts[j].v;
+        var yv = mode === 'u' ? pts[j].v : pts[j].u;
+        sw += w; sx += xv * w; sy += yv * w; sxx += xv * xv * w; sxy += xv * yv * w;
+      }
+      if (sw < 4) return null;
+      var denom = sw * sxx - sx * sx;
+      m = Math.abs(denom) < 1e-4 ? 0 : (sw * sxy - sx * sy) / denom;
+      b = (sy - m * sx) / sw;
+      if (Math.abs(m) > 0.65) m = m > 0 ? 0.65 : -0.65;
+      var dists = [];
+      for (var j2 = 0; j2 < pts.length; j2++) {
+        var xv2 = mode === 'u' ? pts[j2].u : pts[j2].v;
+        var yv2 = mode === 'u' ? pts[j2].v : pts[j2].u;
+        dists.push(Math.abs(yv2 - (m * xv2 + b)));
+      }
+      var sorted = dists.slice().sort(function(a, c) { return a - c; });
+      var med = sorted[Math.floor(sorted.length / 2)] || 0.8;
+      var cut = Math.max(1.2, med * 1.8);
+      for (var j3 = 0; j3 < pts.length; j3++) {
+        wts[j3] = dists[j3] <= cut ? 1 : 0;
+      }
+    }
+    return { m: m, b: b };
+  }
+
+  function intersectUV(hL, vL) {
+    // hL: v = m1*u + b1 ; vL: u = m2*v + b2
+    var denom = 1 - hL.m * vL.m;
+    if (Math.abs(denom) < 1e-3) denom = denom < 0 ? -1e-3 : 1e-3;
+    var u = (vL.m * hL.b + vL.b) / denom;
+    var v = hL.m * u + hL.b;
+    return { u: u, v: v };
+  }
+
+  var visited = new Uint8Array(total);
+  var queue = new Int32Array(total);
+  var bestScore = -1;
+  var bestQuad = null;
+
+  var mapsToTry = [whiteMap, lumMap];
+  for (var mIdx = 0; mIdx < mapsToTry.length; mIdx++) {
+    var map = mapsToTry[mIdx];
+    var otsu = otsuThreshold(map);
+    var rawThresholds = [
+      Math.max(70, Math.min(205, otsu)),
+      Math.max(70, Math.min(205, Math.round(otsu * 0.86))),
+      Math.max(80, Math.min(215, otsu + 22)),
+      148,
+      172
+    ];
+    var threshList = [];
+    for (var ti = 0; ti < rawThresholds.length; ti++) {
+      if (threshList.indexOf(rawThresholds[ti]) === -1) threshList.push(rawThresholds[ti]);
+    }
+
+    for (var tIdx = 0; tIdx < threshList.length; tIdx++) {
+      var thr = threshList[tIdx];
+      var rawMask = new Uint8Array(total);
+      for (var i = 0; i < total; i++) rawMask[i] = map[i] >= thr ? 1 : 0;
+      var mask = morphClose3(rawMask);
+      visited.fill(0);
+
+      for (var y = 2; y < ph - 2; y++) {
+        for (var x = 2; x < pw - 2; x++) {
+          var startIdx = y * pw + x;
+          if (!mask[startIdx] || visited[startIdx]) continue;
+
+          var qHead = 0, qTail = 0;
+          queue[qTail++] = startIdx;
+          visited[startIdx] = 1;
+          var compPixels = [];
+          var sumX = 0, sumY = 0;
+          var minBx = pw, maxBx = 0, minBy = ph, maxBy = 0;
+
+          while (qHead < qTail) {
+            var cur = queue[qHead++];
+            var cx = cur % pw;
+            var cy = (cur - cx) / pw;
+            compPixels.push(cur);
+            sumX += cx; sumY += cy;
+            if (cx < minBx) minBx = cx; if (cx > maxBx) maxBx = cx;
+            if (cy < minBy) minBy = cy; if (cy > maxBy) maxBy = cy;
+
+            if (cx > 0 && mask[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[qTail++] = cur - 1; }
+            if (cx < pw - 1 && mask[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[qTail++] = cur + 1; }
+            if (cy > 0 && mask[cur - pw] && !visited[cur - pw]) { visited[cur - pw] = 1; queue[qTail++] = cur - pw; }
+            if (cy < ph - 1 && mask[cur + pw] && !visited[cur + pw]) { visited[cur + pw] = 1; queue[qTail++] = cur + pw; }
+          }
+
+          var areaRatio = compPixels.length / total;
+          if (areaRatio < 0.08 || areaRatio > 0.90) continue;
+
+          // Reject bright frame edges touching >= 3 borders
+          var touchEdges = (minBx <= 2 ? 1 : 0) + (maxBx >= pw - 3 ? 1 : 0) + (minBy <= 2 ? 1 : 0) + (maxBy >= ph - 3 ? 1 : 0);
+          if (touchEdges >= 3) continue;
+
+          var mx = sumX / compPixels.length;
+          var my = sumY / compPixels.length;
+          var cxx = 0, cyy = 0, cxy = 0;
+          for (var p = 0; p < compPixels.length; p++) {
+            var pIdx = compPixels[p];
+            var px = pIdx % pw, py = (pIdx - px) / pw;
+            var dx = px - mx, dy = py - my;
+            cxx += dx * dx; cyy += dy * dy; cxy += dx * dy;
+          }
+          var theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+          var ux = Math.cos(theta), uy = Math.sin(theta);
+          var vx = -uy, vy = ux;
+
+          var uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9;
+          for (var p2 = 0; p2 < compPixels.length; p2++) {
+            var pIdx2 = compPixels[p2];
+            var px2 = (pIdx2 % pw) - mx, py2 = ((pIdx2 - (pIdx2 % pw)) / pw) - my;
+            var uVal = px2 * ux + py2 * uy;
+            var vVal = px2 * vx + py2 * vy;
+            if (uVal < uMin) uMin = uVal; if (uVal > uMax) uMax = uVal;
+            if (vVal < vMin) vMin = vVal; if (vVal > vMax) vMax = vVal;
+          }
+
+          var spanU = uMax - uMin, spanV = vMax - vMin;
+          if (spanU < 20 || spanV < 20) continue;
+          var rectFill = compPixels.length / (spanU * spanV);
+          if (rectFill < 0.54) continue;
+
+          var aspect = Math.max(spanU / spanV, spanV / spanU);
+          if (aspect > 2.45) continue;
+
+          // Extract exact boundary points along 4 middle side zones (avoiding rounded corners & sleeve flares)
+          var topPts = [], botPts = [], leftPts = [], rightPts = [];
+          var uLo = uMin + spanU * 0.18, uHi = uMax - spanU * 0.18;
+          var vLo = vMin + spanV * 0.18, vHi = vMax - spanV * 0.18;
+          var bandU = spanU * 0.10, bandV = spanV * 0.10;
+
+          for (var p3 = 0; p3 < compPixels.length; p3++) {
+            var pIdx3 = compPixels[p3];
+            var bx = pIdx3 % pw, by = (pIdx3 - bx) / pw;
+            var isBorder = (bx <= 0 || bx >= pw - 1 || by <= 0 || by >= ph - 1 ||
+              !mask[pIdx3 - 1] || !mask[pIdx3 + 1] || !mask[pIdx3 - pw] || !mask[pIdx3 + pw]);
+            if (!isBorder) continue;
+            var dx3 = bx - mx, dy3 = by - my;
+            var uu = dx3 * ux + dy3 * uy;
+            var vv = dx3 * vx + dy3 * vy;
+            if (uu >= uLo && uu <= uHi) {
+              if (vv <= vMin + bandV) topPts.push({ u: uu, v: vv });
+              if (vv >= vMax - bandV) botPts.push({ u: uu, v: vv });
+            }
+            if (vv >= vLo && vv <= vHi) {
+              if (uu <= uMin + bandU) leftPts.push({ u: uu, v: vv });
+              if (uu >= uMax - bandU) rightPts.push({ u: uu, v: vv });
+            }
+          }
+
+          var tlLine = fitLineRobust(topPts, 'u');
+          var blLine = fitLineRobust(botPts, 'u');
+          var lLine = fitLineRobust(leftPts, 'v');
+          var rLine = fitLineRobust(rightPts, 'v');
+
+          var cTL, cTR, cBR, cBL;
+          if (tlLine && blLine && lLine && rLine) {
+            cTL = intersectUV(tlLine, lLine);
+            cTR = intersectUV(tlLine, rLine);
+            cBR = intersectUV(blLine, rLine);
+            cBL = intersectUV(blLine, lLine);
+          } else {
+            cTL = { u: uMin, v: vMin };
+            cTR = { u: uMax, v: vMin };
+            cBR = { u: uMax, v: vMax };
+            cBL = { u: uMin, v: vMax };
+          }
+
+          var quadProc = [cTL, cTR, cBR, cBL].map(function(pt) {
+            var gx = mx + pt.u * ux + pt.v * vx;
+            var gy = my + pt.u * uy + pt.v * vy;
+            return {
+              x: Math.max(0, Math.min(pw - 1, gx)),
+              y: Math.max(0, Math.min(ph - 1, gy))
+            };
+          });
+          quadProc = orderCorners(quadProc);
+          if (!isConvex(quadProc)) continue;
+
+          // Score edge luminance contrast step inside vs outside quad boundary
+          var inSum = 0, outSum = 0, sCount = 0;
+          for (var sd = 0; sd < 4; sd++) {
+            var aPt = quadProc[sd], bPt = quadProc[(sd + 1) % 4];
+            for (var sp = 1; sp <= 8; sp++) {
+              var frac = sp / 9;
+              var ex = aPt.x + frac * (bPt.x - aPt.x);
+              var ey = aPt.y + frac * (bPt.y - aPt.y);
+              var vxN = mx - ex, vyN = my - ey;
+              var vd = Math.sqrt(vxN * vxN + vyN * vyN) || 1;
+              var ix = Math.round(ex + (vxN / vd) * 5), iy = Math.round(ey + (vyN / vd) * 5);
+              var ox = Math.round(ex - (vxN / vd) * 5), oy = Math.round(ey - (vyN / vd) * 5);
+              if (ix >= 0 && ix < pw && iy >= 0 && iy < ph && ox >= 0 && ox < pw && oy >= 0 && oy < ph) {
+                inSum += lumMap[iy * pw + ix];
+                outSum += lumMap[oy * pw + ox];
+                sCount++;
+              }
+            }
+          }
+          if (sCount < 10) continue;
+          var contrastStep = (inSum - outSum) / sCount;
+          if (contrastStep < 14) continue;
+
+          // Ideal score rewards strong white-vs-dark border contrast + rectangularity + balanced size
+          var qScore = (Math.min(180, contrastStep) / 80) * 0.55 + Math.min(1, rectFill) * 0.25 + (1 - Math.abs(areaRatio - 0.42)) * 0.20;
+          if (qScore > bestScore) {
+            bestScore = qScore;
+            bestQuad = quadProc.map(function(pt) {
+              return {
+                x: Math.round(Math.max(0, Math.min(origW, pt.x / scale))),
+                y: Math.round(Math.max(0, Math.min(origH, pt.y / scale)))
+              };
+            });
+          }
+        }
+      }
+    }
+  }
+
+  if (bestQuad) return bestQuad;
+
+  // Gradient boundary fallback (fixed for all 4 lines)
+  try {
+    var pureQuad = findQuadCornersPure(imgData, pw, ph);
+    if (pureQuad && pureQuad.length === 4) {
+      return pureQuad.map(function(pt) {
+        return {
+          x: Math.round(Math.max(0, Math.min(origW, pt.x / scale))),
+          y: Math.round(Math.max(0, Math.min(origH, pt.y / scale)))
+        };
+      });
+    }
+  } catch (e) {}
+
+  return null;
+}
+
 // ---------- Main detection entry point ----------
-// Runs on original full-resolution image, returns corners in canvas display space
+// Runs instant Pure-JS detection (~15ms) with OpenCV enhancement when loaded
 function detectCorners(callback) {
   if (!sourceImage) { callback(null); return; }
   var iw = sourceImage.width, ih = sourceImage.height;
@@ -754,31 +1073,50 @@ function detectCorners(callback) {
   var tempCtx = tempCanvas.getContext('2d');
   tempCtx.drawImage(sourceImage, 0, 0);
 
+  // 1. Instant Pure-JS Card/Document Quad Snap (~15ms, never freezes waiting on CDN)
+  var fastDetected = null;
+  try {
+    fastDetected = findDocumentQuadFast(tempCanvas);
+  } catch (e) {}
+
+  if (fastDetected && fastDetected.length === 4) {
+    if (!ocvReady) loadOpenCV(function() {});
+    callback(fastDetected.map(function(c) { return imageToCanvas(c.x, c.y); }));
+    return;
+  }
+
+  if (ocvReady && typeof cv !== 'undefined' && cv.Mat) {
+    var ocvDetected = null;
+    try {
+      ocvDetected = detectCornersOpenCV(tempCanvas);
+    } catch (e) {}
+    if (ocvDetected && ocvDetected.length === 4) {
+      callback(ocvDetected.map(function(c) { return imageToCanvas(c.x, c.y); }));
+      return;
+    }
+  }
+
+  // Wait briefly (max 2.5s) if neither fast pass nor ready OpenCV matched yet
   var hasCalledBack = false;
   function safeCallback(c) {
     if (hasCalledBack) return;
     hasCalledBack = true;
     callback(c);
   }
-
-  // Safety fallback: If OpenCV fails/stalls, default to full image bounds within 1.5s
   var timer = setTimeout(function() {
-    var fullCanvasCorners = [
+    safeCallback([
       imageToCanvas(0, 0),
       imageToCanvas(iw, 0),
       imageToCanvas(iw, ih),
       imageToCanvas(0, ih)
-    ];
-    safeCallback(fullCanvasCorners);
-  }, 1500);
+    ]);
+  }, 2500);
 
   loadOpenCV(function(err) {
     clearTimeout(timer);
     var detected = null;
     if (!err && ocvReady && typeof cv !== 'undefined' && cv.Mat) {
-      try {
-        detected = detectCornersOpenCV(tempCanvas);
-      } catch(e) {}
+      try { detected = detectCornersOpenCV(tempCanvas); } catch (e) {}
     }
     if (!detected || detected.length !== 4) {
       detected = [
@@ -788,14 +1126,7 @@ function detectCorners(callback) {
         { x: 0, y: ih }
       ];
     }
-    if (detected && detected.length === 4) {
-      var canvasCorners = detected.map(function(c) {
-        return imageToCanvas(c.x, c.y);
-      });
-      safeCallback(canvasCorners);
-    } else {
-      safeCallback(null);
-    }
+    safeCallback(detected.map(function(c) { return imageToCanvas(c.x, c.y); }));
   });
 }
 
@@ -1306,10 +1637,11 @@ function renderCrop() {
   ctx.translate(panX, panY);
   ctx.scale(zoomLevel, zoomLevel);
 
-  var drawImg = getFilteredImage() || sourceImage;
+  // Always draw clean natural source image inside cropper (apply HD filter cleanly AFTER perspective crop)
+  var drawImg = sourceImage;
   ctx.drawImage(drawImg, displayOffsetX, displayOffsetY, displayW, displayH);
 
-  // Dim outside
+  // Dim outside selected quad cleanly
   ctx.beginPath();
   ctx.rect(0, 0, cw, ch);
   ctx.moveTo(corners[0].x, corners[0].y);
@@ -1317,12 +1649,15 @@ function renderCrop() {
   ctx.lineTo(corners[2].x, corners[2].y);
   ctx.lineTo(corners[3].x, corners[3].y);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillStyle = 'rgba(15,23,42,0.48)';
   ctx.fill('evenodd');
 
-  // Green crop border
-  ctx.strokeStyle = '#16A34A';
-  ctx.lineWidth = 2.5 / zoomLevel;
+  // Glowing Purple Reel-style crop border
+  ctx.save();
+  ctx.shadowColor = 'rgba(139, 92, 246, 0.9)';
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = '#8b5cf6';
+  ctx.lineWidth = 3 / zoomLevel;
   ctx.beginPath();
   ctx.moveTo(corners[0].x, corners[0].y);
   ctx.lineTo(corners[1].x, corners[1].y);
@@ -1330,35 +1665,45 @@ function renderCrop() {
   ctx.lineTo(corners[3].x, corners[3].y);
   ctx.closePath();
   ctx.stroke();
+  ctx.restore();
 
-  // 8 handles: 4 corners + 4 midpoints
+  // Subtle crisp inner highlight line
+  ctx.strokeStyle = 'rgba(221, 214, 254, 0.7)';
+  ctx.lineWidth = 1 / zoomLevel;
+  ctx.stroke();
+
+  // 8 handles: 4 glowing purple-white corner rings + 4 subtle edge midpoint pills
   var isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  var cornerR = Math.max(isTouch ? 16 : 10, 18 / zoomLevel);
-  var midR = Math.max(isTouch ? 10 : 7, 12 / zoomLevel);
+  var cornerR = Math.max(isTouch ? 18 : 13, 18 / zoomLevel);
+  var midR = Math.max(isTouch ? 9 : 6, 9 / zoomLevel);
 
-  // Corner handles (large white circles with green border)
+  // Corner handles (deep translucent purple center + crisp white outer ring)
   for (var i = 0; i < 4; i++) {
     var hx = corners[i].x, hy = corners[i].y;
+    ctx.save();
+    ctx.shadowColor = 'rgba(109, 40, 217, 0.75)';
+    ctx.shadowBlur = 8;
     ctx.beginPath();
     ctx.arc(hx, hy, cornerR, 0, Math.PI * 2);
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = 'rgba(91, 33, 182, 0.72)';
     ctx.fill();
-    ctx.strokeStyle = '#16A34A';
-    ctx.lineWidth = 2.5 / zoomLevel;
+    ctx.lineWidth = 3 / zoomLevel;
+    ctx.strokeStyle = '#ffffff';
     ctx.stroke();
+    ctx.restore();
   }
 
-  // Midpoint handles (smaller white circles with green border)
+  // Subtle midpoint handles along sides for quick straight-edge tweaks
   for (var i = 0; i < 4; i++) {
     var j = (i + 1) % 4;
     var mx = (corners[i].x + corners[j].x) / 2;
     var my = (corners[i].y + corners[j].y) / 2;
     ctx.beginPath();
     ctx.arc(mx, my, midR, 0, Math.PI * 2);
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = '#16A34A';
-    ctx.lineWidth = 2 / zoomLevel;
+    ctx.strokeStyle = '#7c3aed';
+    ctx.lineWidth = 2.2 / zoomLevel;
     ctx.stroke();
   }
 
@@ -2232,7 +2577,7 @@ function ensureLoupeElement() {
   if (loupeEl) return;
   loupeEl = document.createElement('div');
   loupeEl.id = 'ocvLoupe';
-  loupeEl.style.cssText = 'position:fixed;width:110px;height:110px;border-radius:50%;border:3px solid #ffffff;box-shadow:0 6px 20px rgba(0,0,0,0.55),0 0 0 1.5px #16A34A;overflow:hidden;pointer-events:none;z-index:99999;display:none;opacity:0;transition:opacity 0.18s ease;background:#000;box-sizing:border-box;';
+  loupeEl.style.cssText = 'position:fixed;width:110px;height:110px;border-radius:50%;border:3px solid #ffffff;box-shadow:0 6px 20px rgba(0,0,0,0.55),0 0 0 2px #8b5cf6;overflow:hidden;pointer-events:none;z-index:9999999;display:none;opacity:0;transition:opacity 0.18s ease;background:#000;box-sizing:border-box;';
   
   var cvs = document.createElement('canvas');
   cvs.id = 'ocvLoupeCanvas';
@@ -2242,8 +2587,8 @@ function ensureLoupeElement() {
   
   var cross = document.createElement('div');
   cross.style.cssText = 'position:absolute;top:50%;left:50%;width:16px;height:16px;transform:translate(-50%,-50%);pointer-events:none;';
-  cross.innerHTML = '<div style="position:absolute;top:7px;left:0;right:0;height:2px;background:#16A34A;box-shadow:0 0 2px #fff;"></div>' +
-                    '<div style="position:absolute;left:7px;top:0;bottom:0;width:2px;background:#16A34A;box-shadow:0 0 2px #fff;"></div>';
+  cross.innerHTML = '<div style="position:absolute;top:7px;left:0;right:0;height:2px;background:#8b5cf6;box-shadow:0 0 2px #fff;"></div>' +
+                    '<div style="position:absolute;left:7px;top:0;bottom:0;width:2px;background:#8b5cf6;box-shadow:0 0 2px #fff;"></div>';
   
   loupeEl.appendChild(cvs);
   loupeEl.appendChild(cross);
@@ -2295,14 +2640,14 @@ function updateLoupe(targetPos, clientX, clientY) {
   var sx = imgPt.x - cropW / 2;
   var sy = imgPt.y - cropH / 2;
 
-  var drawImg = getFilteredImage() || sourceImage;
+  var drawImg = sourceImage;
   lCtx.drawImage(drawImg, sx, sy, cropW, cropH, 0, 0, lSize, lSize);
 
-  // 3. Overlay zoomed green crop border inside loupe
+  // 3. Overlay zoomed purple crop border inside loupe
   var zoomOffsetX = lSize / 2 - targetPos.x * zoomFactor;
   var zoomOffsetY = lSize / 2 - targetPos.y * zoomFactor;
 
-  lCtx.strokeStyle = '#16A34A';
+  lCtx.strokeStyle = '#8b5cf6';
   lCtx.lineWidth = 2.5;
   lCtx.beginPath();
   for (var i = 0; i < corners.length; i++) {
@@ -2314,14 +2659,14 @@ function updateLoupe(targetPos, clientX, clientY) {
   lCtx.closePath();
   lCtx.stroke();
 
-  // White & green target handle dot
+  // White & purple target handle dot
   var handleX = targetPos.x * zoomFactor + zoomOffsetX;
   var handleY = targetPos.y * zoomFactor + zoomOffsetY;
   lCtx.beginPath();
   lCtx.arc(handleX, handleY, 7, 0, Math.PI * 2);
-  lCtx.fillStyle = '#ffffff';
+  lCtx.fillStyle = 'rgba(91, 33, 182, 0.85)';
   lCtx.fill();
-  lCtx.strokeStyle = '#16A34A';
+  lCtx.strokeStyle = '#ffffff';
   lCtx.lineWidth = 2.5;
   lCtx.stroke();
 
