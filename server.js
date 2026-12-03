@@ -2404,13 +2404,22 @@ app.get('/api/kiosk/status', async (req, res) => {
       }
     }
 
-    const recentlyCompleted = db.prepare(`
+    const rawCompleted = db.prepare(`
       SELECT id, batch_id, customer_name, file_name, print_type, copies, created_at, paid_at
       FROM orders
       WHERE is_printed = 1
       ORDER BY rowid DESC
-      LIMIT 3
+      LIMIT 15
     `).all();
+    const completedBatchSeen = new Set();
+    const recentlyCompleted = [];
+    for (const cOrd of rawCompleted) {
+      const cKey = cOrd.batch_id || cOrd.id;
+      if (completedBatchSeen.has(cKey)) continue;
+      completedBatchSeen.add(cKey);
+      recentlyCompleted.push(cOrd);
+      if (recentlyCompleted.length >= 3) break;
+    }
 
     // Deduplicated Pending Payment (uploaded, awaiting payment on phone)
     let pendingPayment = [];

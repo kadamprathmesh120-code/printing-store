@@ -2025,7 +2025,7 @@
       <!-- RIGHT: CLEAN STATUS & LIVE PRINT CARD (NO PRINTER IMAGE) -->
       <section class="panel-printing">
 
-        <!-- Finished Celebration Toast with 15s Pickup Countdown (Lower Deck so 3D Tray Remains Visible Above) -->
+        <!-- Finished Celebration Toast: 15s Countdown if Next Order exists, or 10s Green Flag Collect-Only if single order -->
         <div class="finish-popup" id="finishToast">
           <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:2px;">
             <span style="font-size:2rem;line-height:1;animation:bounceBadge 0.9s infinite alternate;">🎉</span>
@@ -2036,13 +2036,22 @@
             Customer Name</div>
           <p id="finishPopupFile" style="opacity:0.95;margin-bottom:8px;">Please collect your prints from the bottom tray.</p>
 
-          <div
+          <div id="finishCountdownBox"
             style="background:rgba(255,255,255,0.22);border:1.5px solid rgba(255,255,255,0.75);border-radius:16px;padding:7px 22px;display:flex;flex-direction:column;align-items:center;gap:1px;">
             <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;">Next Print Starts In</div>
             <div id="finishCountdownSec"
               style="font-family:var(--font-display);font-size:clamp(2.1rem,2.9vw,2.85rem);font-weight:900;line-height:1;">15s</div>
             <div id="finishNextCustomer" style="font-size:0.84rem;font-weight:700;opacity:0.95;margin-top:2px;">
-              Up Next: Printer Ready</div>
+              Up Next: Customer</div>
+          </div>
+
+          <div id="finishCollectOnlyFlag"
+            style="display:none;background:rgba(255,255,255,0.22);border:2px solid rgba(255,255,255,0.88);border-radius:18px;padding:10px 24px;align-items:center;justify-content:center;gap:12px;box-shadow:0 6px 18px rgba(0,0,0,0.12);">
+            <span style="font-size:1.55rem;line-height:1;">✅</span>
+            <div style="text-align:left;">
+              <div style="font-family:var(--font-display);font-size:clamp(1.1rem,1.45vw,1.35rem);font-weight:900;letter-spacing:0.4px;line-height:1.1;">ONLY COLLECT • READY IN TRAY</div>
+              <div style="font-size:0.82rem;font-weight:700;opacity:0.94;margin-top:2px;">All orders complete • Printer ready shortly</div>
+            </div>
           </div>
         </div>
 
@@ -2502,6 +2511,7 @@
 
       if (pickupPendingPlay) {
         pickupPendingPlay = false;
+        lastPickupPlayAt = 0;
         playPickupAudio();
       }
 
@@ -2515,12 +2525,19 @@
     document.addEventListener('pointerdown', unlockKioskAudio, { passive: true });
     document.addEventListener('keydown', unlockKioskAudio, { passive: true });
 
+    let lastPickupPlayAt = 0;
+
     function testOrUnlockSound() {
       unlockKioskAudio();
+      lastPickupPlayAt = 0;
       playPickupAudio();
     }
 
     function playPickupAudio() {
+      const nowTs = Date.now();
+      if ((nowTs - lastPickupPlayAt) < 1800) return;
+      lastPickupPlayAt = nowTs;
+
       let played = false;
 
       try {
@@ -2543,22 +2560,26 @@
         }
       } catch (e) { }
 
-      try {
-        const audio = document.getElementById('pickupAudio');
-        if (audio) {
-          audio.currentTime = 0;
-          audio.volume = 1.0;
-          const playPromise = audio.play();
-          if (playPromise && typeof playPromise.then === 'function') {
-            playPromise.then(() => {
-              pickupPendingPlay = false;
-            }).catch(() => {
-              if (!played) pickupPendingPlay = true;
-            });
+      if (!played) {
+        try {
+          const audio = document.getElementById('pickupAudio');
+          if (audio) {
+            audio.currentTime = 0;
+            audio.volume = 1.0;
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.then === 'function') {
+              playPromise.then(() => {
+                pickupPendingPlay = false;
+              }).catch(() => {
+                pickupPendingPlay = true;
+                lastPickupPlayAt = 0;
+              });
+            }
           }
+        } catch (e) {
+          pickupPendingPlay = true;
+          lastPickupPlayAt = 0;
         }
-      } catch (e) {
-        if (!played) pickupPendingPlay = true;
       }
     }
 
@@ -2568,6 +2589,7 @@
     // STATE POLLING & SYNC
     // -------------------------------------------------------------
     let currentActiveId = null;
+    let currentActiveBatchId = null;
     let currentActiveName = '';
     let isHoldingCompletion = false;
     let completionCountdown = 15;
@@ -3488,18 +3510,23 @@
         : (isBwOnline ? 'Online' : 'Offline');
       updateStatusOrb(document.getElementById('topStatusOrb'), isBwOnline ? 'online' : 'offline');
 
-      // Check recentlyCompleted
+      // Check recentlyCompleted (deduplicated by batch_id || id so multi-file orders never announce twice)
       if (Array.isArray(data.recentlyCompleted)) {
         data.recentlyCompleted.forEach(ord => {
-          if (!announcedOrderIds.has(ord.id)) {
-            if (isFirstKioskLoad) {
-              announcedOrderIds.add(ord.id);
-            } else {
-              announcedOrderIds.add(ord.id);
+          const batchKey = ord.batch_id || ord.id;
+          const alreadyAnnounced = announcedOrderIds.has(ord.id) || (batchKey && announcedOrderIds.has(batchKey));
+          if (!alreadyAnnounced) {
+            announcedOrderIds.add(ord.id);
+            if (batchKey) announcedOrderIds.add(batchKey);
+            if (!isFirstKioskLoad) {
+              const nextCustomer = data.activeJob
+                ? (data.activeJob.customerName || 'Customer')
+                : (data.queue && data.queue[0] ? (data.queue[0].customerName || 'Customer') : null);
               if (!isHoldingCompletion) {
-                triggerCompletion(ord.customer_name || 'Customer', data.activeJob ? data.activeJob.customerName : null, data);
+                triggerCompletion(ord.customer_name || 'Customer', nextCustomer, data);
               } else {
-                pendingCompletionQueue.push(ord);
+                const alreadyQueued = pendingCompletionQueue.some(q => (q.batch_id || q.id) === batchKey || q.id === ord.id);
+                if (!alreadyQueued) pendingCompletionQueue.push(ord);
               }
             }
           }
@@ -3507,12 +3534,16 @@
         isFirstKioskLoad = false;
       }
 
-      // 3. Detect Job Completion
+      // 3. Detect Job Completion when activeJob clears before recentlyCompleted poll arrives
       if (currentActiveId && (!data.activeJob || data.activeJob.id !== currentActiveId)) {
         const finishedName = currentActiveName;
+        const finishedId = currentActiveId;
+        const finishedBatch = currentActiveBatchId;
         const nextName = data.activeJob ? (data.activeJob.customerName || 'Customer') : (data.queue && data.queue[0] ? data.queue[0].customerName : null);
-        announcedOrderIds.add(currentActiveId);
+        announcedOrderIds.add(finishedId);
+        if (finishedBatch) announcedOrderIds.add(finishedBatch);
         currentActiveId = data.activeJob ? data.activeJob.id : null;
+        currentActiveBatchId = data.activeJob ? (data.activeJob.batchId || null) : null;
         currentActiveName = data.activeJob ? (data.activeJob.customerName || 'Customer') : '';
         if (!isHoldingCompletion) {
           triggerCompletion(finishedName, nextName, data);
@@ -3614,6 +3645,7 @@
         if (currentActiveId !== data.activeJob.id) {
           const cameFromPending = Boolean(data.activeJob.id && lastPendingIds.has(data.activeJob.id));
           currentActiveId = data.activeJob.id;
+          currentActiveBatchId = data.activeJob.batchId || null;
           currentActiveName = data.activeJob.customerName || 'Customer';
           if (cameFromPending || !isFirstKioskLoad) {
             paymentSuccessUntil = Date.now() + 2200;
@@ -3668,6 +3700,7 @@
 
       } else {
         currentActiveId = null;
+        currentActiveBatchId = null;
         currentActiveName = '';
         paymentSuccessUntil = 0;
         clearTimeout(paymentSuccessTimer);
@@ -4016,11 +4049,12 @@
     }
 
     // -------------------------------------------------------------
-    // 15-SECOND COMPLETION PICKUP TIMER
+    // COMPLETION TIMER: 15s (If Next Order Exists) / 10s Green Collect-Only Flag (If Single Order)
     // -------------------------------------------------------------
     function triggerCompletion(completedCustomerName, nextCustomerName, pendingState) {
+      const hasNextOrder = Boolean(nextCustomerName);
       isHoldingCompletion = true;
-      completionCountdown = 15;
+      completionCountdown = hasNextOrder ? 15 : 10;
       clearInterval(completionInterval);
       clearInterval(countdownTimer);
       clearInterval(startupInterval);
@@ -4035,28 +4069,41 @@
       Kiosk3DEngine.setState({
         mode: 'completed',
         warmupActive: false,
-        percent: 100
+        percent: 100,
+        queueCount: (pendingState && Array.isArray(pendingState.queue)) ? pendingState.queue.length : 0
       });
 
       const popup = document.getElementById('finishToast');
       const custEl = document.getElementById('finishCustomerName');
       const nextEl = document.getElementById('finishNextCustomer');
       const secEl = document.getElementById('finishCountdownSec');
+      const countdownBox = document.getElementById('finishCountdownBox');
+      const collectFlag = document.getElementById('finishCollectOnlyFlag');
 
       if (custEl) custEl.textContent = completedCustomerName || 'Customer';
-      if (nextEl) nextEl.textContent = nextCustomerName ? `Up Next: ${nextCustomerName}` : 'All orders complete • Printer Ready';
-      if (secEl) secEl.textContent = '15s';
+      if (hasNextOrder) {
+        if (countdownBox) countdownBox.style.display = 'flex';
+        if (collectFlag) collectFlag.style.display = 'none';
+        if (secEl) secEl.textContent = '15s';
+        if (nextEl) nextEl.textContent = `Up Next: ${nextCustomerName}`;
+      } else {
+        if (countdownBox) countdownBox.style.display = 'none';
+        if (collectFlag) collectFlag.style.display = 'inline-flex';
+      }
       if (popup) popup.classList.add('show');
 
       completionInterval = setInterval(() => {
         completionCountdown--;
         if (completionCountdown > 0) {
-          if (secEl) secEl.textContent = `${completionCountdown}s`;
+          if (hasNextOrder && secEl) secEl.textContent = `${completionCountdown}s`;
         } else {
           clearInterval(completionInterval);
           if (pendingCompletionQueue.length > 0) {
             const nextCompleted = pendingCompletionQueue.shift();
-            triggerCompletion(nextCompleted.customer_name || 'Customer', null, latestCachedData);
+            const qNext = (latestCachedData && latestCachedData.activeJob)
+              ? (latestCachedData.activeJob.customerName || 'Customer')
+              : ((latestCachedData && latestCachedData.queue && latestCachedData.queue[0]) ? latestCachedData.queue[0].customerName : null);
+            triggerCompletion(nextCompleted.customer_name || 'Customer', qNext, latestCachedData);
           } else {
             isHoldingCompletion = false;
             if (panel) panel.classList.remove('is-completed-view');
