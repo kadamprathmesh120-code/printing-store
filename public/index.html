@@ -860,6 +860,9 @@
             <div class="step3-page-badge" id="previewPageIndicator">Page 1 / 1</div>
           </div>
 
+          <!-- Digital Signature Verification Banner (auto-shown only for signed PDFs) -->
+          <div id="step3SigVerifyBadge" style="display:none;margin:0 0 10px 0;padding:8px 12px;border-radius:10px;font-size:0.78rem;line-height:1.35;font-weight:700;align-items:center;gap:8px;box-shadow:0 2px 6px rgba(0,0,0,0.04);"></div>
+
           <!-- Color Options (NO rates shown here per user request) -->
           <div class="step3-sec-head">
             <span>🎨</span> <span>Color Options</span>
@@ -2037,6 +2040,8 @@
       if (btnEditPrev) btnEditPrev.disabled = (window.currentPreviewPageIndex <= 0);
       if (btnEditNext) btnEditNext.disabled = (window.currentPreviewPageIndex >= totalPages - 1);
 
+      if (typeof updateStep3SigVerifyBadge === 'function') updateStep3SigVerifyBadge();
+
       var editNav = document.getElementById('editPageNav');
       if (editNav) editNav.style.display = totalPages > 1 ? 'flex' : 'none';
       var mainNav = document.getElementById('mainPageNav');
@@ -2181,66 +2186,70 @@
       syncPayScreenValues();
     }
 
-    function playDuplexToggleSound(isOn) {
+    function playCustomerToneNotes(notes, vibrateMs) {
       try {
-        if (navigator && typeof navigator.vibrate === 'function') {
-          try { navigator.vibrate(isOn ? 15 : 8); } catch (e) { }
+        if (vibrateMs && navigator && typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate(vibrateMs); } catch (e) { }
         }
         var ctx = (typeof getCustomerAudioContext === 'function') ? getCustomerAudioContext() : null;
         if (!ctx) return;
 
-        var playNotes = function (c) {
+        var triggerNotes = function (c) {
           try {
             var now = c.currentTime + 0.005;
-            if (isOn) {
-              // Crisp ascending 2-note GPay-style chime (D5 -> A5 + soft shimmer)
-              var notes = [
-                { freq: 587.33, start: 0.0, dur: 0.12, peak: 0.16 },
-                { freq: 880.00, start: 0.07, dur: 0.19, peak: 0.18 },
-                { freq: 1760.00, start: 0.07, dur: 0.14, peak: 0.035 }
-              ];
-              notes.forEach(function (n) {
-                var osc = c.createOscillator();
-                var gain = c.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(n.freq, now + n.start);
-                gain.gain.setValueAtTime(0.0001, now + n.start);
-                gain.gain.linearRampToValueAtTime(n.peak, now + n.start + 0.009);
-                gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
-                osc.connect(gain);
-                gain.connect(c.destination);
-                osc.start(now + n.start);
-                osc.stop(now + n.start + n.dur + 0.02);
-              });
-            } else {
-              // Soft downward pop for turning Duplex OFF
-              var oscOff = c.createOscillator();
-              var gainOff = c.createGain();
-              oscOff.type = 'sine';
-              oscOff.frequency.setValueAtTime(392.00, now);
-              oscOff.frequency.exponentialRampToValueAtTime(246.94, now + 0.085);
-              gainOff.gain.setValueAtTime(0.0001, now);
-              gainOff.gain.linearRampToValueAtTime(0.11, now + 0.008);
-              gainOff.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
-              oscOff.connect(gainOff);
-              gainOff.connect(c.destination);
-              oscOff.start(now);
-              oscOff.stop(now + 0.11);
-            }
+            notes.forEach(function (n) {
+              var osc = c.createOscillator();
+              var gain = c.createGain();
+              osc.type = n.type || 'sine';
+              osc.frequency.setValueAtTime(n.freq, now + (n.start || 0));
+              if (n.endFreq) {
+                osc.frequency.exponentialRampToValueAtTime(n.endFreq, now + (n.start || 0) + (n.dur || 0.1));
+              }
+              gain.gain.setValueAtTime(0.0001, now + (n.start || 0));
+              gain.gain.linearRampToValueAtTime(n.peak || 0.15, now + (n.start || 0) + (n.attack || 0.006));
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + (n.start || 0) + (n.dur || 0.2));
+              osc.connect(gain);
+              gain.connect(c.destination);
+              osc.start(now + (n.start || 0));
+              osc.stop(now + (n.start || 0) + (n.dur || 0.2) + 0.02);
+            });
           } catch (err) { }
         };
 
         if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
           var p = ctx.resume();
           if (p && typeof p.then === 'function') {
-            p.then(function () { playNotes(ctx); }).catch(function () { });
+            p.then(function () { triggerNotes(ctx); }).catch(function () { });
           } else {
-            playNotes(ctx);
+            triggerNotes(ctx);
           }
         } else {
-          playNotes(ctx);
+          triggerNotes(ctx);
         }
       } catch (e) { }
+    }
+
+    function playSignatureVerifiedTing() {
+      // Crisp silver-bell "ting!" chime on successful digital signature verification
+      playCustomerToneNotes([
+        { freq: 1318.51, start: 0.0, attack: 0.003, dur: 0.42, peak: 0.22 },
+        { freq: 2637.02, start: 0.0, attack: 0.003, dur: 0.26, peak: 0.085 },
+        { freq: 3951.07, start: 0.0, attack: 0.002, dur: 0.14, peak: 0.028 }
+      ], 20);
+    }
+
+    function playDuplexToggleSound(isOn) {
+      if (isOn) {
+        playCustomerToneNotes([
+          { freq: 587.33, start: 0.0, attack: 0.009, dur: 0.12, peak: 0.16 },
+          { freq: 880.00, start: 0.07, attack: 0.009, dur: 0.19, peak: 0.18 },
+          { freq: 1760.00, start: 0.07, attack: 0.009, dur: 0.14, peak: 0.035 }
+        ], 15);
+      } else {
+        playCustomerToneNotes([
+          { freq: 392.00, endFreq: 246.94, start: 0.0, attack: 0.008, dur: 0.095, peak: 0.11 }
+        ], 8);
+      }
     }
 
     function toggleDuplexOption() {
@@ -2844,12 +2853,144 @@
       idcLoadFileDirect(frontFile, 'front');
     }
 
+    function bufferHasPdfSignatureTokens(arrBuf) {
+      try {
+        if (!arrBuf || arrBuf.byteLength > 25 * 1024 * 1024) return false;
+        var text = new TextDecoder('latin1').decode(new Uint8Array(arrBuf));
+        return text.indexOf('/ByteRange') !== -1 && (text.indexOf('/adbe.pkcs7') !== -1 || text.indexOf('/ETSI.CAdES') !== -1);
+      } catch (e) { return false; }
+    }
+
+    function updateStep3SigVerifyBadge() {
+      var el = document.getElementById('step3SigVerifyBadge');
+      if (!el) return;
+      if (!selectedFiles || !selectedFiles.length) {
+        el.style.display = 'none';
+        el.innerHTML = '';
+        return;
+      }
+      var targetSf = null;
+      if (window.allPreviewPages && window.allPreviewPages.length > 0) {
+        var curPg = window.allPreviewPages[window.currentPreviewPageIndex || 0];
+        if (curPg && curPg.file) {
+          for (var i = 0; i < selectedFiles.length; i++) {
+            if (selectedFiles[i].file === curPg.file && selectedFiles[i].sigStatus) {
+              targetSf = selectedFiles[i];
+              break;
+            }
+          }
+        }
+      }
+      if (!targetSf) {
+        for (var j = 0; j < selectedFiles.length; j++) {
+          if (selectedFiles[j].sigStatus) { targetSf = selectedFiles[j]; break; }
+        }
+      }
+      if (!targetSf || !targetSf.sigStatus) {
+        el.style.display = 'none';
+        el.innerHTML = '';
+        return;
+      }
+      var st = targetSf.sigStatus;
+      el.style.display = 'flex';
+      if (st.state === 'checking') {
+        el.style.background = '#eff6ff';
+        el.style.border = '1px solid #bfdbfe';
+        el.style.color = '#1d4ed8';
+        el.innerHTML = '<span>🔍</span><span>Checking digital signature validity...</span>';
+      } else if (st.state === 'verified') {
+        el.style.background = '#ecfdf5';
+        el.style.border = '1px solid #86efac';
+        el.style.color = '#166534';
+        var who = st.signerName ? (' (' + escapeHtml(st.signerName) + ')') : '';
+        var suffix = st.modifiedVisual ? ' — "?" replaced with green ✔ for print' : ' — Signature Valid';
+        el.innerHTML = '<span>✅</span><span>Digital Signature Verified' + who + suffix + '</span>';
+      } else if (st.state === 'unverified') {
+        el.style.background = '#fffbeb';
+        el.style.border = '1px solid #fcd34d';
+        el.style.color = '#92400e';
+        el.innerHTML = '<span>⚠️</span><span>Digital Signature could not be verified — original mark kept as-is</span>';
+      } else {
+        el.style.display = 'none';
+      }
+    }
+
+    async function verifyPdfSignatureInBackground(pdfFile, targetSf) {
+      try {
+        var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
+        var fd = new FormData();
+        fd.append('file', pdfFile, pdfFile.name);
+        var opts = { method: 'POST', body: fd };
+        if (ctrl) opts.signal = ctrl.signal;
+        var resp = await fetch('/api/verify-pdf-signature', opts);
+        if (tid) clearTimeout(tid);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        var data = await resp.json();
+        if (!selectedFiles.includes(targetSf)) return;
+
+        if (data && data.signed && data.verified) {
+          targetSf.sigStatus = {
+            state: 'verified',
+            signerName: data.signerName || data.organization || '',
+            modifiedVisual: !!data.modifiedVisual
+          };
+          if (typeof playSignatureVerifiedTing === 'function') {
+            playSignatureVerifiedTing();
+          }
+          if (data.cleanedPdfBase64 && typeof pdfjsLib !== 'undefined') {
+            try {
+              var binStr = atob(data.cleanedPdfBase64);
+              var bytes = new Uint8Array(binStr.length);
+              for (var b = 0; b < binStr.length; b++) bytes[b] = binStr.charCodeAt(b);
+              var cleanPdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+              targetSf.cleanUrlsByPage = targetSf.cleanUrlsByPage || {};
+              for (var pgNum = 1; pgNum <= cleanPdf.numPages; pgNum++) {
+                var cleanPg = await cleanPdf.getPage(pgNum);
+                var vp = cleanPg.getViewport({ scale: 1.3 });
+                var cvs = document.createElement('canvas');
+                cvs.width = vp.width;
+                cvs.height = vp.height;
+                await cleanPg.render({ canvasContext: cvs.getContext('2d'), viewport: vp }).promise;
+                var cleanUrl = cvs.toDataURL('image/jpeg', 0.9);
+                targetSf.cleanUrlsByPage[pgNum] = cleanUrl;
+                if (window.allPreviewPages) {
+                  for (var ap = 0; ap < window.allPreviewPages.length; ap++) {
+                    var item = window.allPreviewPages[ap];
+                    if (item && item.file === pdfFile && item.pageNum === pgNum) {
+                      item.url = cleanUrl;
+                      if (item.originalUrl) item.originalUrl = cleanUrl;
+                      if (item.magicUrl) item.magicUrl = cleanUrl;
+                    }
+                  }
+                }
+              }
+              if (typeof renderStepPreviewPage === 'function') renderStepPreviewPage();
+            } catch (reRenderErr) {
+              console.warn('[SIG-VERIFY] Preview re-render skipped:', reRenderErr.message);
+            }
+          }
+        } else if (data && data.signed && !data.verified) {
+          targetSf.sigStatus = { state: 'unverified', reason: data.reason || '' };
+        } else {
+          targetSf.sigStatus = null;
+        }
+      } catch (e) {
+        if (selectedFiles.includes(targetSf)) {
+          targetSf.sigStatus = null;
+        }
+      } finally {
+        updateStep3SigVerifyBadge();
+      }
+    }
+
     function onFilesSelected(files, append) {
       if (!files || files.length === 0) return;
       if (!append) {
         selectedFiles = [];
         window.allPreviewPages = [];
         window.currentPreviewPageIndex = 0;
+        updateStep3SigVerifyBadge();
       }
       var previousPageCount = (window.allPreviewPages && window.allPreviewPages.length) ? window.allPreviewPages.length : 0;
       selectedEditFilter = (selectedPrintType === 'color') ? 'original' : 'magic';
@@ -2997,12 +3138,21 @@
         var reader = new FileReader();
         reader.onload = function (e) {
           try {
-            var loadingTask = pdfjsLib.getDocument({ data: e.target.result });
+            var rawPdfBuffer = e.target.result;
+            var maybeSignedPdf = bufferHasPdfSignatureTokens(rawPdfBuffer);
+            var loadingTask = pdfjsLib.getDocument({ data: rawPdfBuffer });
             loadingTask.promise.then(async function (pdf) {
               var numPages = pdf.numPages;
               var currentPdfObj = { file: pdfFile, pages: numPages };
+              if (maybeSignedPdf) {
+                currentPdfObj.sigStatus = { state: 'checking' };
+              }
               var pdfFileIdx = selectedFiles.length;
               selectedFiles.push(currentPdfObj);
+              if (maybeSignedPdf) {
+                updateStep3SigVerifyBadge();
+                verifyPdfSignatureInBackground(pdfFile, currentPdfObj);
+              }
 
               var orderedPages = [];
               for (var p = 1; p <= numPages; p++) {
@@ -3067,6 +3217,9 @@
 
               // Append pages in exact sequential order 1..numPages
               for (var k = 0; k < orderedPages.length; k++) {
+                if (currentPdfObj.cleanUrlsByPage && currentPdfObj.cleanUrlsByPage[orderedPages[k].pageNum]) {
+                  orderedPages[k].url = currentPdfObj.cleanUrlsByPage[orderedPages[k].pageNum];
+                }
                 window.allPreviewPages.push(orderedPages[k]);
               }
               checkAllDone();
@@ -3688,6 +3841,7 @@
     function removeFile(index) {
       selectedFiles.splice(index, 1);
       renderFileCards();
+      if (typeof updateStep3SigVerifyBadge === 'function') updateStep3SigVerifyBadge();
       if (selectedFiles.length === 0) {
         showStep('stepHome');
       }
@@ -3696,6 +3850,7 @@
     function goHome() {
       selectedFiles = [];
       scanQueue = [];
+      if (typeof updateStep3SigVerifyBadge === 'function') updateStep3SigVerifyBadge();
       copiesCount = 1;
       selectedPrintType = 'bw';
       selectedEditFilter = 'magic';

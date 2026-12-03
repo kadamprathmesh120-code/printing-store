@@ -6,6 +6,23 @@ const net = require('net');
 const { exec, spawn, execFile } = require('child_process');
 const combiner = require('./print-batch-combiner');
 const { PDFDocument } = require('pdf-lib');
+const sigVerifier = require('./pdf-signature-verifier');
+
+async function prepareVerifiedPdfPath(pdfPath, prefixTag) {
+  var destPath = path.join(DOWNLOAD_DIR, 'sigverified_' + String(prefixTag || 'job').replace(/[^a-zA-Z0-9_-]/g, '') + '_' + Date.now() + '.pdf');
+  try {
+    var res = await sigVerifier.createVerifiedPrintablePdf(pdfPath, destPath);
+    if (res && res.signed) {
+      console.log('[SIG-VERIFY]', prefixTag, 'signed=' + res.signed, 'verified=' + res.verified, 'reason=' + (res.reason || ''), res.signerName ? ('signer=' + res.signerName) : '', res.modifiedVisual ? ('cleanedWidgets=' + res.modifiedCount) : '');
+    }
+    if (res && res.verified && res.modifiedVisual && res.printablePath && res.printablePath !== pdfPath) {
+      return { path: res.printablePath, tempVerifiedPath: res.printablePath };
+    }
+  } catch (sigErr) {
+    console.error('[SIG-VERIFY] Warning for', prefixTag + ':', sigErr.message);
+  }
+  return { path: pdfPath, tempVerifiedPath: null };
+}
 
 // SINGLE-INSTANCE MUTEX LOCK: Prevents multiple local-printer.js processes from running concurrently and double-printing jobs
 const LOCK_PORT = 39281;
@@ -388,6 +405,7 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
   var localFile = '';
   var convertedWordPdf = '';
   var rawDownloadedFile = '';
+  var verifiedTempFile = '';
   try {
     var fileUrl = RENDER_URL + '/uploads/' + order.file_path;
     console.log(logPrefix + ' New order:', order.file_name, '-', order.customer_name, '(copies:', order.copies, ')');
@@ -457,9 +475,13 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
       await runPsScript(path.join(__dirname, 'print-image.ps1'), idPrintParams);
       console.log(logPrefix + ' Printed combined ID copy to', resolvedPrinter);
     } else if (isPdf) {
+      var sigPrep = await prepareVerifiedPdfPath(localFile, order.id);
+      if (sigPrep.tempVerifiedPath) {
+        verifiedTempFile = sigPrep.tempVerifiedPath;
+      }
       var pdfOpts = { printer: resolvedPrinter, silent: true, monochrome: !isColorQueue, side: isDuplex ? 'duplex' : 'simplex', paperSize: 'A4', copies: copyNum, orientation: orient, pagesPerSheet: order.pages_per_sheet || 1 };
       if (order.page_range && order.page_range !== 'all') pdfOpts.pages = order.page_range;
-      await printPdfSilent(localFile, pdfOpts);
+      await printPdfSilent(sigPrep.path, pdfOpts);
       console.log(logPrefix + ' Printed', copyNum, 'copy' + (copyNum > 1 ? 'ies' : '') + ' to', resolvedPrinter);
     } else if (isImage) {
       var imgPrintParams = { filePath: localFile, printerName: resolvedPrinter, copies: copyNum, orientation: orient };
@@ -505,6 +527,7 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     try {
       if (rawDownloadedFile && fs.existsSync(rawDownloadedFile)) { fs.unlinkSync(rawDownloadedFile); }
       if (convertedWordPdf && fs.existsSync(convertedWordPdf)) { fs.unlinkSync(convertedWordPdf); }
+      if (verifiedTempFile && fs.existsSync(verifiedTempFile)) { fs.unlinkSync(verifiedTempFile); }
       if (localFile && localFile !== rawDownloadedFile && localFile !== convertedWordPdf && fs.existsSync(localFile)) { fs.unlinkSync(localFile); }
       if (backLocal && fs.existsSync(backLocal)) { fs.unlinkSync(backLocal); }
       if (combinedPath && fs.existsSync(combinedPath)) { fs.unlinkSync(combinedPath); }
@@ -564,11 +587,21 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
         }
       }
 
+      var verifiedTempPdf = null;
+      if (ext === '.pdf') {
+        var vPrep = await prepareVerifiedPdfPath(localFile, ord.id);
+        if (vPrep.tempVerifiedPath) {
+          localFile = vPrep.path;
+          verifiedTempPdf = vPrep.tempVerifiedPath;
+        }
+      }
+
       downloadedItems.push({
         order: ord,
         filePath: localFile,
         rawFilePath: rawDocFile,
         convertedPdfPath: convertedWordPdf,
+        verifiedTempPath: verifiedTempPdf,
         fileName: ord.file_name,
         ext: ext,
         isIdCopy: !!ord.is_id_copy,
@@ -653,6 +686,7 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
       if (item.filePath && fs.existsSync(item.filePath)) try { fs.unlinkSync(item.filePath); } catch(e){}
       if (item.rawFilePath && item.rawFilePath !== item.filePath && fs.existsSync(item.rawFilePath)) try { fs.unlinkSync(item.rawFilePath); } catch(e){}
       if (item.convertedPdfPath && fs.existsSync(item.convertedPdfPath)) try { fs.unlinkSync(item.convertedPdfPath); } catch(e){}
+      if (item.verifiedTempPath && fs.existsSync(item.verifiedTempPath)) try { fs.unlinkSync(item.verifiedTempPath); } catch(e){}
       if (item.backFilePath && fs.existsSync(item.backFilePath)) try { fs.unlinkSync(item.backFilePath); } catch(e){}
     }
     await Promise.all(markPromises);

@@ -15,6 +15,25 @@ const db = require('./db');
 const tracker = require('./printer-tracker');
 const combiner = require('./print-batch-combiner');
 const idDetector = require('./id-card-detector');
+const sigVerifier = require('./pdf-signature-verifier');
+
+async function prepareVerifiedPdfPathServer(pdfPath, prefixTag) {
+  const safeTag = String(prefixTag || 'job').replace(/[^a-zA-Z0-9_-]/g, '');
+  const destPath = path.join(__dirname, 'uploads', `sigverified_${safeTag}_${Date.now()}.pdf`);
+  try {
+    const res = await sigVerifier.createVerifiedPrintablePdf(pdfPath, destPath);
+    if (res && res.signed) {
+      console.log(`[SIG-VERIFY] ${safeTag} signed=${res.signed} verified=${res.verified} reason=${res.reason || ''} signer=${res.signerName || ''} cleanedWidgets=${res.modifiedCount || 0}`);
+    }
+    if (res && res.verified && res.modifiedVisual && res.printablePath && res.printablePath !== pdfPath) {
+      return { path: res.printablePath, tempVerifiedPath: res.printablePath, verification: res };
+    }
+    return { path: pdfPath, tempVerifiedPath: null, verification: res };
+  } catch (e) {
+    console.error(`[SIG-VERIFY] Warning for ${safeTag}:`, e.message);
+    return { path: pdfPath, tempVerifiedPath: null, verification: null };
+  }
+}
 
 const SUMATRA = path.join(__dirname, 'node_modules', 'pdf-to-printer', 'dist', 'SumatraPDF-3.4.6-32.exe');
 
@@ -1002,7 +1021,28 @@ app.post('/api/upload', (req, res) => {
           }
         }
 
-        fileSheets.push({ file, pages, effectivePages, sheets, fileSingleCopyPrice });
+        let signatureInfo = null;
+        if (ext === '.pdf') {
+          try {
+            const sRes = await sigVerifier.verifyPdfSignatures(file.path);
+            if (sRes && sRes.signed) {
+              signatureInfo = {
+                signed: true,
+                verified: !!sRes.verified,
+                reason: sRes.reason || '',
+                signerName: sRes.signerName || '',
+                organization: sRes.organization || '',
+                issuerName: sRes.issuerName || '',
+                signedAt: sRes.signedAt || ''
+              };
+              console.log(`[SIG-VERIFY] Upload "${file.originalname}" signed=true verified=${signatureInfo.verified} reason=${signatureInfo.reason} signer="${signatureInfo.signerName}"`);
+            }
+          } catch (sigErr) {
+            console.error('[SIG-VERIFY] Upload check error:', sigErr.message);
+          }
+        }
+
+        fileSheets.push({ file, pages, effectivePages, sheets, fileSingleCopyPrice, signatureInfo });
         totalSheets += sheets;
         totalPdfPages += effectivePages;
       }
@@ -1032,7 +1072,7 @@ app.post('/api/upload', (req, res) => {
       // Distribute price to each file
       let totalDistributedPrice = 0;
       for (let i = 0; i < fileSheets.length; i++) {
-        const { file, pages, effectivePages, sheets, fileSingleCopyPrice } = fileSheets[i];
+        const { file, pages, effectivePages, sheets, fileSingleCopyPrice, signatureInfo } = fileSheets[i];
         const id = uuidv4();
 
         let price;
@@ -1071,7 +1111,8 @@ app.post('/api/upload', (req, res) => {
           effectivePages,
           priceBeforeDiscount: filePriceBeforeDiscount,
           discountAmount: fileDiscountAmount,
-          pricingType: (!isColor && totalSheetsWithCopies > 20) ? 'bulk' : 'standard'
+          pricingType: (!isColor && totalSheetsWithCopies > 20) ? 'bulk' : 'standard',
+          signatureInfo: signatureInfo || null
         });
         totalPrice += price;
       }
@@ -1120,6 +1161,47 @@ app.post('/api/detect-id-card', uploadDetectMem.single('file'), async (req, res)
     console.error('[ID-DETECT] error:', err.message);
     res.json({ detected: false, reason: 'detector_error' });
   }
+});
+
+// Verify digitally signed PDF against CCA India trust roots and optionally return clean green-tick preview PDF
+const sigPreviewUploadMw = uploadDetectMem.single('file');
+app.post('/api/verify-pdf-signature', (req, res) => {
+  sigPreviewUploadMw(req, res, async function (err) {
+    if (err) {
+      return res.json({ signed: false, verified: false, reason: err.code === 'LIMIT_FILE_SIZE' ? 'TOO_LARGE_FOR_PREVIEW' : 'UPLOAD_ERROR' });
+    }
+    const t0 = Date.now();
+    try {
+      const file = req.file;
+      if (!file || !file.buffer || file.buffer.length === 0) {
+        return res.json({ signed: false, verified: false, reason: 'NO_FILE' });
+      }
+      if (!sigVerifier.hasPdfSignatureTokens(file.buffer)) {
+        return res.json({ signed: false, verified: false });
+      }
+      const includePreview = String((req.query && req.query.preview) || (req.body && req.body.preview) || '1') === '1';
+      let result;
+      let cleanedPdfBase64 = null;
+      if (includePreview && file.buffer.length <= 12 * 1024 * 1024) {
+        const vRes = await sigVerifier.createVerifiedPrintablePdfBuffer(file.buffer);
+        const { buffer, ...meta } = vRes;
+        result = meta;
+        if (meta.verified && meta.modifiedVisual && buffer) {
+          cleanedPdfBase64 = buffer.toString('base64');
+        }
+      } else {
+        result = await sigVerifier.verifyPdfSignatures(file.buffer);
+      }
+      console.log(`[SIG-VERIFY] API file="${file.originalname || ''}" signed=${result.signed} verified=${result.verified} reason=${result.reason || '-'} signer="${result.signerName || ''}" mod=${!!result.modifiedVisual} (${Date.now() - t0}ms)`);
+      res.json({
+        ...result,
+        cleanedPdfBase64
+      });
+    } catch (verifyErr) {
+      console.error('[SIG-VERIFY] API error:', verifyErr.message);
+      res.json({ signed: false, verified: false, reason: 'VERIFY_ERROR' });
+    }
+  });
 });
 
 app.get('/api/orders/:id', (req, res) => {
@@ -1795,7 +1877,14 @@ async function printFile(filePath, fileName, printer, printType, printSide, page
     const cleanRange = sanitizePageRange(pageRange);
     if (cleanRange && cleanRange !== 'all') opts.pages = cleanRange;
     console.log(`[PRINT] File: ${fileName} | Type: ${printType} | Side: ${printSide} | Pages: ${cleanRange} | Copies: ${copyNum} | Orientation: ${orient}`);
-    await printPdfSilent(filePath, opts);
+    const sigPrep = await prepareVerifiedPdfPathServer(filePath, fileName);
+    try {
+      await printPdfSilent(sigPrep.path, opts);
+    } finally {
+      if (sigPrep.tempVerifiedPath && fs.existsSync(sigPrep.tempVerifiedPath)) {
+        try { fs.unlinkSync(sigPrep.tempVerifiedPath); } catch (e) {}
+      }
+    }
   } else if (isImage) {
     const imgParams = { filePath, printerName: printer, copies: copyNum, orientation: orient };
     await runPsScript(path.join(__dirname, 'print-image.ps1'), imgParams);
@@ -1868,13 +1957,22 @@ app.post('/api/admin/orders/:id/accept', async (req, res) => {
           // COMBINE MULTI-FILE ORDER INTO A SINGLE CONTINUOUS PRINT JOB!
           groupOrders.forEach(o => tracker.markOrderPrinted(o.id));
           const itemsToCombine = [];
+          const tempVerifiedFiles = [];
           for (const bOrder of groupOrders) {
             let itemPath = path.join(__dirname, 'uploads', bOrder.file_path);
             let backPath = bOrder.back_file_path ? path.join(__dirname, 'uploads', bOrder.back_file_path) : '';
+            const itemExt = path.extname(bOrder.file_name).toLowerCase();
+            if (itemExt === '.pdf') {
+              const sPrep = await prepareVerifiedPdfPathServer(itemPath, bOrder.id);
+              if (sPrep.tempVerifiedPath) {
+                itemPath = sPrep.path;
+                tempVerifiedFiles.push(sPrep.tempVerifiedPath);
+              }
+            }
             itemsToCombine.push({
               filePath: itemPath,
               fileName: bOrder.file_name,
-              ext: path.extname(bOrder.file_name).toLowerCase(),
+              ext: itemExt,
               isIdCopy: !!bOrder.is_id_copy,
               runIdCombine: !!bOrder.is_id_copy,
               backFilePath: backPath,
@@ -1888,6 +1986,11 @@ app.post('/api/admin/orders/:id/accept', async (req, res) => {
           const mergedPdfPath = path.join(__dirname, 'uploads', `merged_batch_${Date.now()}_${uuidv4().substring(0, 8)}.pdf`);
 
           await combiner.combineBatchFilesToPdf(itemsToCombine, mergedPdfPath, { isDuplex });
+          for (const tvf of tempVerifiedFiles) {
+            if (fs.existsSync(tvf)) {
+              try { fs.unlinkSync(tvf); } catch (e) {}
+            }
+          }
           const copyNum = Math.max(1, parseInt(firstOrder.copies) || 1);
           const orient = (firstOrder.orientation || 'portrait').toLowerCase();
 
