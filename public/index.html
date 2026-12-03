@@ -6362,7 +6362,7 @@
         var elapsedSec = Math.max(0, _cdTotalSec - _cdRemainingSec);
         var pct = isFinishing ? 99 : (_cdTotalSec > 0 ? Math.min(98, Math.max(5, Math.round((elapsedSec / _cdTotalSec) * 100))) : 50);
         var timeStr = formatTimeMinSec(_cdRemainingSec);
-        var warmupTargetSec = _cdInfo.warmupSec || ((_cdInfo.totalPdfPages && _cdInfo.totalPdfPages >= 5) ? 8.0 : 10.0);
+        var warmupTargetSec = _cdInfo.warmupSec || ((_cdInfo.totalPdfPages && _cdInfo.totalPdfPages >= 5) ? 8.5 : 10.0);
         var startupRemaining = Math.max(0, (warmupTargetSec - elapsedSec)).toFixed(1);
         var subText = isFinishing
           ? 'Finishing up prints... Almost ready!'
@@ -6846,7 +6846,7 @@
           totalPdfPages: totalPdfPages,
           totalSheets: totalSheets,
           printerPpm: printerPpm,
-          warmupSec: firstOrder.printer_warmup_sec || ((firstOrder.print_type === 'color') ? (isAnyDuplex ? 15.0 : 14.0) : (isKonica ? 6.5 : (totalPdfPages >= 5 ? 8.0 : 10.0))),
+          warmupSec: firstOrder.printer_warmup_sec || ((firstOrder.print_type === 'color') ? (isAnyDuplex ? 15.0 : 14.0) : (isKonica ? 6.5 : (totalPdfPages >= 5 ? 8.5 : 10.0))),
           isDuplex: isAnyDuplex,
           printerName: printerName,
           actualPrinted: actualPrinted,

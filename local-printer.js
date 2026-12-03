@@ -297,9 +297,9 @@ function getPrinterTimingInfo(printerName, printType, isDuplex, pageCount) {
       isBw: true
     };
   }
-  // Kyocera ECOSYS MA4000x: 8s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
+  // Kyocera ECOSYS MA4000x: 8.5s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
   var pages = Math.max(1, parseInt(pageCount, 10) || 1);
-  var warmupSec = (pages >= 5) ? 8.0 : 10.0;
+  var warmupSec = (pages >= 5) ? 8.5 : 10.0;
   return {
     name: BW_PRINTER_DEFAULT,
     displayName: 'Kyocera ECOSYS MA4000x',
@@ -493,7 +493,14 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
 
     console.log(logPrefix + ' Printed:', order.file_name, 'to', resolvedPrinter);
     tracker.markOrderPrinted(order.id);
-    try { await fetchJson(RENDER_URL + '/api/orders/' + order.id + '/mark-printed').catch(function(){}); } catch(e){}
+    for (var mr = 0; mr < 3; mr++) {
+      try {
+        await fetchJson(RENDER_URL + '/api/orders/' + order.id + '/mark-printed');
+        break;
+      } catch (mrErr) {
+        if (mr < 2) await sleep(500);
+      }
+    }
 
     try {
       if (rawDownloadedFile && fs.existsSync(rawDownloadedFile)) { fs.unlinkSync(rawDownloadedFile); }
@@ -627,17 +634,28 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
       }
     }
 
-    // Mark all orders in batch as printed
+    // Mark all orders in batch as printed together cleanly with retry so kiosk never stalls mid-batch
+    var markPromises = [];
     for (var item of downloadedItems) {
       var o = item.order;
       console.log(logPrefix + ' Printed batch item:', o.file_name, 'to', resolvedPrinter);
       tracker.markOrderPrinted(o.id);
-      fetchJson(RENDER_URL + '/api/orders/' + o.id + '/mark-printed').catch(function(){});
+      markPromises.push((async function(ordId) {
+        for (var rTry = 0; rTry < 3; rTry++) {
+          try {
+            await fetchJson(RENDER_URL + '/api/orders/' + ordId + '/mark-printed');
+            return;
+          } catch (mErr) {
+            if (rTry < 2) await sleep(450);
+          }
+        }
+      })(o.id));
       if (item.filePath && fs.existsSync(item.filePath)) try { fs.unlinkSync(item.filePath); } catch(e){}
       if (item.rawFilePath && item.rawFilePath !== item.filePath && fs.existsSync(item.rawFilePath)) try { fs.unlinkSync(item.rawFilePath); } catch(e){}
       if (item.convertedPdfPath && fs.existsSync(item.convertedPdfPath)) try { fs.unlinkSync(item.convertedPdfPath); } catch(e){}
       if (item.backFilePath && fs.existsSync(item.backFilePath)) try { fs.unlinkSync(item.backFilePath); } catch(e){}
     }
+    await Promise.all(markPromises);
     if (mergedBatchPath && fs.existsSync(mergedBatchPath)) try { fs.unlinkSync(mergedBatchPath); } catch(e){}
     console.log(logPrefix + ' Customer batch ' + currentBatchId + ' (' + batchFiles.length + ' files) successfully printed in 1 job!');
   } catch (e) {

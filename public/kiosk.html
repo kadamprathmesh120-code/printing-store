@@ -2443,13 +2443,32 @@
     }
 
     // -------------------------------------------------------------
-    // CUSTOM PICKUP MP3 AUDIO MANAGER (Strictly plays /pickup.mp3)
+    // CUSTOM PICKUP MP3 AUDIO MANAGER (Strictly plays /pickup.mp3 ONCE)
     // -------------------------------------------------------------
     let kioskAudioUnlocked = false;
     let kioskAudioContext = null;
     let pickupAudioBuffer = null;
     let pickupBufferLoading = false;
     let pickupPendingPlay = false;
+    let lastPickupPlayAt = 0;
+    let lastUnlockAttemptAt = 0;
+    let activeAudioPlaying = false;
+
+    function updateSoundButtonUi(unlocked) {
+      const btn = document.getElementById('kioskSoundBtn');
+      if (!btn) return;
+      if (unlocked) {
+        btn.innerHTML = '🔊 Sound ON';
+        btn.style.borderColor = '#e2e8f0';
+        btn.style.color = '#334155';
+        btn.style.background = '#ffffff';
+      } else {
+        btn.innerHTML = '🔇 Tap for Sound';
+        btn.style.borderColor = '#f59e0b';
+        btn.style.color = '#92400e';
+        btn.style.background = '#fffbeb';
+      }
+    }
 
     function getKioskAudioContext() {
       if (!kioskAudioContext) {
@@ -2489,48 +2508,129 @@
     }
 
     function unlockKioskAudio() {
+      const nowMs = Date.now();
+      if ((nowMs - lastUnlockAttemptAt) < 250) return; // coalesce pointerdown + click burst
+      lastUnlockAttemptAt = nowMs;
+
       preloadPickupAudioBuffer();
       const ctx = getKioskAudioContext();
       if (ctx && ctx.state === 'suspended') {
-        ctx.resume().catch(() => { });
+        ctx.resume().then(() => {
+          kioskAudioUnlocked = true;
+          updateSoundButtonUi(true);
+          if (pickupPendingPlay) {
+            pickupPendingPlay = false;
+            lastPickupPlayAt = 0;
+            playPickupAudio();
+          }
+        }).catch(() => { });
+      } else if (ctx && ctx.state === 'running') {
+        kioskAudioUnlocked = true;
+        updateSoundButtonUi(true);
       }
 
-      try {
-        const audio = document.getElementById('pickupAudio');
-        if (audio) {
-          audio.volume = 1.0;
-          const p = audio.play();
-          if (p && typeof p.then === 'function') {
-            p.then(() => {
-              audio.pause();
-              audio.currentTime = 0;
-            }).catch(() => { });
+      // Only prime HTML5 <audio> if we aren't actively playing a real announcement
+      if (!activeAudioPlaying) {
+        try {
+          const audio = document.getElementById('pickupAudio');
+          if (audio && audio.paused) {
+            audio.volume = 0.01;
+            const p = audio.play();
+            if (p && typeof p.then === 'function') {
+              p.then(() => {
+                if (!activeAudioPlaying) {
+                  audio.pause();
+                  audio.currentTime = 0;
+                }
+                audio.volume = 1.0;
+                kioskAudioUnlocked = true;
+                updateSoundButtonUi(true);
+                if (pickupPendingPlay) {
+                  pickupPendingPlay = false;
+                  lastPickupPlayAt = 0;
+                  playPickupAudio();
+                }
+              }).catch(() => { });
+            }
           }
-        }
-      } catch (e) { }
+        } catch (e) { }
+      }
 
-      if (pickupPendingPlay) {
+      if (pickupPendingPlay && kioskAudioUnlocked) {
         pickupPendingPlay = false;
         lastPickupPlayAt = 0;
         playPickupAudio();
       }
-
-      kioskAudioUnlocked = true;
-      const btn = document.getElementById('kioskSoundBtn');
-      if (btn) btn.innerHTML = '🔊 Sound ON';
     }
 
     document.addEventListener('click', unlockKioskAudio, { passive: true });
-    document.addEventListener('touchstart', unlockKioskAudio, { passive: true });
     document.addEventListener('pointerdown', unlockKioskAudio, { passive: true });
     document.addEventListener('keydown', unlockKioskAudio, { passive: true });
 
-    let lastPickupPlayAt = 0;
-
     function testOrUnlockSound() {
+      lastUnlockAttemptAt = 0;
+      pickupPendingPlay = false;
       unlockKioskAudio();
       lastPickupPlayAt = 0;
       playPickupAudio();
+    }
+
+    function playViaHtml5Audio() {
+      try {
+        const audio = document.getElementById('pickupAudio');
+        if (!audio) return false;
+        audio.pause();
+        audio.currentTime = 0;
+        audio.volume = 1.0;
+        activeAudioPlaying = true;
+        audio.onended = () => { activeAudioPlaying = false; };
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise.then(() => {
+            pickupPendingPlay = false;
+            kioskAudioUnlocked = true;
+            updateSoundButtonUi(true);
+          }).catch(() => {
+            activeAudioPlaying = false;
+            pickupPendingPlay = true;
+            lastPickupPlayAt = 0;
+            updateSoundButtonUi(false);
+          });
+        }
+        return true;
+      } catch (e) {
+        activeAudioPlaying = false;
+        pickupPendingPlay = true;
+        lastPickupPlayAt = 0;
+        updateSoundButtonUi(false);
+        return false;
+      }
+    }
+
+    function playViaWebAudio(ctx) {
+      if (!ctx || !pickupAudioBuffer || ctx.state !== 'running') return false;
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = pickupAudioBuffer;
+        const gain = ctx.createGain ? ctx.createGain() : null;
+        if (gain) {
+          gain.gain.setValueAtTime(1.0, ctx.currentTime);
+          src.connect(gain);
+          gain.connect(ctx.destination);
+        } else {
+          src.connect(ctx.destination);
+        }
+        activeAudioPlaying = true;
+        src.onended = () => { activeAudioPlaying = false; };
+        src.start(0);
+        pickupPendingPlay = false;
+        kioskAudioUnlocked = true;
+        updateSoundButtonUi(true);
+        return true;
+      } catch (e) {
+        activeAudioPlaying = false;
+        return false;
+      }
     }
 
     function playPickupAudio() {
@@ -2538,59 +2638,41 @@
       if ((nowTs - lastPickupPlayAt) < 1800) return;
       lastPickupPlayAt = nowTs;
 
-      let played = false;
+      const ctx = getKioskAudioContext();
+      // 1. Only use Web Audio synchronously if Context is genuinely RUNNING
+      if (playViaWebAudio(ctx)) return;
 
-      try {
-        const ctx = getKioskAudioContext();
-        if (ctx && pickupAudioBuffer) {
-          if (ctx.state === 'suspended') ctx.resume().catch(() => { });
-          const src = ctx.createBufferSource();
-          src.buffer = pickupAudioBuffer;
-          const gain = ctx.createGain ? ctx.createGain() : null;
-          if (gain) {
-            gain.gain.setValueAtTime(1.0, ctx.currentTime);
-            src.connect(gain);
-            gain.connect(ctx.destination);
-          } else {
-            src.connect(ctx.destination);
-          }
-          src.start(0);
-          played = true;
-          pickupPendingPlay = false;
-        }
-      } catch (e) { }
-
-      if (!played) {
-        try {
-          const audio = document.getElementById('pickupAudio');
-          if (audio) {
-            audio.currentTime = 0;
-            audio.volume = 1.0;
-            const playPromise = audio.play();
-            if (playPromise && typeof playPromise.then === 'function') {
-              playPromise.then(() => {
-                pickupPendingPlay = false;
-              }).catch(() => {
-                pickupPendingPlay = true;
-                lastPickupPlayAt = 0;
-              });
+      // 2. If suspended, try HTML5 <audio> directly; if blocked, flag pending immediately so next gesture replays
+      if (!playViaHtml5Audio()) {
+        pickupPendingPlay = true;
+        lastPickupPlayAt = 0;
+        updateSoundButtonUi(false);
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().then(() => {
+            if (!activeAudioPlaying && playViaWebAudio(ctx)) {
+              lastPickupPlayAt = Date.now();
             }
-          }
-        } catch (e) {
-          pickupPendingPlay = true;
-          lastPickupPlayAt = 0;
+          }).catch(() => { });
         }
       }
     }
 
-    try { preloadPickupAudioBuffer(); } catch (e) { }
+    try {
+      preloadPickupAudioBuffer();
+      const initCtx = getKioskAudioContext();
+      updateSoundButtonUi(Boolean(initCtx && initCtx.state === 'running'));
+    } catch (e) { }
 
     // -------------------------------------------------------------
     // STATE POLLING & SYNC
     // -------------------------------------------------------------
     let currentActiveId = null;
     let currentActiveBatchId = null;
+    let currentActiveBatchKey = null;
     let currentActiveName = '';
+    let postWarmupStartedAt = 0;
+    let postWarmupEstSec = 12;
+    let isFetchingKiosk = false;
     let isHoldingCompletion = false;
     let completionCountdown = 15;
     let completionInterval = null;
@@ -3175,9 +3257,10 @@
         if (elapsedMs < minIntervalMs) return;
         const dt = Math.min(elapsedMs / 1000, 0.06);
         lastFrameTime = now;
+        const renderStartMs = performance.now();
 
         if (needsResize) syncSize();
-        state.phaseClock += dt;
+        state.phaseClock = (state.phaseClock + dt) % 3600;
         const t = state.phaseClock;
 
         // 1. Gentle smartphone & printer motion
@@ -3289,6 +3372,20 @@
           : (stackVisibleCount > 0 ? 0.22 : 0.0);
 
         renderer.render(scene, camera);
+
+        // Guard against sluggish software WebGL stalling UI timers on low-end kiosk hardware
+        const frameRenderMs = performance.now() - renderStartMs;
+        if (frameRenderMs > 95) {
+          state.slowFrames = (state.slowFrames || 0) + 1;
+          if (state.slowFrames >= 12) {
+            webglOk = false;
+            if (rafId) cancelAnimationFrame(rafId);
+            const st = stageEl();
+            if (st) st.classList.add('webgl-fallback');
+          }
+        } else {
+          state.slowFrames = 0;
+        }
       }
 
       function setState(next) {
@@ -3384,9 +3481,38 @@
       });
     }
 
+    function collectCompletedFromData(data) {
+      if (!data || !Array.isArray(data.recentlyCompleted)) return;
+      data.recentlyCompleted.forEach(ord => {
+        const batchKey = ord.batch_id || ord.id;
+        const alreadyAnnounced = announcedOrderIds.has(ord.id) || (batchKey && announcedOrderIds.has(batchKey));
+        if (!alreadyAnnounced) {
+          announcedOrderIds.add(ord.id);
+          if (batchKey) announcedOrderIds.add(batchKey);
+          if (!isFirstKioskLoad) {
+            const nextCustomer = data.activeJob
+              ? (data.activeJob.customerName || 'Customer')
+              : (data.queue && data.queue[0] ? (data.queue[0].customerName || 'Customer') : null);
+            if (!isHoldingCompletion) {
+              triggerCompletion(ord.customer_name || 'Customer', nextCustomer, data);
+            } else {
+              const alreadyQueued = pendingCompletionQueue.some(q => (q.batch_id || q.id) === batchKey || q.id === ord.id);
+              if (!alreadyQueued) pendingCompletionQueue.push(ord);
+            }
+          }
+        }
+      });
+      isFirstKioskLoad = false;
+    }
+
     async function fetchKioskState() {
+      if (isFetchingKiosk) return;
+      isFetchingKiosk = true;
+      const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
       try {
-        const res = await fetch('/api/kiosk/status');
+        const res = await fetch('/api/kiosk/status', ctrl ? { signal: ctrl.signal } : undefined);
+        if (timeoutId) clearTimeout(timeoutId);
         if (!res.ok) {
           kioskFetchErrors++;
           if (kioskFetchErrors >= 2 || !latestCachedData) {
@@ -3399,17 +3525,22 @@
         latestCachedData = data;
 
         if (isHoldingCompletion) {
+          // Track new completions even during active 10s/15s collect countdown so fast jobs never miss Collect!
+          collectCompletedFromData(data);
           updateBackgroundQueue(data);
           return;
         }
 
         applyKioskState(data);
       } catch (err) {
+        if (timeoutId) clearTimeout(timeoutId);
         kioskFetchErrors++;
         console.warn('Poll warning:', err.message);
         if (kioskFetchErrors >= 2 || !latestCachedData) {
           applyBackendOfflineState('Unable to reach print server');
         }
+      } finally {
+        isFetchingKiosk = false;
       }
     }
 
@@ -3510,40 +3641,21 @@
         : (isBwOnline ? 'Online' : 'Offline');
       updateStatusOrb(document.getElementById('topStatusOrb'), isBwOnline ? 'online' : 'offline');
 
-      // Check recentlyCompleted (deduplicated by batch_id || id so multi-file orders never announce twice)
-      if (Array.isArray(data.recentlyCompleted)) {
-        data.recentlyCompleted.forEach(ord => {
-          const batchKey = ord.batch_id || ord.id;
-          const alreadyAnnounced = announcedOrderIds.has(ord.id) || (batchKey && announcedOrderIds.has(batchKey));
-          if (!alreadyAnnounced) {
-            announcedOrderIds.add(ord.id);
-            if (batchKey) announcedOrderIds.add(batchKey);
-            if (!isFirstKioskLoad) {
-              const nextCustomer = data.activeJob
-                ? (data.activeJob.customerName || 'Customer')
-                : (data.queue && data.queue[0] ? (data.queue[0].customerName || 'Customer') : null);
-              if (!isHoldingCompletion) {
-                triggerCompletion(ord.customer_name || 'Customer', nextCustomer, data);
-              } else {
-                const alreadyQueued = pendingCompletionQueue.some(q => (q.batch_id || q.id) === batchKey || q.id === ord.id);
-                if (!alreadyQueued) pendingCompletionQueue.push(ord);
-              }
-            }
-          }
-        });
-        isFirstKioskLoad = false;
-      }
+      // 2. Check recentlyCompleted (batch-deduplicated + completion-ordered by backend)
+      collectCompletedFromData(data);
 
-      // 3. Detect Job Completion when activeJob clears before recentlyCompleted poll arrives
-      if (currentActiveId && (!data.activeJob || data.activeJob.id !== currentActiveId)) {
+      // 3. Detect Job Completion ONLY when entire customer batch clears/changes
+      const nextBatchKey = data.activeJob ? (data.activeJob.batchId || data.activeJob.id) : null;
+      if (currentActiveBatchKey && nextBatchKey !== currentActiveBatchKey) {
         const finishedName = currentActiveName;
         const finishedId = currentActiveId;
-        const finishedBatch = currentActiveBatchId;
+        const finishedBatch = currentActiveBatchId || currentActiveBatchKey;
         const nextName = data.activeJob ? (data.activeJob.customerName || 'Customer') : (data.queue && data.queue[0] ? data.queue[0].customerName : null);
-        announcedOrderIds.add(finishedId);
+        if (finishedId) announcedOrderIds.add(finishedId);
         if (finishedBatch) announcedOrderIds.add(finishedBatch);
         currentActiveId = data.activeJob ? data.activeJob.id : null;
         currentActiveBatchId = data.activeJob ? (data.activeJob.batchId || null) : null;
+        currentActiveBatchKey = nextBatchKey;
         currentActiveName = data.activeJob ? (data.activeJob.customerName || 'Customer') : '';
         if (!isHoldingCompletion) {
           triggerCompletion(finishedName, nextName, data);
@@ -3642,11 +3754,14 @@
           splitThirdText.textContent = data.activeJob.printerName || (data.activeJob.printType === 'color' && colorInfo.name ? colorInfo.name : bwName);
         }
 
-        if (currentActiveId !== data.activeJob.id) {
+        const activeBatchKey = data.activeJob.batchId || data.activeJob.id;
+        if (currentActiveBatchKey !== activeBatchKey) {
           const cameFromPending = Boolean(data.activeJob.id && lastPendingIds.has(data.activeJob.id));
           currentActiveId = data.activeJob.id;
           currentActiveBatchId = data.activeJob.batchId || null;
+          currentActiveBatchKey = activeBatchKey;
           currentActiveName = data.activeJob.customerName || 'Customer';
+          postWarmupStartedAt = 0;
           if (cameFromPending || !isFirstKioskLoad) {
             paymentSuccessUntil = Date.now() + 2200;
             clearTimeout(paymentSuccessTimer);
@@ -3659,10 +3774,19 @@
           }
           const printSec = Math.max(3, parseInt(data.activeJob.remainingPrintSec, 10) || 12);
           const totalPages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 1;
-          const warmupSec = data.activeJob.warmupSec || (totalPages >= 5 ? 8.0 : 10.0);
+          const warmupSec = data.activeJob.warmupSec || (totalPages >= 5 ? 8.5 : 10.0);
+          postWarmupEstSec = Math.max(3, printSec);
           triggerStartup(printSec, data.activeJob.printerName, warmupSec);
         } else if (!isStartupRunning) {
-          const pct = Math.max(5, Math.min(100, data.activeJob.percent || 5));
+          currentActiveId = data.activeJob.id;
+          const rawPct = Number(data.activeJob.percent || 0);
+          let pct = rawPct;
+          if (rawPct <= 0 && postWarmupStartedAt > 0) {
+            const elapsedSec = (Date.now() - postWarmupStartedAt) / 1000;
+            pct = Math.min(92, Math.max(10, Math.round(10 + (elapsedSec / Math.max(3, postWarmupEstSec)) * 82)));
+          } else {
+            pct = Math.max(5, Math.min(100, rawPct || 5));
+          }
           const barEl = document.getElementById('progressBarFill');
           if (barEl) {
             barEl.classList.remove('shimmer');
@@ -3680,13 +3804,19 @@
           }
           const progLbl = document.getElementById('progressLabel');
           if (progLbl) progLbl.textContent = 'Printing Progress';
+        } else {
+          currentActiveId = data.activeJob.id;
         }
 
         const isPayConfirmBurst = Date.now() < paymentSuccessUntil;
+        const reportedPct = Number(data.activeJob.percent || 0);
+        const est3DPct = (reportedPct <= 0 && !isStartupRunning && postWarmupStartedAt > 0)
+          ? Math.min(92, Math.max(10, Math.round(10 + ((Date.now() - postWarmupStartedAt) / 1000 / Math.max(3, postWarmupEstSec)) * 82)))
+          : reportedPct;
         Kiosk3DEngine.setState({
           mode: isPayConfirmBurst ? 'payment_success' : 'now_printing',
           warmupActive: isStartupRunning,
-          percent: Math.max(0, Math.min(100, Number(data.activeJob.percent) || 0)),
+          percent: Math.max(0, Math.min(100, est3DPct)),
           pagesPrinted: Number(data.activeJob.pagesPrinted || 0),
           totalPages: Number(data.activeJob.totalPages || pages || 0),
           pendingCount: pendingList.length,
@@ -3701,7 +3831,9 @@
       } else {
         currentActiveId = null;
         currentActiveBatchId = null;
+        currentActiveBatchKey = null;
         currentActiveName = '';
+        postWarmupStartedAt = 0;
         paymentSuccessUntil = 0;
         clearTimeout(paymentSuccessTimer);
         clearInterval(countdownTimer);
@@ -4162,6 +4294,7 @@
         } else {
           clearInterval(startupInterval);
           isStartupRunning = false;
+          postWarmupStartedAt = Date.now();
           paymentSuccessUntil = 0;
           clearTimeout(paymentSuccessTimer);
           if (banner) banner.style.display = 'none';
@@ -4177,6 +4310,7 @@
 
           const rawSec = parseInt(printDurationSec, 10) || 12;
           localSeconds = Math.max(2, Math.round(rawSec > targetSec ? (rawSec - targetSec) : rawSec));
+          postWarmupEstSec = localSeconds;
           startCountdown();
         }
       }, 500);
@@ -4186,7 +4320,7 @@
       clearInterval(countdownTimer);
       updateTimerBadge();
       countdownTimer = setInterval(() => {
-        if (localSeconds > 1) {
+        if (localSeconds > 0) {
           localSeconds--;
           updateTimerBadge();
         }
@@ -4195,7 +4329,9 @@
 
     function updateTimerBadge() {
       const badge = document.getElementById('timerTextBadge');
-      if (badge && !isStartupRunning) badge.textContent = `${localSeconds}s Left`;
+      if (badge && !isStartupRunning) {
+        badge.textContent = (localSeconds > 0) ? `${localSeconds}s Left` : 'Finishing Up…';
+      }
     }
 
     function showCelebrationToast() {

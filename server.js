@@ -210,9 +210,9 @@ function getPrinterTimingInfo(printerName, printType, isDuplex, pageCount) {
       isBw: true
     };
   }
-  // Kyocera ECOSYS MA4000x: 8s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
+  // Kyocera ECOSYS MA4000x: 8.5s warmup for 5+ pages, 10s warmup for small orders (< 5 pages)
   const pages = Math.max(1, parseInt(pageCount, 10) || 1);
-  const warmupSec = (pages >= 5) ? 8.0 : 10.0;
+  const warmupSec = (pages >= 5) ? 8.5 : 10.0;
   return {
     name: 'Kyocera ECOSYS MA4000x KX',
     displayName: 'Kyocera ECOSYS MA4000x',
@@ -267,6 +267,33 @@ $first = $act | Select-Object -First 1;
 
 let activePrintingJob = null; // { orderId, startTime, pagesPrinted, totalPages }
 const batchActiveStartTimes = new Map(); // batchId -> timestamp ms
+const recentCompletedBatches = []; // ordered newest-completed first for reliable kiosk pickup announcements
+
+function recordCompletedBatchIfDone(order) {
+  if (!order) return;
+  try {
+    const bId = order.batch_id;
+    if (bId) {
+      const rem = db.prepare(`SELECT COUNT(*) AS cnt FROM orders WHERE batch_id = ? AND (is_printed = 0 OR is_printed IS NULL)`).get(bId);
+      if (rem && rem.cnt > 0) return; // Wait until all files in this customer batch finish
+    }
+    const batchKey = bId || order.id;
+    const existingIdx = recentCompletedBatches.findIndex(x => (x.batch_id || x.id) === batchKey);
+    if (existingIdx !== -1) recentCompletedBatches.splice(existingIdx, 1);
+    recentCompletedBatches.unshift({
+      id: order.id,
+      batch_id: order.batch_id || null,
+      customer_name: order.customer_name || 'Customer',
+      file_name: order.file_name,
+      print_type: order.print_type,
+      copies: order.copies || 1,
+      created_at: order.created_at,
+      paid_at: order.paid_at,
+      completedAt: Date.now()
+    });
+    if (recentCompletedBatches.length > 10) recentCompletedBatches.length = 10;
+  } catch (e) { }
+}
 
 function enrichOrderForCustomer(order) {
   if (!order) return order;
@@ -514,6 +541,7 @@ async function processServerPrintQueue() {
 
         tracker.markOrderPrinted(currentJob.id);
         db.prepare('UPDATE orders SET is_printed = 1 WHERE id = ?').run(currentJob.id);
+        recordCompletedBatchIfDone(currentJob);
 
         const currentBatchId = currentJob.batch_id || currentJob.id;
         const remaining = db.prepare(`
@@ -1147,6 +1175,7 @@ app.all('/api/orders/:id/mark-printed', (req, res) => {
       batchActiveStartTimes.delete(order.batch_id || order.id);
       tracker.markOrderPrinted(id);
       db.prepare('UPDATE orders SET is_printed = 1 WHERE id = ?').run(id);
+      recordCompletedBatchIfDone(order);
     }
     res.json({ success: true, message: 'Marked printed successfully. Document retained for admin preview.' });
   } catch (err) {
@@ -2363,14 +2392,14 @@ app.get('/api/kiosk/status', async (req, res) => {
         speedText: `${jobPpm} PPM`,
         printerName: getFriendlyName(first.printer_name || machine),
         printerModel: machine,
-        warmupSec: (totalPdfPages >= 5) ? 8.0 : 10.0,
+        warmupSec: (totalPdfPages >= 5) ? 8.5 : 10.0,
         remainingPrintSec: (first.estimated_print_time_sec != null) ? first.estimated_print_time_sec : Math.max(2, Math.round((totalPdfPages / jobPpm) * 60)),
         pagesPrinted: pagesPrinted,
         totalPages: totalPages,
         percent: percent
       };
 
-      const activeWarmup = (totalPdfPages >= 5) ? 8 : 10;
+      const activeWarmup = (totalPdfPages >= 5) ? 8.5 : 10;
       let runningWaitSec = Math.max(3, activeJob.remainingPrintSec || 12) + activeWarmup;
       for (let i = 1; i < distinctBatches.length; i++) {
         const qOrders = batchMap.get(distinctBatches[i]);
@@ -2387,7 +2416,7 @@ app.get('/api/kiosk/status', async (req, res) => {
         const qMachine = isColor ? colorPrinter : bwPrinter;
         const qPpm = qFirst.printer_ppm || (qMachine.toLowerCase().includes('konica') ? (isDuplex ? 15 : 20) : (isDuplex ? 20 : 40));
         const thisJobSec = Math.max(3, Math.round((qPages / qPpm) * 60));
-        const qWarmup = (qPages >= 5) ? 8 : 10;
+        const qWarmup = (qPages >= 5) ? 8.5 : 10;
 
         queue.push({
           batchId: distinctBatches[i],
@@ -2413,12 +2442,22 @@ app.get('/api/kiosk/status', async (req, res) => {
     `).all();
     const completedBatchSeen = new Set();
     const recentlyCompleted = [];
-    for (const cOrd of rawCompleted) {
+    // Prioritize actual completion-order ring buffer (catches older uploaded orders that finish after newer ones)
+    for (const cOrd of recentCompletedBatches) {
       const cKey = cOrd.batch_id || cOrd.id;
       if (completedBatchSeen.has(cKey)) continue;
       completedBatchSeen.add(cKey);
       recentlyCompleted.push(cOrd);
       if (recentlyCompleted.length >= 3) break;
+    }
+    if (recentlyCompleted.length < 3) {
+      for (const cOrd of rawCompleted) {
+        const cKey = cOrd.batch_id || cOrd.id;
+        if (completedBatchSeen.has(cKey)) continue;
+        completedBatchSeen.add(cKey);
+        recentlyCompleted.push(cOrd);
+        if (recentlyCompleted.length >= 3) break;
+      }
     }
 
     // Deduplicated Pending Payment (uploaded, awaiting payment on phone)
