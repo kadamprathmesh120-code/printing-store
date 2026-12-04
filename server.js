@@ -285,6 +285,7 @@ $first = $act | Select-Object -First 1;
 }
 
 let activePrintingJob = null; // { orderId, startTime, pagesPrinted, totalPages }
+let interCustomerHoldUntil = 0; // Pause elapsed countdown during 15s pickup delay between batches
 const batchActiveStartTimes = new Map(); // batchId -> timestamp ms
 const recentCompletedBatches = []; // ordered newest-completed first for reliable kiosk pickup announcements
 
@@ -403,15 +404,20 @@ function enrichOrderForCustomer(order) {
         batchActiveStartTimes.delete(bId);
       }
     }
-    // Track start time of active head batch if not yet tracked
-    if (distinctBatches.length > 0 && !batchActiveStartTimes.has(distinctBatches[0])) {
-      batchActiveStartTimes.set(distinctBatches[0], Date.now());
+    const headBatchId = distinctBatches[0];
+    const headIsActivelyPrinting = Boolean(headBatchId && activePrintingJob && batchOrdersMap.get(headBatchId)?.some(f => f.id === activePrintingJob.orderId));
+    // Track start time of active head batch ONLY after inter-customer 15s hold ends (or printer starts)
+    if (distinctBatches.length > 0) {
+      if (interCustomerHoldUntil > Date.now() && !headIsActivelyPrinting) {
+        batchActiveStartTimes.delete(headBatchId);
+      } else if (!batchActiveStartTimes.has(headBatchId)) {
+        batchActiveStartTimes.set(headBatchId, Date.now());
+      }
     }
 
-    const headBatchId = distinctBatches[0];
     let headElapsedSec = 0;
     if (headBatchId) {
-      if (activePrintingJob && batchOrdersMap.get(headBatchId)?.some(f => f.id === activePrintingJob.orderId)) {
+      if (headIsActivelyPrinting) {
         headElapsedSec = Math.max(0, (Date.now() - activePrintingJob.startTime) / 1000);
       } else if (batchActiveStartTimes.has(headBatchId)) {
         headElapsedSec = Math.max(0, (Date.now() - batchActiveStartTimes.get(headBatchId)) / 1000);
@@ -1232,7 +1238,12 @@ app.get('/api/orders/batch/:id', (req, res) => {
 
 app.all('/api/orders/:id/start-printing', (req, res) => {
   const id = req.params.id;
+  interCustomerHoldUntil = 0;
   activePrintingJob = { orderId: id, startTime: Date.now(), pagesPrinted: 0, totalPages: 0 };
+  try {
+    const ord = db.prepare('SELECT id, batch_id FROM orders WHERE id = ?').get(id);
+    if (ord) batchActiveStartTimes.set(ord.batch_id || ord.id, Date.now());
+  } catch (e) {}
   res.json({ success: true });
 });
 
@@ -1254,10 +1265,21 @@ app.all('/api/orders/:id/mark-printed', (req, res) => {
     }
     const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
     if (order) {
-      batchActiveStartTimes.delete(order.batch_id || order.id);
+      const doneBatchKey = order.batch_id || order.id;
+      batchActiveStartTimes.delete(doneBatchKey);
       tracker.markOrderPrinted(id);
       db.prepare('UPDATE orders SET is_printed = 1 WHERE id = ?').run(id);
       recordCompletedBatchIfDone(order);
+      // If entire customer batch finished and another customer batch is waiting, hold elapsed countdown during 15s tray pickup window
+      const remSame = order.batch_id
+        ? db.prepare(`SELECT COUNT(*) AS cnt FROM orders WHERE batch_id = ? AND (is_printed = 0 OR is_printed IS NULL)`).get(order.batch_id)
+        : { cnt: 0 };
+      if (!remSame || remSame.cnt === 0) {
+        const otherWaiting = db.prepare(`SELECT id FROM orders WHERE status = 'accepted' AND (is_printed = 0 OR is_printed IS NULL) LIMIT 1`).get();
+        if (otherWaiting) {
+          interCustomerHoldUntil = Date.now() + 15000;
+        }
+      }
     }
     res.json({ success: true, message: 'Marked printed successfully. Document retained for admin preview.' });
   } catch (err) {

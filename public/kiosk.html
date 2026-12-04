@@ -174,10 +174,13 @@
     }
 
     @keyframes pulse-glow {
-      0%, 100% {
+
+      0%,
+      100% {
         transform: scale(1);
         opacity: 1;
       }
+
       50% {
         transform: scale(1.22);
         opacity: 0.75;
@@ -306,14 +309,34 @@
     }
 
     @keyframes float3DPill {
-      0%, 100% { transform: perspective(500px) translateY(0) rotateX(0deg); }
-      50% { transform: perspective(500px) translateY(-2px) rotateX(4deg); }
+
+      0%,
+      100% {
+        transform: perspective(500px) translateY(0) rotateX(0deg);
+      }
+
+      50% {
+        transform: perspective(500px) translateY(-2px) rotateX(4deg);
+      }
     }
 
     @keyframes pillGlossSweep {
-      0%, 62% { left: -35%; opacity: 0; }
-      70% { opacity: 1; }
-      92%, 100% { left: 120%; opacity: 0; }
+
+      0%,
+      62% {
+        left: -35%;
+        opacity: 0;
+      }
+
+      70% {
+        opacity: 1;
+      }
+
+      92%,
+      100% {
+        left: 120%;
+        opacity: 0;
+      }
     }
 
     .scan-pill-badge svg {
@@ -349,10 +372,13 @@
     }
 
     @keyframes cornerGlowPulse {
-      0%, 100% {
+
+      0%,
+      100% {
         border-color: #7c3aed;
         filter: drop-shadow(0 0 0 rgba(124, 58, 237, 0));
       }
+
       50% {
         border-color: #a855f7;
         filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.45));
@@ -880,31 +906,39 @@
         padding: 11px 18px;
         gap: 6px;
       }
+
       .kiosk-3d-stage.is-compact {
         height: 72px;
       }
+
       .pill-card-main {
         padding: 7px 14px;
       }
+
       .doc-choices-bar {
         padding-top: 5px;
         gap: 5px;
       }
+
       .choice-pill {
         padding: 2px 8px;
         font-size: 0.72rem;
       }
+
       .status-split-cell {
         padding: 7px 10px;
         gap: 2px;
       }
+
       .giant-countdown-button.pending-mode,
       .giant-countdown-button.printing-mode {
         padding: 8px 20px;
       }
+
       .panel-printing.has-queue .kiosk-3d-stage.is-compact {
         height: 68px;
       }
+
       .panel-printing.has-multi-queue .kiosk-3d-stage {
         display: none !important;
       }
@@ -963,10 +997,29 @@
       flex-shrink: 0;
     }
 
-    .kiosk-3d-state-badge.is-pending { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
-    .kiosk-3d-state-badge.is-success { background: #10b981; color: #ffffff; border-color: #059669; }
-    .kiosk-3d-state-badge.is-printing { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
-    .kiosk-3d-state-badge.is-offline { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+    .kiosk-3d-state-badge.is-pending {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fcd34d;
+    }
+
+    .kiosk-3d-state-badge.is-success {
+      background: #10b981;
+      color: #ffffff;
+      border-color: #059669;
+    }
+
+    .kiosk-3d-state-badge.is-printing {
+      background: #ede9fe;
+      color: #5b21b6;
+      border-color: #c4b5fd;
+    }
+
+    .kiosk-3d-state-badge.is-offline {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
 
     .kiosk-3d-hud-row {
       position: absolute;
@@ -1045,9 +1098,20 @@
     }
 
     @keyframes fallbackPaperOut {
-      0% { transform: translateY(-6px); opacity: 0.2; }
-      55% { transform: translateY(3px); opacity: 1; }
-      100% { transform: translateY(7px); opacity: 0.15; }
+      0% {
+        transform: translateY(-6px);
+        opacity: 0.2;
+      }
+
+      55% {
+        transform: translateY(3px);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(7px);
+        opacity: 0.15;
+      }
     }
 
     .kiosk-3d-stage[data-kiosk-state="now_printing"] .fb-paper-sheet {
@@ -1075,10 +1139,13 @@
     }
 
     @keyframes printer3DFloat {
-      0%, 100% {
+
+      0%,
+      100% {
         transform: rotateX(7deg) rotateY(-9deg) translateY(0px);
         box-shadow: -4px 10px 22px rgba(22, 163, 74, 0.34), 0 3px 0 #15803d, inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
       }
+
       50% {
         transform: rotateX(-5deg) rotateY(9deg) translateY(-3px);
         box-shadow: 4px 14px 26px rgba(22, 163, 74, 0.42), 0 3px 0 #15803d, inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
@@ -1121,14 +1188,19 @@
     }
 
     @keyframes sheetGlide {
-      0%, 15% {
+
+      0%,
+      15% {
         transform: translateY(-2.5px);
         opacity: 0.35;
       }
-      45%, 75% {
+
+      45%,
+      75% {
         transform: translateY(0.5px);
         opacity: 1;
       }
+
       100% {
         transform: translateY(2.5px);
         opacity: 0.25;
@@ -1419,8 +1491,13 @@
     }
 
     @keyframes pendingSlide {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
+      0% {
+        background-position: 200% 0;
+      }
+
+      100% {
+        background-position: -200% 0;
+      }
     }
 
     .bar-fill.pending-waiting {
@@ -1431,8 +1508,13 @@
     }
 
     @keyframes shimmerBar {
-      0% { background-position: -200% 0; }
-      100% { background-position: 200% 0; }
+      0% {
+        background-position: -200% 0;
+      }
+
+      100% {
+        background-position: 200% 0;
+      }
     }
 
     .bar-fill.shimmer {
@@ -1590,14 +1672,19 @@
     }
 
     @keyframes stepBadge3DPulse {
-      0%, 100% {
+
+      0%,
+      100% {
         transform: translateY(0) scale(1);
         box-shadow: none;
       }
-      14%, 26% {
+
+      14%,
+      26% {
         transform: translateY(-2.5px) scale(1.08) rotateX(6deg);
         box-shadow: 0 6px 14px rgba(124, 58, 237, 0.25);
       }
+
       38% {
         transform: translateY(0) scale(1);
         box-shadow: none;
@@ -1782,9 +1869,17 @@
       border-radius: 3px;
     }
 
-    .top-slant-bars span:nth-child(1) { background: #6366f1; }
-    .top-slant-bars span:nth-child(2) { background: #9333ea; }
-    .top-slant-bars span:nth-child(3) { background: #ec4899; }
+    .top-slant-bars span:nth-child(1) {
+      background: #6366f1;
+    }
+
+    .top-slant-bars span:nth-child(2) {
+      background: #9333ea;
+    }
+
+    .top-slant-bars span:nth-child(3) {
+      background: #ec4899;
+    }
 
     /* Finished Celebration Overlay (Lower Deck leaves top 3D Kyocera Tray Visible) */
     .finish-popup {
@@ -1849,18 +1944,32 @@
     }
 
     @keyframes payPulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.45); }
-      50% { box-shadow: 0 0 0 8px rgba(251, 191, 36, 0); }
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.45);
+      }
+
+      50% {
+        box-shadow: 0 0 0 8px rgba(251, 191, 36, 0);
+      }
     }
 
     @keyframes bounceBadge {
-      0% { transform: scale(1); }
-      100% { transform: scale(1.08); }
+      0% {
+        transform: scale(1);
+      }
+
+      100% {
+        transform: scale(1.08);
+      }
     }
 
     /* Mobile Fallback */
     @media (max-width: 900px) {
-      html, body {
+
+      html,
+      body {
         overflow-y: auto;
         height: auto;
       }
@@ -2034,13 +2143,16 @@
           <div id="finishCustomerName"
             style="font-family:var(--font-display);font-size:clamp(1.2rem,1.65vw,1.55rem);font-weight:900;margin:2px 0;text-shadow:0 2px 8px rgba(0,0,0,0.2);">
             Customer Name</div>
-          <p id="finishPopupFile" style="opacity:0.95;margin-bottom:8px;">Please collect your prints from the bottom tray.</p>
+          <p id="finishPopupFile" style="opacity:0.95;margin-bottom:8px;">Please collect your prints from the bottom
+            tray.</p>
 
           <div id="finishCountdownBox"
             style="background:rgba(255,255,255,0.22);border:1.5px solid rgba(255,255,255,0.75);border-radius:16px;padding:7px 22px;display:flex;flex-direction:column;align-items:center;gap:1px;">
-            <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;">Next Print Starts In</div>
+            <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;">Next Print
+              Starts In</div>
             <div id="finishCountdownSec"
-              style="font-family:var(--font-display);font-size:clamp(2.1rem,2.9vw,2.85rem);font-weight:900;line-height:1;">15s</div>
+              style="font-family:var(--font-display);font-size:clamp(2.1rem,2.9vw,2.85rem);font-weight:900;line-height:1;">
+              15s</div>
             <div id="finishNextCustomer" style="font-size:0.84rem;font-weight:700;opacity:0.95;margin-top:2px;">
               Up Next: Customer</div>
           </div>
@@ -2049,8 +2161,11 @@
             style="display:none;background:rgba(255,255,255,0.22);border:2px solid rgba(255,255,255,0.88);border-radius:18px;padding:10px 24px;align-items:center;justify-content:center;gap:12px;box-shadow:0 6px 18px rgba(0,0,0,0.12);">
             <span style="font-size:1.55rem;line-height:1;">✅</span>
             <div style="text-align:left;">
-              <div style="font-family:var(--font-display);font-size:clamp(1.1rem,1.45vw,1.35rem);font-weight:900;letter-spacing:0.4px;line-height:1.1;">ONLY COLLECT • READY IN TRAY</div>
-              <div style="font-size:0.82rem;font-weight:700;opacity:0.94;margin-top:2px;">All orders complete • Printer ready shortly</div>
+              <div
+                style="font-family:var(--font-display);font-size:clamp(1.1rem,1.45vw,1.35rem);font-weight:900;letter-spacing:0.4px;line-height:1.1;">
+                ONLY COLLECT • READY IN TRAY</div>
+              <div style="font-size:0.82rem;font-weight:700;opacity:0.94;margin-top:2px;">All orders complete • Printer
+                ready shortly</div>
             </div>
           </div>
         </div>
@@ -2114,7 +2229,8 @@
                   <path d="M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"></path>
                   <circle cx="17.5" cy="12.5" r="0.9" fill="#bbf7d0" stroke="none"></circle>
                   <g class="printer-sheet-anim">
-                    <rect x="7" y="14" width="10" height="7" rx="1" fill="#ffffff" stroke="#ffffff" stroke-width="1"></rect>
+                    <rect x="7" y="14" width="10" height="7" rx="1" fill="#ffffff" stroke="#ffffff" stroke-width="1">
+                    </rect>
                     <line x1="9" y1="16.8" x2="15" y2="16.8" stroke="#16a34a" stroke-width="1.3"></line>
                     <line x1="9" y1="19" x2="13.5" y2="19" stroke="#16a34a" stroke-width="1.3"></line>
                   </g>
@@ -2134,27 +2250,29 @@
               <svg viewBox="0 0 600 130" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
                 <defs>
                   <linearGradient id="fbPipeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stop-color="#7c3aed"/>
-                    <stop offset="50%" stop-color="#d946ef"/>
-                    <stop offset="100%" stop-color="#16a34a"/>
+                    <stop offset="0%" stop-color="#7c3aed" />
+                    <stop offset="50%" stop-color="#d946ef" />
+                    <stop offset="100%" stop-color="#16a34a" />
                   </linearGradient>
                 </defs>
-                <path d="M90 66 C 170 30, 215 30, 260 66 C 315 32, 360 32, 415 62 L 520 74" fill="none" stroke="url(#fbPipeGrad)" stroke-width="3.5" stroke-dasharray="7 5" opacity="0.72"/>
-                <rect x="48" y="34" width="44" height="68" rx="9" fill="#1e1b4b" stroke="#8b5cf6" stroke-width="2.5"/>
-                <rect x="54" y="43" width="32" height="46" rx="4" fill="#312e81"/>
-                <rect x="234" y="38" width="46" height="58" rx="6" fill="#ffffff" stroke="#a855f7" stroke-width="2.5"/>
-                <line x1="243" y1="52" x2="271" y2="52" stroke="#7c3aed" stroke-width="3" stroke-linecap="round"/>
-                <line x1="243" y1="62" x2="266" y2="62" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
-                <line x1="243" y1="71" x2="262" y2="71" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M90 66 C 170 30, 215 30, 260 66 C 315 32, 360 32, 415 62 L 520 74" fill="none"
+                  stroke="url(#fbPipeGrad)" stroke-width="3.5" stroke-dasharray="7 5" opacity="0.72" />
+                <rect x="48" y="34" width="44" height="68" rx="9" fill="#1e1b4b" stroke="#8b5cf6" stroke-width="2.5" />
+                <rect x="54" y="43" width="32" height="46" rx="4" fill="#312e81" />
+                <rect x="234" y="38" width="46" height="58" rx="6" fill="#ffffff" stroke="#a855f7" stroke-width="2.5" />
+                <line x1="243" y1="52" x2="271" y2="52" stroke="#7c3aed" stroke-width="3" stroke-linecap="round" />
+                <line x1="243" y1="62" x2="266" y2="62" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="243" y1="71" x2="262" y2="71" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round" />
                 <!-- Kyocera Stylized Vector -->
-                <rect x="372" y="26" width="96" height="76" rx="9" fill="#f8fafc" stroke="#334155" stroke-width="2.5"/>
-                <rect x="380" y="32" width="80" height="16" rx="4" fill="#334155"/>
-                <rect x="386" y="54" width="68" height="20" rx="4" fill="#0f172a"/>
-                <circle cx="445" cy="40" r="3.5" fill="#22c55e"/>
+                <rect x="372" y="26" width="96" height="76" rx="9" fill="#f8fafc" stroke="#334155" stroke-width="2.5" />
+                <rect x="380" y="32" width="80" height="16" rx="4" fill="#334155" />
+                <rect x="386" y="54" width="68" height="20" rx="4" fill="#0f172a" />
+                <circle cx="445" cy="40" r="3.5" fill="#22c55e" />
                 <g class="fb-paper-sheet">
-                  <rect x="498" y="52" width="42" height="44" rx="4" fill="#ffffff" stroke="#16a34a" stroke-width="2.2"/>
-                  <line x1="506" y1="64" x2="532" y2="64" stroke="#64748b" stroke-width="2.5"/>
-                  <line x1="506" y1="73" x2="528" y2="73" stroke="#94a3b8" stroke-width="2"/>
+                  <rect x="498" y="52" width="42" height="44" rx="4" fill="#ffffff" stroke="#16a34a"
+                    stroke-width="2.2" />
+                  <line x1="506" y1="64" x2="532" y2="64" stroke="#64748b" stroke-width="2.5" />
+                  <line x1="506" y1="73" x2="528" y2="73" stroke="#94a3b8" stroke-width="2" />
                 </g>
               </svg>
             </div>
@@ -2184,12 +2302,15 @@
                   <div style="min-width:0;">
                     <div style="font-family:var(--font-display);font-size:0.94rem;font-weight:900;color:#92400e;"
                       id="pendingNoticeCust">Phone Payment Confirmation Required</div>
-                    <div style="font-size:0.76rem;font-weight:700;color:#b45309;" id="pendingNoticeSub">Tap Pay Now on your phone to start automatic printing</div>
+                    <div style="font-size:0.76rem;font-weight:700;color:#b45309;" id="pendingNoticeSub">Tap Pay Now on
+                      your phone to start automatic printing</div>
                   </div>
                 </div>
                 <span class="pending-badge-pill"><span class="pending-dot-blink"></span> AWAITING PAYMENT</span>
               </div>
-              <div id="pendingPaymentExtra" style="display:none;margin-top:6px;padding-top:5px;border-top:1px dashed #f59e0b;font-size:0.75rem;font-weight:800;color:#92400e;"></div>
+              <div id="pendingPaymentExtra"
+                style="display:none;margin-top:6px;padding-top:5px;border-top:1px dashed #f59e0b;font-size:0.75rem;font-weight:800;color:#92400e;">
+              </div>
             </div>
 
             <div class="pill-card-doc">
@@ -2225,7 +2346,8 @@
                     <div id="startupEngineTitle"
                       style="font-family:var(--font-display);font-size:0.9rem;font-weight:900;color:#92400e;">Preparing
                       Laser Engine…</div>
-                    <div style="font-size:0.74rem;font-weight:700;color:#b45309;">Spooling document &amp; warming up</div>
+                    <div style="font-size:0.74rem;font-weight:700;color:#b45309;">Spooling document &amp; warming up
+                    </div>
                   </div>
                 </div>
                 <span id="startupSecBadge"
@@ -2275,7 +2397,9 @@
                   <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
                   <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
                   <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
-                  <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+                  <path
+                    d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z">
+                  </path>
                 </svg>
                 <span id="splitThirdLabel">Color Printer</span>
               </div>
@@ -2304,7 +2428,8 @@
             <span style="font-family:var(--font-display);font-size:0.86rem;font-weight:900;color:#5b21b6;">📋 PRINT
               QUEUE (<span id="queueCount">0</span> WAITING)</span>
             <div style="display:flex;align-items:center;gap:6px;">
-              <span id="queueOverflowChip" style="display:none;font-size:0.7rem;font-weight:900;color:#ffffff;background:#7c3aed;padding:2px 8px;border-radius:10px;"></span>
+              <span id="queueOverflowChip"
+                style="display:none;font-size:0.7rem;font-weight:900;color:#ffffff;background:#7c3aed;padding:2px 8px;border-radius:10px;"></span>
               <span
                 style="font-size:0.7rem;font-weight:800;color:#7c3aed;background:#ede9fe;padding:2px 9px;border-radius:10px;">Auto
                 printing</span>
@@ -2388,7 +2513,8 @@
 
       <div class="footer-group output">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="#16a34a">
-          <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.5 13.5l-3.5-3.5 1.41-1.41L10.5 12.67l5.09-5.09L17 9l-6.5 6.5z" />
+          <path
+            d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.5 13.5l-3.5-3.5 1.41-1.41L10.5 12.67l5.09-5.09L17 9l-6.5 6.5z" />
         </svg>
         <span>Paper Output:</span>
         <strong>Collect from Bottom Tray</strong>
@@ -3175,8 +3301,8 @@
             badge.textContent = state.warmupActive
               ? 'WARMING UP'
               : (state.pagesPrinted > 0 && state.totalPages > 0
-                  ? `PRINTING ${state.pagesPrinted}/${state.totalPages} (${state.percent}%)`
-                  : `PRINTING ${state.percent}%`);
+                ? `PRINTING ${state.pagesPrinted}/${state.totalPages} (${state.percent}%)`
+                : `PRINTING ${state.percent}%`);
           }
           if (nDoc) nDoc.classList.add('is-lit');
           if (nPrinter) nPrinter.classList.add('is-lit-green');
@@ -3307,8 +3433,8 @@
         // 3. Pipeline energy beads flowing along CatmullRomCurve3
         const beadSpeed = (state.mode === 'payment_success') ? 0.68
           : (state.mode === 'now_printing' ? 0.36
-          : (state.mode === 'awaiting_payment' ? 0.14
-          : (state.mode === 'offline' ? 0.0 : 0.16)));
+            : (state.mode === 'awaiting_payment' ? 0.14
+              : (state.mode === 'offline' ? 0.0 : 0.16)));
         energyBeads.forEach((b, idx) => {
           if (state.mode === 'offline') {
             b.mesh.visible = false;
@@ -3323,7 +3449,7 @@
           b.mat.color.setHex(
             state.mode === 'awaiting_payment' ? 0xf59e0b
               : (state.mode === 'payment_success' || state.mode === 'completed' ? 0x10b981
-              : (idx % 2 === 0 ? 0x7c3aed : 0xd946ef))
+                : (idx % 2 === 0 ? 0x7c3aed : 0xd946ef))
           );
         });
 
@@ -3643,6 +3769,10 @@
 
       // 2. Check recentlyCompleted (batch-deduplicated + completion-ordered by backend)
       collectCompletedFromData(data);
+      if (isHoldingCompletion) {
+        updateBackgroundQueue(data);
+        return;
+      }
 
       // 3. Detect Job Completion ONLY when entire customer batch clears/changes
       const nextBatchKey = data.activeJob ? (data.activeJob.batchId || data.activeJob.id) : null;
@@ -3654,10 +3784,14 @@
         const nextName = data.activeJob ? (data.activeJob.customerName || 'Customer') : (data.queue && data.queue[0] ? data.queue[0].customerName : null);
         if (finishedId) announcedOrderIds.add(finishedId);
         if (finishedBatch) announcedOrderIds.add(finishedBatch);
-        currentActiveId = data.activeJob ? data.activeJob.id : null;
-        currentActiveBatchId = data.activeJob ? (data.activeJob.batchId || null) : null;
-        currentActiveBatchKey = nextBatchKey;
-        currentActiveName = data.activeJob ? (data.activeJob.customerName || 'Customer') : '';
+        // Clear finished job tracking without setting currentActiveBatchKey to nextBatchKey yet,
+        // so the next customer gets a fresh warmup + full countdown once completion hold finishes
+        currentActiveId = null;
+        currentActiveBatchId = null;
+        currentActiveBatchKey = null;
+        currentActiveName = '';
+        postWarmupStartedAt = 0;
+        localSeconds = 0;
         if (!isHoldingCompletion && !alreadyAnnouncedEarly) {
           triggerCompletion(finishedName, nextName, data);
           return;
@@ -4117,7 +4251,8 @@
         if (queueCards) {
           const upNext = queue[0];
           const upNextType = upNext.printType === 'color' ? '🎨 Color' : '⬛ Laser B&W';
-          const upNextFile = upNext.fileName.length > 32 ? upNext.fileName.substring(0, 30) + '…' : upNext.fileName;
+          const upNextFileRaw = String(upNext.fileName || 'Document');
+          const upNextFile = upNextFileRaw.length > 32 ? upNextFileRaw.substring(0, 30) + '…' : upNextFileRaw;
           const upNextWait = upNext.estimatedWaitSec || 15;
           const upNextBig = upNext.pages >= 20 ? `<span style="font-size:0.7rem;font-weight:900;background:#f59e0b;color:#fff;padding:1px 7px;border-radius:6px;margin-left:5px;">🔥 BIG</span>` : '';
 
@@ -4141,7 +4276,8 @@
             cardsHtml += `<div class="queue-grid-rest">`;
             cardsHtml += queue.slice(1, 3).map((q, idx) => {
               const typeLabel = q.printType === 'color' ? '🎨 Color' : '⬛ B&W';
-              const shortFile = q.fileName.length > 18 ? q.fileName.substring(0, 16) + '…' : q.fileName;
+              const shortFileRaw = String(q.fileName || 'Document');
+              const shortFile = shortFileRaw.length > 18 ? shortFileRaw.substring(0, 16) + '…' : shortFileRaw;
               const waitTime = q.estimatedWaitSec || ((idx + 2) * 15);
               return `<div style="background:#ffffff;border:1.5px solid #e9d5ff;border-radius:10px;padding:5px 8px;display:flex;align-items:center;gap:6px;min-width:0;">
                 <span style="font-size:0.68rem;font-weight:900;background:#6d28d9;color:#fff;padding:2px 6px;border-radius:6px;flex-shrink:0;">#${idx + 2}</span>
@@ -4200,6 +4336,12 @@
       clearInterval(countdownTimer);
       clearInterval(startupInterval);
       isStartupRunning = false;
+      currentActiveId = null;
+      currentActiveBatchId = null;
+      currentActiveBatchKey = null;
+      currentActiveName = '';
+      postWarmupStartedAt = 0;
+      localSeconds = 0;
       const banner = document.getElementById('startupBanner');
       if (banner) banner.style.display = 'none';
 
