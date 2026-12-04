@@ -155,7 +155,12 @@ function printSinglePdfPage(filePath, opts) {
 
     console.log('[PRINT] SumatraPDF args:', sumatraArgs.join(' '));
     var child = spawn(SUMATRA, sumatraArgs, { windowsHide: true, detached: false });
-    child.on('close', function(code) { resolve(code); });
+    child.on('close', function(code) {
+      if (code && code !== 0) {
+        return reject(new Error('SumatraPDF failed with exit code ' + code + ' for ' + path.basename(filePath)));
+      }
+      resolve(code);
+    });
     child.on('error', reject);
   });
 }
@@ -217,30 +222,121 @@ function fetchJson(url) {
   });
 }
 
+var activeDownloads = new Map();
+var failedOrderAttempts = new Map();
+
 function downloadFile(url, dest) {
-  return new Promise(function(resolve, reject) {
+  try {
+    if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
+      return Promise.resolve(dest);
+    }
+  } catch (e) {}
+
+  if (activeDownloads.has(dest)) {
+    return activeDownloads.get(dest);
+  }
+
+  var p = new Promise(function(resolve, reject) {
     try {
-      if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
-        return resolve(dest);
-      }
       fs.mkdirSync(path.dirname(dest), { recursive: true });
     } catch(e){}
-    var file = fs.createWriteStream(dest);
+    var partPath = dest + '.part_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    var file = fs.createWriteStream(partPath);
+    var settled = false;
     var mod = url.startsWith('https') ? https : http;
-    mod.get(url, function(res) {
-      if (res.statusCode !== 200) {
-        file.close();
-        if (fs.existsSync(dest)) try { fs.unlinkSync(dest); } catch(e){}
-        return reject(new Error('Failed to download ' + url + ' (HTTP Status ' + res.statusCode + ')'));
-      }
-      res.pipe(file);
-      file.on('finish', function() { file.close(); resolve(dest); });
-    }).on('error', function(err) {
-      file.close();
-      if (fs.existsSync(dest)) try { fs.unlinkSync(dest); } catch(e){}
+
+    function cleanupPart() {
+      try { file.close(); } catch(e){}
+      if (fs.existsSync(partPath)) try { fs.unlinkSync(partPath); } catch(e){}
+    }
+
+    function fail(err) {
+      if (settled) return;
+      settled = true;
+      cleanupPart();
       reject(err);
+    }
+
+    var req = mod.get(url, function(res) {
+      if (res.statusCode !== 200) {
+        res.resume();
+        return fail(new Error('Failed to download ' + url + ' (HTTP Status ' + res.statusCode + ')'));
+      }
+      var expectedLen = parseInt(res.headers['content-length'], 10);
+      var receivedBytes = 0;
+      res.on('data', function(chunk) { receivedBytes += chunk.length; });
+      res.on('aborted', function() {
+        fail(new Error('Download stream aborted for ' + path.basename(dest)));
+      });
+      res.pipe(file);
+      file.on('finish', function() {
+        file.close(function() {
+          if (settled) return;
+          if (!res.complete) {
+            return fail(new Error('Incomplete download stream for ' + path.basename(dest)));
+          }
+          if (!isNaN(expectedLen) && expectedLen > 0 && receivedBytes !== expectedLen) {
+            return fail(new Error('Download size mismatch (' + receivedBytes + '/' + expectedLen + ') for ' + path.basename(dest)));
+          }
+          try {
+            var stat = fs.statSync(partPath);
+            if (!stat || stat.size <= 0) {
+              return fail(new Error('Downloaded empty file for ' + path.basename(dest)));
+            }
+            try { fs.renameSync(partPath, dest); }
+            catch (rnErr) {
+              if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
+                cleanupPart();
+              } else {
+                throw rnErr;
+              }
+            }
+            settled = true;
+            resolve(dest);
+          } catch (err) {
+            fail(err);
+          }
+        });
+      });
     });
+
+    req.setTimeout(60000, function() {
+      req.destroy(new Error('Download timeout (60s) for ' + path.basename(dest)));
+    });
+    req.on('error', fail);
+    file.on('error', fail);
+  }).finally(function() {
+    activeDownloads.delete(dest);
   });
+
+  activeDownloads.set(dest, p);
+  return p;
+}
+
+async function waitForSpoolerCompletion(resolvedPrinter, printTimeMs, onProgress) {
+  var jobStartTime = Date.now();
+  var maxTimeoutMs = Math.max(15000, printTimeMs + 10000);
+
+  // Wait for physical print duration while polling WMI every ~2s (skipping early warmup CPU spikes)
+  while (Date.now() - jobStartTime < maxTimeoutMs) {
+    var elapsedNow = Date.now() - jobStartTime;
+    var stepMs = (elapsedNow < printTimeMs)
+      ? Math.min(2000, Math.max(400, printTimeMs - elapsedNow))
+      : 1500;
+    await sleep(stepMs);
+
+    var elapsed = Date.now() - jobStartTime;
+    if (elapsed < 6000 && elapsed < printTimeMs) {
+      continue;
+    }
+    var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
+    if (currentJobCheck && currentJobCheck.pagesPrinted > 0 && typeof onProgress === 'function') {
+      onProgress(currentJobCheck);
+    }
+    if (elapsed >= printTimeMs && (!currentJobCheck || currentJobCheck.activeCount <= 0)) {
+      break;
+    }
+  }
 }
 
 async function sendPrinterHeartbeat() {
@@ -490,30 +586,15 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
       await execP('print /D:"' + resolvedPrinter + '" "' + localFile + '"');
     }
 
-    var jobStartTime = Date.now();
-    var maxTimeoutMs = Math.max(15000, printTimeMs + 10000);
-
-    // Wait for the full physical print duration (warmup + printing) so countdown matches physical paper exit
-    while (Date.now() - jobStartTime < maxTimeoutMs) {
-      await sleep(1000);
-      var elapsed = Date.now() - jobStartTime;
-      var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
-      if (currentJobCheck && currentJobCheck.pagesPrinted > 0) {
-        postJson(RENDER_URL + '/api/orders/' + order.id + '/progress', {
-          pagesPrinted: currentJobCheck.pagesPrinted,
-          totalPages: currentJobCheck.totalPages || pdfPages
-        }).catch(function(){});
-      }
-
-      // Complete ONLY when full physical print time has elapsed AND Windows spooler is clear
-      if (elapsed >= printTimeMs) {
-        if (!currentJobCheck || currentJobCheck.activeCount <= 0) {
-          break;
-        }
-      }
-    }
+    await waitForSpoolerCompletion(resolvedPrinter, printTimeMs, function(currentJobCheck) {
+      postJson(RENDER_URL + '/api/orders/' + order.id + '/progress', {
+        pagesPrinted: currentJobCheck.pagesPrinted,
+        totalPages: currentJobCheck.totalPages || pdfPages
+      }).catch(function(){});
+    });
 
     console.log(logPrefix + ' Printed:', order.file_name, 'to', resolvedPrinter);
+    failedOrderAttempts.delete(order.id);
     tracker.markOrderPrinted(order.id);
     for (var mr = 0; mr < 3; mr++) {
       try {
@@ -534,7 +615,16 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     } catch(e) {}
   } catch(e) {
     console.error(logPrefix + ' Failed to print order ' + order.id + ':', e.message);
-    try { tracker.unmarkOrderPrinted(order.id); } catch(err){}
+    if (rawDownloadedFile && fs.existsSync(rawDownloadedFile)) try { fs.unlinkSync(rawDownloadedFile); } catch(err){}
+    if (verifiedTempFile && fs.existsSync(verifiedTempFile)) try { fs.unlinkSync(verifiedTempFile); } catch(err){}
+    var attempts = (failedOrderAttempts.get(order.id) || 0) + 1;
+    failedOrderAttempts.set(order.id, attempts);
+    if (attempts >= 2) {
+      console.error(logPrefix + ' Order ' + order.id + ' failed ' + attempts + ' times; stopping auto-retries to protect queue.');
+      tracker.markOrderPrinted(order.id);
+    } else {
+      try { tracker.unmarkOrderPrinted(order.id); } catch(err){}
+    }
   } finally {
     activePrints.delete(order.id);
   }
@@ -642,30 +732,14 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
 
     await printPdfSilent(mergedBatchPath, pdfOpts);
 
-    var jobStartTime = Date.now();
-    var maxTimeoutMs = Math.max(15000, printTimeMs + 10000);
-
-    // Wait for the full physical print duration (warmup + printing) so countdown matches physical paper exit
-    while (Date.now() - jobStartTime < maxTimeoutMs) {
-      await sleep(1000);
-      var elapsed = Date.now() - jobStartTime;
-      var currentJobCheck = await checkWindowsPrintJob(resolvedPrinter);
-      if (currentJobCheck && currentJobCheck.pagesPrinted > 0) {
-        batchFiles.forEach(function(o) {
-          postJson(RENDER_URL + '/api/orders/' + o.id + '/progress', {
-            pagesPrinted: currentJobCheck.pagesPrinted,
-            totalPages: currentJobCheck.totalPages || totalJobPages
-          }).catch(function(){});
-        });
-      }
-
-      // Complete ONLY when full physical print time has elapsed AND Windows spooler is clear
-      if (elapsed >= printTimeMs) {
-        if (!currentJobCheck || currentJobCheck.activeCount <= 0) {
-          break;
-        }
-      }
-    }
+    await waitForSpoolerCompletion(resolvedPrinter, printTimeMs, function(currentJobCheck) {
+      batchFiles.forEach(function(o) {
+        postJson(RENDER_URL + '/api/orders/' + o.id + '/progress', {
+          pagesPrinted: currentJobCheck.pagesPrinted,
+          totalPages: currentJobCheck.totalPages || totalJobPages
+        }).catch(function(){});
+      });
+    });
 
     // Mark all orders in batch as printed together cleanly with retry so kiosk never stalls mid-batch
     var markPromises = [];
@@ -847,7 +921,7 @@ async function preDownloadPendingOrders() {
       if (ord.file_path) {
         var fUrl = RENDER_URL + '/uploads/' + ord.file_path;
         var dest = path.join(DOWNLOAD_DIR, ord.file_path);
-        if (!preDownloadedUrls.has(fUrl) && (!fs.existsSync(dest) || fs.statSync(dest).size === 0)) {
+        if (!activeDownloads.has(dest) && !preDownloadedUrls.has(fUrl) && (!fs.existsSync(dest) || fs.statSync(dest).size === 0)) {
           preDownloadedUrls.add(fUrl);
           tasks.push(downloadFile(fUrl, dest).catch(function(e) { preDownloadedUrls.delete(fUrl); }));
         }
@@ -855,7 +929,7 @@ async function preDownloadPendingOrders() {
       if (ord.is_id_copy && ord.back_file_path) {
         var bUrl = RENDER_URL + '/uploads/' + ord.back_file_path;
         var bDest = path.join(DOWNLOAD_DIR, ord.back_file_path);
-        if (!preDownloadedUrls.has(bUrl) && (!fs.existsSync(bDest) || fs.statSync(bDest).size === 0)) {
+        if (!activeDownloads.has(bDest) && !preDownloadedUrls.has(bUrl) && (!fs.existsSync(bDest) || fs.statSync(bDest).size === 0)) {
           preDownloadedUrls.add(bUrl);
           tasks.push(downloadFile(bUrl, bDest).catch(function(e) { preDownloadedUrls.delete(bUrl); }));
         }
@@ -877,12 +951,14 @@ function cleanupStaleDownloads() {
     if (!fs.existsSync(DOWNLOAD_DIR)) return;
     var now = Date.now();
     var oneHourAgo = now - (60 * 60 * 1000);
+    var twoMinAgo = now - (2 * 60 * 1000);
     var files = fs.readdirSync(DOWNLOAD_DIR);
     for (var f of files) {
       var fp = path.join(DOWNLOAD_DIR, f);
       try {
         var stat = fs.statSync(fp);
-        if (stat.isFile() && stat.mtimeMs < oneHourAgo) {
+        var cutoff = f.indexOf('.part_') !== -1 ? twoMinAgo : oneHourAgo;
+        if (stat.isFile() && stat.mtimeMs < cutoff) {
           fs.unlinkSync(fp);
         }
       } catch(e) {}
