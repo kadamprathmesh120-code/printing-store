@@ -3650,6 +3650,7 @@
         const finishedName = currentActiveName;
         const finishedId = currentActiveId;
         const finishedBatch = currentActiveBatchId || currentActiveBatchKey;
+        const alreadyAnnouncedEarly = Boolean((finishedId && announcedOrderIds.has(finishedId)) || (finishedBatch && announcedOrderIds.has(finishedBatch)));
         const nextName = data.activeJob ? (data.activeJob.customerName || 'Customer') : (data.queue && data.queue[0] ? data.queue[0].customerName : null);
         if (finishedId) announcedOrderIds.add(finishedId);
         if (finishedBatch) announcedOrderIds.add(finishedBatch);
@@ -3657,7 +3658,7 @@
         currentActiveBatchId = data.activeJob ? (data.activeJob.batchId || null) : null;
         currentActiveBatchKey = nextBatchKey;
         currentActiveName = data.activeJob ? (data.activeJob.customerName || 'Customer') : '';
-        if (!isHoldingCompletion) {
+        if (!isHoldingCompletion && !alreadyAnnouncedEarly) {
           triggerCompletion(finishedName, nextName, data);
           return;
         }
@@ -3755,7 +3756,15 @@
         }
 
         const activeBatchKey = data.activeJob.batchId || data.activeJob.id;
-        if (currentActiveBatchKey !== activeBatchKey) {
+        const alreadyCompletedEarly = Boolean((data.activeJob.id && announcedOrderIds.has(data.activeJob.id)) || (activeBatchKey && announcedOrderIds.has(activeBatchKey)));
+        if (alreadyCompletedEarly) {
+          currentActiveId = data.activeJob.id;
+          currentActiveBatchId = data.activeJob.batchId || null;
+          currentActiveBatchKey = activeBatchKey;
+          currentActiveName = data.activeJob.customerName || 'Customer';
+          isStartupRunning = false;
+          updateTimerBadge();
+        } else if (currentActiveBatchKey !== activeBatchKey) {
           const cameFromPending = Boolean(data.activeJob.id && lastPendingIds.has(data.activeJob.id));
           currentActiveId = data.activeJob.id;
           currentActiveBatchId = data.activeJob.batchId || null;
@@ -4323,6 +4332,20 @@
         if (localSeconds > 0) {
           localSeconds--;
           updateTimerBadge();
+          if (localSeconds <= 0) {
+            clearInterval(countdownTimer);
+            const activeKey = currentActiveBatchId || currentActiveBatchKey || currentActiveId;
+            if (activeKey && !isHoldingCompletion && !announcedOrderIds.has(activeKey) && !(currentActiveId && announcedOrderIds.has(currentActiveId))) {
+              const finishedName = currentActiveName || 'Customer';
+              if (currentActiveId) announcedOrderIds.add(currentActiveId);
+              if (currentActiveBatchId) announcedOrderIds.add(currentActiveBatchId);
+              if (currentActiveBatchKey) announcedOrderIds.add(currentActiveBatchKey);
+              const nextName = (latestCachedData && Array.isArray(latestCachedData.queue) && latestCachedData.queue[0])
+                ? (latestCachedData.queue[0].customerName || 'Customer')
+                : null;
+              triggerCompletion(finishedName, nextName, latestCachedData);
+            }
+          }
         }
       }, 1000);
     }
@@ -4330,7 +4353,7 @@
     function updateTimerBadge() {
       const badge = document.getElementById('timerTextBadge');
       if (badge && !isStartupRunning) {
-        badge.textContent = (localSeconds > 0) ? `${localSeconds}s Left` : 'Finishing Up…';
+        badge.textContent = (localSeconds > 0) ? `${localSeconds}s Left` : 'Ready • Collect';
       }
     }
 
