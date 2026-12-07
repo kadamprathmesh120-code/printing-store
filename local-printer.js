@@ -560,13 +560,12 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     var isImage = ['.jpg', '.jpeg', '.png'].includes(ext);
     var orient = (order.orientation || 'portrait').toLowerCase();
 
-    fetchJson(RENDER_URL + '/api/orders/' + order.id + '/start-printing').catch(function(){});
-
     if (order.is_id_copy) {
       combinedPath = path.join(DOWNLOAD_DIR, 'combined_' + order.file_path);
       var psParams = { frontPath: localFile, outputPath: combinedPath };
       if (backLocal) psParams.backPath = backLocal;
       await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), psParams);
+      fetchJson(RENDER_URL + '/api/orders/' + order.id + '/start-printing').catch(function(){});
       var idPrintParams = { filePath: combinedPath, printerName: resolvedPrinter, copies: copyNum, orientation: orient };
       await runPsScript(path.join(__dirname, 'print-image.ps1'), idPrintParams);
       console.log(logPrefix + ' Printed combined ID copy to', resolvedPrinter);
@@ -577,12 +576,15 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
       }
       var pdfOpts = { printer: resolvedPrinter, silent: true, monochrome: !isColorQueue, side: isDuplex ? 'duplex' : 'simplex', paperSize: 'A4', copies: copyNum, orientation: orient, pagesPerSheet: order.pages_per_sheet || 1 };
       if (order.page_range && order.page_range !== 'all') pdfOpts.pages = order.page_range;
+      fetchJson(RENDER_URL + '/api/orders/' + order.id + '/start-printing').catch(function(){});
       await printPdfSilent(sigPrep.path, pdfOpts);
       console.log(logPrefix + ' Printed', copyNum, 'copy' + (copyNum > 1 ? 'ies' : '') + ' to', resolvedPrinter);
     } else if (isImage) {
+      fetchJson(RENDER_URL + '/api/orders/' + order.id + '/start-printing').catch(function(){});
       var imgPrintParams = { filePath: localFile, printerName: resolvedPrinter, copies: copyNum, orientation: orient };
       await runPsScript(path.join(__dirname, 'print-image.ps1'), imgPrintParams);
     } else {
+      fetchJson(RENDER_URL + '/api/orders/' + order.id + '/start-printing').catch(function(){});
       await execP('print /D:"' + resolvedPrinter + '" "' + localFile + '"');
     }
 
@@ -700,8 +702,6 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
         pageRange: ord.page_range,
         orientation: (ord.orientation || 'portrait').toLowerCase()
       });
-
-      fetchJson(RENDER_URL + '/api/orders/' + ord.id + '/start-printing').catch(function(){});
     }
 
     var firstOrder = batchFiles[0];
@@ -730,6 +730,7 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
       pagesPerSheet: firstOrder.pages_per_sheet || 1
     };
 
+    fetchJson(RENDER_URL + '/api/orders/' + firstOrder.id + '/start-printing').catch(function(){});
     await printPdfSilent(mergedBatchPath, pdfOpts);
 
     await waitForSpoolerCompletion(resolvedPrinter, printTimeMs, function(currentJobCheck) {

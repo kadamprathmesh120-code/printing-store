@@ -2801,6 +2801,7 @@
     let isFetchingKiosk = false;
     let isHoldingCompletion = false;
     let completionCountdown = 15;
+    let completionSyncExtensions = 0;
     let completionInterval = null;
     let isFirstKioskLoad = true;
     const announcedOrderIds = new Set();
@@ -4332,6 +4333,7 @@
       const hasNextOrder = Boolean(nextCustomerName);
       isHoldingCompletion = true;
       completionCountdown = hasNextOrder ? 15 : 10;
+      completionSyncExtensions = 0;
       clearInterval(completionInterval);
       clearInterval(countdownTimer);
       clearInterval(startupInterval);
@@ -4380,6 +4382,15 @@
         if (completionCountdown > 0) {
           if (hasNextOrder && secEl) secEl.textContent = `${completionCountdown}s`;
         } else {
+          // If local printer is still finishing its 15s tray pickup hold before releasing next job, stay synced cleanly (capped at 8 extensions)
+          const serverHold = (latestCachedData && typeof latestCachedData.interCustomerHoldSec === 'number') ? latestCachedData.interCustomerHoldSec : 0;
+          const nextAlreadyStarted = Boolean(latestCachedData && latestCachedData.activeJob && latestCachedData.activeJob.printingStarted);
+          if (hasNextOrder && serverHold > 0 && !nextAlreadyStarted && completionSyncExtensions < 8) {
+            completionSyncExtensions++;
+            completionCountdown = Math.min(serverHold, 2);
+            if (secEl) secEl.textContent = `${completionCountdown}s`;
+            return;
+          }
           clearInterval(completionInterval);
           if (pendingCompletionQueue.length > 0) {
             const nextCompleted = pendingCompletionQueue.shift();

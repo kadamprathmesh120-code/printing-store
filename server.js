@@ -456,6 +456,9 @@ function enrichOrderForCustomer(order) {
         // 15-second safety buffer between consecutive customer print jobs
         totalWait += 15;
       }
+      if (interCustomerHoldUntil > Date.now() && !headIsActivelyPrinting) {
+        totalWait += Math.max(0, Math.ceil((interCustomerHoldUntil - Date.now()) / 1000));
+      }
       if (headElapsedSec > 0) {
         totalWait = Math.max(5, totalWait - headElapsedSec);
       }
@@ -2498,6 +2501,10 @@ app.get('/api/kiosk/status', async (req, res) => {
       const jobOrientation = (first.orientation || 'portrait').toLowerCase();
       const jobUsedMagic = headOrders.some(o => o.used_magic === 1 || o.used_magic === true);
       const jobPpm = first.printer_ppm || (machine.toLowerCase().includes('konica') ? (isJobDuplex ? 15 : 20) : (isJobDuplex ? 20 : 40));
+      const headPrintingStarted = Boolean(activePrintingJob && headOrders.some(o => o.id === activePrintingJob.orderId));
+      var holdRemainingSec = (interCustomerHoldUntil > Date.now() && !headPrintingStarted)
+        ? Math.max(0, Math.ceil((interCustomerHoldUntil - Date.now()) / 1000))
+        : 0;
 
       activeJob = {
         batchId: distinctBatches[0],
@@ -2519,13 +2526,14 @@ app.get('/api/kiosk/status', async (req, res) => {
         printerModel: machine,
         warmupSec: (totalPdfPages >= 5) ? 8.5 : 10.0,
         remainingPrintSec: (first.estimated_print_time_sec != null) ? first.estimated_print_time_sec : Math.max(2, Math.round((totalPdfPages / jobPpm) * 60)),
+        printingStarted: headPrintingStarted,
         pagesPrinted: pagesPrinted,
         totalPages: totalPages,
         percent: percent
       };
 
-      const activeWarmup = (totalPdfPages >= 5) ? 8.5 : 10;
-      let runningWaitSec = Math.max(3, activeJob.remainingPrintSec || 12) + activeWarmup;
+      // remainingPrintSec already includes head warmupSec; add real inter-customer hold + 15s pickup safety delay before queued job
+      let runningWaitSec = Math.max(2, activeJob.remainingPrintSec || 12) + holdRemainingSec + 15;
       for (let i = 1; i < distinctBatches.length; i++) {
         const qOrders = batchMap.get(distinctBatches[i]);
         const qFirst = qOrders[0];
@@ -2554,7 +2562,7 @@ app.get('/api/kiosk/status', async (req, res) => {
           pages: qPages,
           estimatedWaitSec: runningWaitSec
         });
-        runningWaitSec += (thisJobSec + qWarmup);
+        runningWaitSec += (thisJobSec + qWarmup + 15);
       }
     }
 
@@ -2679,6 +2687,7 @@ app.get('/api/kiosk/status', async (req, res) => {
       activePrinterSpeed: getPrinterSpeed(bwPrinter),
       activePrinterModel: bwPrinter,
       isCabinetKyoceraOnly: true,
+      interCustomerHoldSec: (typeof holdRemainingSec === 'number') ? holdRemainingSec : 0,
       activeJob,
       queue,
       recentlyCompleted,
