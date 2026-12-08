@@ -280,10 +280,25 @@ $first = $act | Select-Object -First 1;
   });
 }
 
-let activePrintingJob = null; // { orderId, startTime, pagesPrinted, totalPages }
-let interCustomerHoldUntil = 0; // Pause elapsed countdown during 15s pickup delay between batches
+const activePrintingJobsByQueue = { bw: null, color: null }; // queue -> { orderId, batchId, startTime, pagesPrinted, totalPages }
+const interCustomerHoldByQueue = { bw: 0, color: 0 }; // queue -> timestamp ms during 15s pickup delay between batches
 const batchActiveStartTimes = new Map(); // batchId -> timestamp ms
 const recentCompletedBatches = []; // ordered newest-completed first for reliable kiosk pickup announcements
+
+function getQueueKey(printType) {
+  return String(printType || '').toLowerCase() === 'color' ? 'color' : 'bw';
+}
+
+function getActiveJobForOrders(ordersList) {
+  if (!Array.isArray(ordersList) || ordersList.length === 0) return null;
+  for (const qKey of ['bw', 'color']) {
+    const job = activePrintingJobsByQueue[qKey];
+    if (job && ordersList.some(o => o.id === job.orderId || (job.batchId && (o.batch_id || o.id) === job.batchId))) {
+      return job;
+    }
+  }
+  return null;
+}
 
 function recordCompletedBatchIfDone(order) {
   if (!order) return;
@@ -401,10 +416,13 @@ function enrichOrderForCustomer(order) {
       }
     }
     const headBatchId = distinctBatches[0];
-    const headIsActivelyPrinting = Boolean(headBatchId && activePrintingJob && batchOrdersMap.get(headBatchId)?.some(f => f.id === activePrintingJob.orderId));
+    const headQueueKey = getQueueKey(order.print_type);
+    const headActiveJob = headBatchId ? getActiveJobForOrders(batchOrdersMap.get(headBatchId)) : null;
+    const headIsActivelyPrinting = Boolean(headActiveJob);
+    const queueHoldUntil = interCustomerHoldByQueue[headQueueKey] || 0;
     // Track start time of active head batch ONLY after inter-customer 15s hold ends (or printer starts)
     if (distinctBatches.length > 0) {
-      if (interCustomerHoldUntil > Date.now() && !headIsActivelyPrinting) {
+      if (queueHoldUntil > Date.now() && !headIsActivelyPrinting) {
         batchActiveStartTimes.delete(headBatchId);
       } else if (!batchActiveStartTimes.has(headBatchId)) {
         batchActiveStartTimes.set(headBatchId, Date.now());
@@ -414,7 +432,7 @@ function enrichOrderForCustomer(order) {
     let headElapsedSec = 0;
     if (headBatchId) {
       if (headIsActivelyPrinting) {
-        headElapsedSec = Math.max(0, (Date.now() - activePrintingJob.startTime) / 1000);
+        headElapsedSec = Math.max(0, (Date.now() - headActiveJob.startTime) / 1000);
       } else if (batchActiveStartTimes.has(headBatchId)) {
         headElapsedSec = Math.max(0, (Date.now() - batchActiveStartTimes.get(headBatchId)) / 1000);
       }
@@ -445,15 +463,15 @@ function enrichOrderForCustomer(order) {
           if (!aheadPrintType && af.print_type) aheadPrintType = af.print_type;
         }
         const aheadDuplex = aheadFiles.some(af => af.print_side === 'both');
-        const aPName = aheadPrinter || (aheadPrintType === 'color' ? 'HP' : getActiveBwPrinterName());
+        const aPName = aheadPrinter || (aheadPrintType === 'color' ? getActiveColorPrinterName() : getActiveBwPrinterName());
         const aInfo = getPrinterTimingInfo(aPName, aheadPrintType, aheadDuplex, aheadBatchPages);
         const aTime = (aheadBatchPages / aInfo.ppm) * 60 + aInfo.firstPrintSec;
         totalWait += aTime;
         // 15-second safety buffer between consecutive customer print jobs
         totalWait += 15;
       }
-      if (interCustomerHoldUntil > Date.now() && !headIsActivelyPrinting) {
-        totalWait += Math.max(0, Math.ceil((interCustomerHoldUntil - Date.now()) / 1000));
+      if (queueHoldUntil > Date.now() && !headIsActivelyPrinting) {
+        totalWait += Math.max(0, Math.ceil((queueHoldUntil - Date.now()) / 1000));
       }
       if (headElapsedSec > 0) {
         totalWait = Math.max(5, totalWait - headElapsedSec);
@@ -469,9 +487,10 @@ function enrichOrderForCustomer(order) {
 
   let actualPagesPrinted = null;
   let actualTotalPages = null;
-  if (activePrintingJob && batchOrders.some(b => b.id === activePrintingJob.orderId) && activePrintingJob.pagesPrinted > 0) {
-    actualPagesPrinted = activePrintingJob.pagesPrinted;
-    actualTotalPages = activePrintingJob.totalPages || totalBatchPdfPages;
+  const matchingActiveJob = getActiveJobForOrders(batchOrders);
+  if (matchingActiveJob && matchingActiveJob.pagesPrinted > 0) {
+    actualPagesPrinted = matchingActiveJob.pagesPrinted;
+    actualTotalPages = matchingActiveJob.totalPages || totalBatchPdfPages;
   }
 
   return {
@@ -530,7 +549,15 @@ async function processServerPrintQueue() {
       const printTimeSec = (pdfPages / printerInfo.ppm) * 60 + printerInfo.firstPrintSec;
       const printTimeMs = printTimeSec * 1000;
 
-      activePrintingJob = { orderId: currentJob.id, startTime: Date.now(), pagesPrinted: 0, totalPages: pdfPages };
+      const currentQueueKey = getQueueKey(currentJob.print_type);
+      activePrintingJobsByQueue[currentQueueKey] = {
+        orderId: currentJob.id,
+        batchId: currentJob.batch_id || currentJob.id,
+        startTime: Date.now(),
+        pagesPrinted: 0,
+        totalPages: pdfPages
+      };
+      interCustomerHoldByQueue[currentQueueKey] = 0;
 
       try {
         console.log(`[SERVER QUEUE] Printing order ${currentJob.id} (${pdfPages} pages to ${printer})...`);
@@ -548,9 +575,9 @@ async function processServerPrintQueue() {
         // Wait for estimated printing duration
         while (Date.now() - jobStartTime < printTimeMs) {
           const jobInfo = await checkWindowsPrintJob(printer);
-          if (jobInfo && jobInfo.pagesPrinted > 0) {
-            activePrintingJob.pagesPrinted = jobInfo.pagesPrinted;
-            activePrintingJob.totalPages = jobInfo.totalPages || pdfPages;
+          if (jobInfo && jobInfo.pagesPrinted > 0 && activePrintingJobsByQueue[currentQueueKey]) {
+            activePrintingJobsByQueue[currentQueueKey].pagesPrinted = jobInfo.pagesPrinted;
+            activePrintingJobsByQueue[currentQueueKey].totalPages = jobInfo.totalPages || pdfPages;
           }
           const waitChunk = Math.min(2000, Math.max(500, printTimeMs - (Date.now() - jobStartTime)));
           await sleep(waitChunk);
@@ -600,7 +627,7 @@ async function processServerPrintQueue() {
       } catch (err) {
         console.error(`[SERVER QUEUE] Error printing order ${currentJob.id}:`, err.message);
       } finally {
-        activePrintingJob = null;
+        activePrintingJobsByQueue[currentQueueKey] = null;
       }
     }
   } catch (e) {
@@ -1289,46 +1316,76 @@ app.get('/api/orders/batch/:id', (req, res) => {
 
 app.all('/api/orders/:id/start-printing', (req, res) => {
   const id = req.params.id;
-  interCustomerHoldUntil = 0;
-  activePrintingJob = { orderId: id, startTime: Date.now(), pagesPrinted: 0, totalPages: 0 };
   try {
-    const ord = db.prepare('SELECT id, batch_id FROM orders WHERE id = ?').get(id);
+    const ord = db.prepare('SELECT id, batch_id, print_type FROM orders WHERE id = ?').get(id);
+    const qKey = getQueueKey(ord && ord.print_type);
+    interCustomerHoldByQueue[qKey] = 0;
+    activePrintingJobsByQueue[qKey] = {
+      orderId: id,
+      batchId: (ord && (ord.batch_id || ord.id)) || id,
+      startTime: Date.now(),
+      pagesPrinted: 0,
+      totalPages: 0
+    };
     if (ord) batchActiveStartTimes.set(ord.batch_id || ord.id, Date.now());
-  } catch (e) {}
+  } catch (e) {
+    interCustomerHoldByQueue.bw = 0;
+    activePrintingJobsByQueue.bw = { orderId: id, batchId: id, startTime: Date.now(), pagesPrinted: 0, totalPages: 0 };
+  }
   res.json({ success: true });
 });
 
 app.post('/api/orders/:id/progress', (req, res) => {
   const id = req.params.id;
-  if (!activePrintingJob || activePrintingJob.orderId !== id) {
-    activePrintingJob = { orderId: id, startTime: Date.now(), pagesPrinted: 0, totalPages: 0 };
+  let ord = null;
+  try { ord = db.prepare('SELECT id, batch_id, print_type FROM orders WHERE id = ?').get(id); } catch (e) {}
+  const qKey = getQueueKey(ord && ord.print_type);
+  if (!activePrintingJobsByQueue[qKey] || activePrintingJobsByQueue[qKey].orderId !== id) {
+    activePrintingJobsByQueue[qKey] = {
+      orderId: id,
+      batchId: (ord && (ord.batch_id || ord.id)) || id,
+      startTime: Date.now(),
+      pagesPrinted: 0,
+      totalPages: 0
+    };
   }
-  if (req.body && req.body.pagesPrinted !== undefined) activePrintingJob.pagesPrinted = req.body.pagesPrinted;
-  if (req.body && req.body.totalPages !== undefined) activePrintingJob.totalPages = req.body.totalPages;
+  if (req.body && req.body.pagesPrinted !== undefined) activePrintingJobsByQueue[qKey].pagesPrinted = req.body.pagesPrinted;
+  if (req.body && req.body.totalPages !== undefined) activePrintingJobsByQueue[qKey].totalPages = req.body.totalPages;
   res.json({ success: true });
+});
+
+app.post('/api/kiosk/hold', (req, res) => {
+  const qKey = getQueueKey(req.body && req.body.queueType);
+  const holdSec = Math.min(30, Math.max(0, Number(req.body && req.body.holdSec) || 0));
+  interCustomerHoldByQueue[qKey] = holdSec > 0 ? (Date.now() + holdSec * 1000) : 0;
+  res.json({ success: true, queueType: qKey, holdSec });
 });
 
 app.all('/api/orders/:id/mark-printed', (req, res) => {
   try {
     const id = req.params.id;
-    if (activePrintingJob && activePrintingJob.orderId === id) {
-      activePrintingJob = null;
-    }
     const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+    const qKey = getQueueKey(order && order.print_type);
+    if (activePrintingJobsByQueue[qKey] && activePrintingJobsByQueue[qKey].orderId === id) {
+      activePrintingJobsByQueue[qKey] = null;
+    }
     if (order) {
       const doneBatchKey = order.batch_id || order.id;
       batchActiveStartTimes.delete(doneBatchKey);
       tracker.markOrderPrinted(id);
       db.prepare('UPDATE orders SET is_printed = 1 WHERE id = ?').run(id);
       recordCompletedBatchIfDone(order);
-      // If entire customer batch finished and another customer batch is waiting, hold elapsed countdown during 15s tray pickup window
+      // If entire customer batch finished and another customer batch is waiting IN THIS QUEUE, hold countdown during 15s pickup window
       const remSame = order.batch_id
         ? db.prepare(`SELECT COUNT(*) AS cnt FROM orders WHERE batch_id = ? AND (is_printed = 0 OR is_printed IS NULL)`).get(order.batch_id)
         : { cnt: 0 };
       if (!remSame || remSame.cnt === 0) {
-        const otherWaiting = db.prepare(`SELECT id FROM orders WHERE status = 'accepted' AND (is_printed = 0 OR is_printed IS NULL) LIMIT 1`).get();
+        const otherSql = (qKey === 'color')
+          ? `SELECT id FROM orders WHERE status = 'accepted' AND (is_printed = 0 OR is_printed IS NULL) AND lower(COALESCE(print_type,'bw')) = 'color' LIMIT 1`
+          : `SELECT id FROM orders WHERE status = 'accepted' AND (is_printed = 0 OR is_printed IS NULL) AND lower(COALESCE(print_type,'bw')) != 'color' LIMIT 1`;
+        const otherWaiting = db.prepare(otherSql).get();
         if (otherWaiting) {
-          interCustomerHoldUntil = Date.now() + 15000;
+          interCustomerHoldByQueue[qKey] = Date.now() + 15000;
         }
       }
     }
@@ -2529,9 +2586,7 @@ app.get('/api/kiosk/status', async (req, res) => {
     const distinctBatches = [];
     const batchMap = new Map();
     for (const ord of enriched) {
-      const custClean = (ord.customer_name || 'Customer').trim().toLowerCase();
-      const timeMinute = String(ord.created_at || '').substring(0, 16);
-      const bId = ord.batch_id || (`${custClean}_${timeMinute}`);
+      const bId = ord.batch_id || ord.id;
       if (!batchMap.has(bId)) {
         batchMap.set(bId, []);
         distinctBatches.push(bId);
@@ -2546,6 +2601,7 @@ app.get('/api/kiosk/status', async (req, res) => {
       const headOrders = batchMap.get(distinctBatches[0]);
       const first = headOrders[0];
       const isColor = first.print_type === 'color';
+      const headQueueKey = getQueueKey(first.print_type);
       const machine = isColor ? colorPrinter : bwPrinter;
 
       let totalPdfPages = 0;
@@ -2554,17 +2610,19 @@ app.get('/api/kiosk/status', async (req, res) => {
         totalPdfPages += Math.max(1, parseInt(o.effective_pages || o.page_count, 10) || 1) * c;
       }
 
-      const pagesPrinted = (activePrintingJob && activePrintingJob.pagesPrinted) || 0;
-      const totalPages = (activePrintingJob && activePrintingJob.totalPages) || totalPdfPages;
+      const headActiveJob = getActiveJobForOrders(headOrders);
+      const pagesPrinted = (headActiveJob && headActiveJob.pagesPrinted) || 0;
+      const totalPages = (headActiveJob && headActiveJob.totalPages) || totalPdfPages;
       const percent = totalPages > 0 ? Math.min(100, Math.round((pagesPrinted / totalPages) * 100)) : 0;
 
       const isJobDuplex = headOrders.some(o => o.print_side === 'both');
       const jobOrientation = (first.orientation || 'portrait').toLowerCase();
       const jobUsedMagic = headOrders.some(o => o.used_magic === 1 || o.used_magic === true);
       const jobPpm = first.printer_ppm || (machine.toLowerCase().includes('konica') ? (isJobDuplex ? 15 : 20) : (isJobDuplex ? 20 : 40));
-      const headPrintingStarted = Boolean(activePrintingJob && headOrders.some(o => o.id === activePrintingJob.orderId));
-      var holdRemainingSec = (interCustomerHoldUntil > Date.now() && !headPrintingStarted)
-        ? Math.max(0, Math.ceil((interCustomerHoldUntil - Date.now()) / 1000))
+      const headPrintingStarted = Boolean(headActiveJob);
+      const headHoldUntil = interCustomerHoldByQueue[headQueueKey] || 0;
+      var holdRemainingSec = (headHoldUntil > Date.now() && !headPrintingStarted)
+        ? Math.max(0, Math.ceil((headHoldUntil - Date.now()) / 1000))
         : 0;
 
       activeJob = {

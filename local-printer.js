@@ -947,18 +947,22 @@ async function checkAndPrintQueue(queueType) {
 
       if (hasDifferentBatchWaiting) {
         console.log(logPrefix + ' Next customer waiting in ' + queueType.toUpperCase() + ' queue. Starting 15-second pickup safety buffer...');
+        postJson(RENDER_URL + '/api/kiosk/hold', { queueType: queueType, holdSec: 15 }).catch(function(){});
         await sleep(15000);
 
         while (true) {
           var winCheck = await checkWindowsPrintJob(resolvedPrinter);
           if (winCheck.activeCount <= 0) {
+            postJson(RENDER_URL + '/api/kiosk/hold', { queueType: queueType, holdSec: 0 }).catch(function(){});
             console.log(logPrefix + ' Windows print queue clear for ' + resolvedPrinter + '. Releasing next customer in ' + queueType.toUpperCase() + ' queue.');
             break;
           }
+          postJson(RENDER_URL + '/api/kiosk/hold', { queueType: queueType, holdSec: 2 }).catch(function(){});
           console.log(logPrefix + ' Windows job still active on ' + resolvedPrinter + '. Waiting 2s...');
           await sleep(2000);
         }
       } else {
+        postJson(RENDER_URL + '/api/kiosk/hold', { queueType: queueType, holdSec: 0 }).catch(function(){});
         console.log(logPrefix + ' Customer batch ' + currentBatchId + ' finished. No other customer waiting in ' + queueType.toUpperCase() + ' queue.');
       }
     }
