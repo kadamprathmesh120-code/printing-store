@@ -28,7 +28,6 @@
       var _warn = console.warn;
       console.log = function () {
         _log.apply(console, arguments);
-        sendLog('INFO', arguments);
       };
       console.error = function () {
         _error.apply(console, arguments);
@@ -36,7 +35,6 @@
       };
       console.warn = function () {
         _warn.apply(console, arguments);
-        sendLog('WARN', arguments);
       };
       window.onerror = function (message, source, lineno, colno, error) {
         var details = message + ' at ' + source + ':' + lineno + ':' + colno;
@@ -4887,17 +4885,12 @@
 
       if (btn) btn.innerHTML = '<span class="rpc-spinner"></span> Creating Session...';
 
-      fetch('/api/create-cashfree-order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          amount: data.totalPrice,
-          orderIds: currentOrderIds,
-          customerName: name,
-          customerMobile: ''
-        })
+      createCashfreeSessionWithRetry({
+        amount: data.totalPrice,
+        orderIds: currentOrderIds,
+        customerName: name,
+        customerMobile: ''
       })
-        .then(function (r) { return r.json(); })
         .then(function (cfData) {
           if (cfData.error) throw new Error(cfData.error);
           if (!cfData.paymentSessionId) throw new Error('Failed to obtain Cashfree Payment Session');
@@ -5983,6 +5976,50 @@
       });
     }
 
+    async function createCashfreeSessionWithRetry(payload) {
+      var maxRetries = 3;
+      var delays = [1200, 2200];
+      var lastErr = null;
+      for (var attempt = 1; attempt <= maxRetries; attempt++) {
+        var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var tid = controller ? setTimeout(function () { try { controller.abort(); } catch (e) {} }, 30000) : null;
+        try {
+          var opts = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          };
+          if (controller) opts.signal = controller.signal;
+          var r = await fetch('/api/create-cashfree-order', opts);
+          if (tid) clearTimeout(tid);
+          var cfData = null;
+          try { cfData = await r.json(); } catch (e) { }
+          if (!r.ok) {
+            var errMsg = (cfData && cfData.error) ? cfData.error : ('Server returned HTTP ' + r.status);
+            var httpErr = new Error(errMsg);
+            if (r.status >= 400 && r.status < 500) {
+              httpErr.noRetry = true;
+            }
+            throw httpErr;
+          }
+          if (!cfData) throw new Error('Invalid payment session response');
+          return cfData;
+        } catch (err) {
+          if (tid) clearTimeout(tid);
+          lastErr = err;
+          if ((err && err.noRetry) || (attempt >= maxRetries)) {
+            break;
+          }
+          await new Promise(function (res) { setTimeout(res, delays[attempt - 1] || 2000); });
+        }
+      }
+      var finalMsg = (lastErr && lastErr.message) || '';
+      if (finalMsg.toLowerCase().includes('failed to fetch') || finalMsg.toLowerCase().includes('networkerror') || finalMsg.toLowerCase().includes('load failed')) {
+        throw new Error('Mobile network weak ya disconnect ho gaya. Kripya retry karein.');
+      }
+      throw lastErr || new Error('Unable to create payment session.');
+    }
+
     function idcPayOnline() {
       var name = document.getElementById('idcPayName') ? document.getElementById('idcPayName').value.trim() : '';
       if (!name) name = 'Customer';
@@ -5998,17 +6035,12 @@
         .then(function (data) {
           if (btn) btn.innerHTML = '<span class="rpc-spinner"></span> Creating Session...';
 
-          return fetch('/api/create-cashfree-order', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              amount: data.price,
-              orderIds: currentOrderIds,
-              customerName: name,
-              customerMobile: ''
-            })
+          return createCashfreeSessionWithRetry({
+            amount: data.price,
+            orderIds: currentOrderIds,
+            customerName: name,
+            customerMobile: ''
           })
-            .then(function (r) { return r.json(); })
             .then(function (cfData) {
               if (cfData.error) throw new Error(cfData.error);
               if (!cfData.paymentSessionId) throw new Error('Failed to obtain Cashfree Payment Session');

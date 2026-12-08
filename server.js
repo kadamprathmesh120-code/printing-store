@@ -2908,8 +2908,11 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Server error' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Printing Store Server running at http://localhost:${PORT}`);
   console.log(`Customer page: http://localhost:${PORT}`);
   console.log(`Admin login: http://localhost:${PORT}/admin-login.html`);
 });
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+server.requestTimeout = 300000;
