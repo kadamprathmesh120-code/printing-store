@@ -285,6 +285,18 @@ const interCustomerHoldByQueue = { bw: 0, color: 0 }; // queue -> timestamp ms d
 const batchActiveStartTimes = new Map(); // batchId -> timestamp ms
 const recentCompletedBatches = []; // ordered newest-completed first for reliable kiosk pickup announcements
 
+function repairUtf8Filename(name) {
+  const s = String(name || '');
+  if (!s) return s;
+  try {
+    if (/[À-Ã][\x80-\xBF]|à¤|à¥/.test(s)) {
+      const decoded = Buffer.from(s, 'latin1').toString('utf8');
+      if (decoded && !decoded.includes('\uFFFD')) return decoded;
+    }
+  } catch (e) {}
+  return s;
+}
+
 function getQueueKey(printType) {
   return String(printType || '').toLowerCase() === 'color' ? 'color' : 'bw';
 }
@@ -315,7 +327,7 @@ function recordCompletedBatchIfDone(order) {
       id: order.id,
       batch_id: order.batch_id || null,
       customer_name: order.customer_name || 'Customer',
-      file_name: order.file_name,
+      file_name: repairUtf8Filename(order.file_name),
       print_type: order.print_type,
       copies: order.copies || 1,
       created_at: order.created_at,
@@ -489,8 +501,8 @@ function enrichOrderForCustomer(order) {
   let actualTotalPages = null;
   const matchingActiveJob = getActiveJobForOrders(batchOrders);
   if (matchingActiveJob && matchingActiveJob.pagesPrinted > 0) {
-    actualPagesPrinted = matchingActiveJob.pagesPrinted;
-    actualTotalPages = matchingActiveJob.totalPages || totalBatchPdfPages;
+    actualTotalPages = Math.max(totalBatchPdfPages, Number(matchingActiveJob.totalPages) || 0);
+    actualPagesPrinted = Math.min(actualTotalPages, Math.max(0, Number(matchingActiveJob.pagesPrinted) || 0));
   }
 
   return {
@@ -1156,8 +1168,9 @@ app.post('/api/upload', (req, res) => {
         const isPdfFile = (file.originalname || '').toLowerCase().endsWith('.pdf');
         const fileUsedMagic = isPdfFile ? 0 : ((req.body['usedMagic_' + file.originalname] !== undefined) ? parseInt(req.body['usedMagic_' + file.originalname]) : (req.body.usedMagic === '1' || req.body.usedMagic === 'true' || req.body.usedMagic === 1 ? 1 : 0));
         const fileWasCropped = isPdfFile ? 0 : ((req.body['wasCropped_' + file.originalname] !== undefined) ? parseInt(req.body['wasCropped_' + file.originalname]) : (req.body.wasCropped === '1' || req.body.wasCropped === 'true' || req.body.wasCropped === 1 ? 1 : 0));
+        const displayFileName = repairUtf8Filename(file.originalname);
 
-        stmt.run(id, customerName, file.originalname, file.filename, pages, printType, printSide, price, paymentMethod, initialStatus, mobileNumber || null, orderNotes || null, orientation || 'portrait', copyCount, pageRange || 'all', effectivePages, sheets, filePriceBeforeDiscount, fileDiscountAmount, (!isColor && totalSheetsWithCopies > 20) ? 'bulk' : 'standard', pagesPerSheet, batchId, fileUsedMagic, fileWasCropped);
+        stmt.run(id, customerName, displayFileName, file.filename, pages, printType, printSide, price, paymentMethod, initialStatus, mobileNumber || null, orderNotes || null, orientation || 'portrait', copyCount, pageRange || 'all', effectivePages, sheets, filePriceBeforeDiscount, fileDiscountAmount, (!isColor && totalSheetsWithCopies > 20) ? 'bulk' : 'standard', pagesPerSheet, batchId, fileUsedMagic, fileWasCropped);
 
 
         orders.push({
@@ -1165,7 +1178,7 @@ app.post('/api/upload', (req, res) => {
           price,
           pageCount: pages,
           sheets,
-          fileName: file.originalname,
+          fileName: displayFileName,
           copies: copyCount,
           effectivePages,
           priceBeforeDiscount: filePriceBeforeDiscount,
@@ -2611,9 +2624,9 @@ app.get('/api/kiosk/status', async (req, res) => {
       }
 
       const headActiveJob = getActiveJobForOrders(headOrders);
-      const pagesPrinted = (headActiveJob && headActiveJob.pagesPrinted) || 0;
-      const totalPages = (headActiveJob && headActiveJob.totalPages) || totalPdfPages;
-      const percent = totalPages > 0 ? Math.min(100, Math.round((pagesPrinted / totalPages) * 100)) : 0;
+      const totalPages = Math.max(totalPdfPages, Number(headActiveJob && headActiveJob.totalPages) || 0);
+      const pagesPrinted = Math.min(totalPages, Math.max(0, Number(headActiveJob && headActiveJob.pagesPrinted) || 0));
+      const percent = (totalPages > 0 && pagesPrinted > 0) ? Math.min(99, Math.round((pagesPrinted / totalPages) * 100)) : 0;
 
       const isJobDuplex = headOrders.some(o => o.print_side === 'both');
       const jobOrientation = (first.orientation || 'portrait').toLowerCase();
@@ -2625,11 +2638,12 @@ app.get('/api/kiosk/status', async (req, res) => {
         ? Math.max(0, Math.ceil((headHoldUntil - Date.now()) / 1000))
         : 0;
 
+      const cleanFirstName = repairUtf8Filename(first.file_name);
       activeJob = {
         batchId: distinctBatches[0],
         id: first.id,
         customerName: first.customer_name || 'Customer',
-        fileName: headOrders.length > 1 ? `${headOrders.length} Files (${headOrders[0].file_name})` : first.file_name,
+        fileName: headOrders.length > 1 ? `${headOrders.length} Files (${cleanFirstName})` : cleanFirstName,
         fileCount: headOrders.length,
         copies: first.copies || 1,
         pageCount: first.page_count || 1,
@@ -2670,11 +2684,12 @@ app.get('/api/kiosk/status', async (req, res) => {
         const thisJobSec = Math.max(3, Math.round((qPages / qPpm) * 60));
         const qWarmup = (qPages >= 5) ? 8.5 : 10;
 
+        const qCleanFile = repairUtf8Filename(qFirst.file_name);
         queue.push({
           batchId: distinctBatches[i],
           customerName: qFirst.customer_name || 'Customer',
           fileCount: qOrders.length,
-          fileName: qOrders.length > 1 ? `${qOrders.length} Files (${qFirst.file_name})` : qFirst.file_name,
+          fileName: qOrders.length > 1 ? `${qOrders.length} Files (${qCleanFile})` : qCleanFile,
           printType: isColor ? 'color' : 'bw',
           isDuplex: isDuplex,
           copies: qFirst.copies || 1,

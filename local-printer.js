@@ -629,8 +629,8 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
 
     await waitForSpoolerCompletion(resolvedPrinter, printTimeMs, function(currentJobCheck) {
       postJson(RENDER_URL + '/api/orders/' + order.id + '/progress', {
-        pagesPrinted: currentJobCheck.pagesPrinted,
-        totalPages: currentJobCheck.totalPages || pdfPages
+        pagesPrinted: Math.min(pdfPages, Number(currentJobCheck.pagesPrinted) || 0),
+        totalPages: Math.max(pdfPages, Number(currentJobCheck.totalPages) || 0)
       }).catch(function(){});
     });
 
@@ -800,8 +800,8 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
     await waitForSpoolerCompletion(resolvedPrinter, printTimeMs, function(currentJobCheck) {
       batchFiles.forEach(function(o) {
         postJson(RENDER_URL + '/api/orders/' + o.id + '/progress', {
-          pagesPrinted: currentJobCheck.pagesPrinted,
-          totalPages: currentJobCheck.totalPages || totalJobPages
+          pagesPrinted: Math.min(totalJobPages, Number(currentJobCheck.pagesPrinted) || 0),
+          totalPages: Math.max(totalJobPages, Number(currentJobCheck.totalPages) || 0)
         }).catch(function(){});
       });
     });
