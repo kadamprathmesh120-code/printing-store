@@ -1268,12 +1268,27 @@
     .pending-notice-card {
       display: none;
       background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-      border: 1.5px solid #f59e0b;
-      border-radius: 14px;
-      padding: clamp(6px, 0.85vh, 11px) clamp(12px, 1.4vw, 16px);
-      box-shadow: 0 5px 15px rgba(245, 158, 11, 0.13);
+      border: 2px solid #f59e0b;
+      border-radius: 20px;
+      padding: clamp(18px, 2.8vh, 30px) clamp(18px, 2.4vw, 28px);
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.14);
       animation: payPulse 2s infinite;
-      flex-shrink: 0;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .panel-printing.is-awaiting-view .kiosk-3d-stage,
+    .panel-printing.is-awaiting-view .pill-card-doc,
+    .panel-printing.is-awaiting-view .progress-wrapper {
+      display: none !important;
+    }
+
+    .panel-printing.is-awaiting-view .active-job-block {
+      flex: 1;
     }
 
     .pending-badge-pill {
@@ -2135,7 +2150,8 @@
           <div id="finishCustomerName"
             style="font-family:var(--font-display);font-size:clamp(1.75rem,2.4vw,2.4rem);font-weight:900;margin:4px 0;text-shadow:0 2px 10px rgba(0,0,0,0.2);">
             Customer Name</div>
-          <p id="finishPopupFile" style="opacity:0.96;margin:0 0 8px;">Please collect your prints from the bottom tray.</p>
+          <p id="finishPopupFile" style="opacity:0.96;margin:0 0 8px;">Please collect your prints from the bottom tray.
+          </p>
 
           <div id="finishCountdownBox"
             style="background:rgba(255,255,255,0.22);border:1.5px solid rgba(255,255,255,0.75);border-radius:16px;padding:7px 22px;display:flex;flex-direction:column;align-items:center;gap:1px;">
@@ -2287,20 +2303,14 @@
           <!-- ACTIVE / AWAITING PAYMENT JOB DETAILS (Shown ONLY when printing or awaiting payment) -->
           <div class="active-job-block" id="activeJobBlock">
             <div id="pendingPaymentNotice" class="pending-notice-card">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                  <span style="font-size:1.2rem;flex-shrink:0;">⏳</span>
-                  <div style="min-width:0;">
-                    <div style="font-family:var(--font-display);font-size:0.94rem;font-weight:900;color:#92400e;"
-                      id="pendingNoticeCust">Phone Payment Confirmation Required</div>
-                    <div style="font-size:0.76rem;font-weight:700;color:#b45309;" id="pendingNoticeSub">Tap Pay Now on
-                      your phone to start automatic printing</div>
-                  </div>
-                </div>
-                <span class="pending-badge-pill"><span class="pending-dot-blink"></span> AWAITING PAYMENT</span>
-              </div>
+              <div style="font-size:2.3rem;line-height:1;">📱</div>
+              <div style="font-family:var(--font-display);font-size:clamp(1.35rem,1.9vw,1.85rem);font-weight:900;color:#78350f;line-height:1.15;"
+                id="pendingNoticeCust">Tap "Pay Now" on Your Phone</div>
+              <div style="font-size:clamp(0.88rem,1.08vw,1.04rem);font-weight:700;color:#b45309;max-width:460px;line-height:1.4;"
+                id="pendingNoticeSub">Complete UPI payment on your phone — printing starts automatically right away.</div>
+              <span class="pending-badge-pill" id="pendingSummaryPill" style="margin-top:2px;font-size:0.84rem;padding:6px 16px;">1 Page • Black &amp; White</span>
               <div id="pendingPaymentExtra"
-                style="display:none;margin-top:6px;padding-top:5px;border-top:1px dashed #f59e0b;font-size:0.75rem;font-weight:800;color:#92400e;">
+                style="display:none;margin-top:6px;padding:7px 14px;background:rgba(255,255,255,0.65);border:1px solid #fcd34d;border-radius:12px;font-size:0.82rem;font-weight:800;color:#92400e;">
               </div>
             </div>
 
@@ -3701,9 +3711,9 @@
           const dec = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
           if (dec && !dec.includes('\uFFFD')) s = dec;
         }
-      } catch (e) {}
-      if (/[à¤à¥]{2,}/.test(s) || /^cropped_/.test(s) && s.length > 28) {
-        return 'Document';
+      } catch (e) { }
+      if (/[à¤à¥]{2,}/.test(s) || /^file_[0-9a-f]{10,}/i.test(s) || /^[0-9a-f]{20,}/i.test(s) || (/^cropped_/.test(s) && s.length > 28)) {
+        return 'Uploaded Document';
       }
       return s.length > 34 ? (s.substring(0, 31) + '…') : s;
     }
@@ -3799,6 +3809,8 @@
       const pendingList = data.pendingPayment || [];
       const queueList = data.queue || [];
       const standbyHero = document.getElementById('standbyHeroBlock');
+      const panelEl = document.querySelector('.panel-printing');
+      if (panelEl) panelEl.classList.remove('is-awaiting-view');
       const standbyRays = document.getElementById('standbyHeroRays');
       const heroTitle = document.getElementById('standbyHeroText');
       const heroSub = document.getElementById('standbyHeroSub');
@@ -4014,70 +4026,26 @@
           lastPendingIds.clear();
           pendingList.forEach(item => { if (item && item.id) lastPendingIds.add(item.id); });
           const p = pendingList[0];
+          const pTypeLabel = p.printType === 'color' ? '🎨 Color Print' : '⬛ Black & White';
+          const pSideLabel = (p.isDuplex || p.printSide === 'both') ? ' • Both Sides' : '';
+          const pPagesTxt = `${p.pages} Page${p.pages !== 1 ? 's' : ''}`;
+          if (panelEl) panelEl.classList.add('is-awaiting-view');
           if (standbyHero) standbyHero.style.display = 'none';
           if (activeBlock) activeBlock.style.display = 'flex';
           if (heading) heading.className = 'printing-heading is-pending';
-          if (headingText) headingText.textContent = 'Awaiting Payment';
+          if (headingText) headingText.textContent = 'Pay on Your Phone';
           if (machineChip) machineChip.style.display = 'none';
-          setConnectionPill('pending', `${pendingList.length} Order${pendingList.length > 1 ? 's' : ''} Pending`);
+          setConnectionPill('pending', `${pendingList.length} Waiting`);
           updateStatusOrb(splitOrb, 'pending');
           setMainBadgeMode('pending');
 
           document.getElementById('custName').textContent = p.customerName || 'Customer';
           document.getElementById('custOrderNum').textContent = p.fileCount > 1
-            ? `${p.fileCount} Documents • ${p.pages} Pages`
-            : `${p.pages} Page${p.pages !== 1 ? 's' : ''} • Uploaded`;
-          document.getElementById('docName').textContent = cleanKioskFileName(p.fileName, p.fileCount);
-          document.getElementById('docPages').textContent = `${p.pages} Page${p.pages !== 1 ? 's' : ''}`;
-          document.getElementById('docDuplex').textContent = p.printType === 'color' ? 'Color Print' : 'Black & White';
-          const pagesBadge = document.getElementById('docPagesBadge');
-          if (pagesBadge) pagesBadge.textContent = `${p.pages} PAGE${p.pages !== 1 ? 'S' : ''}`;
-          renderDocChoicesBar(p);
+            ? `${p.fileCount} Documents • ${pPagesTxt}`
+            : `${pPagesTxt} • Uploaded & Ready`;
 
           const sizeBadge = document.getElementById('orderSizeBadge');
-          if (sizeBadge) {
-            sizeBadge.style.display = 'inline-flex';
-            if (p.pages >= 20) {
-              sizeBadge.className = 'order-size-badge big-order';
-              sizeBadge.innerHTML = `🔥 BIG ORDER • ${p.pages} PAGES`;
-            } else {
-              sizeBadge.className = 'order-size-badge standard-order';
-              sizeBadge.innerHTML = `📄 ${p.pages} PAGE${p.pages !== 1 ? 'S' : ''}`;
-            }
-          }
-
-          const barTrackEl = document.getElementById('progressBarTrack');
-          const barFillEl = document.getElementById('progressBarFill');
-          const pctActive = document.getElementById('progressPctTextActive');
-          if (barTrackEl) barTrackEl.classList.add('is-pending');
-          if (barFillEl) {
-            barFillEl.classList.remove('shimmer');
-            barFillEl.classList.add('pending-waiting');
-          }
-          if (pctActive) {
-            pctActive.className = 'progress-pct-amber';
-            pctActive.textContent = '⏳ Pending Payment';
-          }
-          if (splitLeftLbl) splitLeftLbl.textContent = 'Payment Status';
-          if (splitRightLbl) splitRightLbl.textContent = 'Duplex Mode';
-          if (splitSubStatus) {
-            splitSubStatus.className = 'status-split-sub status-amber';
-            splitSubStatus.textContent = 'Pending on Phone';
-          }
-          const pSide = p.isDuplex ? 'both' : (p.printSide || p.print_side);
-          if (splitRightText) {
-            splitRightText.textContent = pSide === 'both'
-              ? 'Duplex (Both)'
-              : (pSide === 'single' ? 'Single Side' : (duplexSupported ? 'Auto Front & Back' : 'Ready'));
-          }
-          if (splitThirdLbl) splitThirdLbl.textContent = 'Printer Model';
-          if (splitThirdText) {
-            splitThirdText.className = 'status-split-sub';
-            const assignedPrinter = (p.printType === 'color' && colorInfo.name) ? colorInfo.name : bwName;
-            splitThirdText.textContent = assignedPrinter;
-          }
-          const progLbl = document.getElementById('progressLabel');
-          if (progLbl) progLbl.textContent = 'Payment Status';
+          if (sizeBadge) sizeBadge.style.display = 'none';
 
           if (pillContainer) pillContainer.className = 'giant-countdown-button pending-mode';
           if (leftArrow) leftArrow.style.display = 'none';
@@ -4085,25 +4053,29 @@
           if (pillClock) pillClock.style.display = 'none';
 
           const timerBadge = document.getElementById('timerTextBadge');
-          if (timerBadge) timerBadge.textContent = '📱 Complete Payment on Phone to Print';
+          if (timerBadge) timerBadge.textContent = '📱 PAY NOW ON PHONE TO PRINT';
 
           if (pendingNotice) {
-            pendingNotice.style.display = 'block';
+            pendingNotice.style.display = 'flex';
             const noticeCust = document.getElementById('pendingNoticeCust');
             const noticeSub = document.getElementById('pendingNoticeSub');
+            const summaryPill = document.getElementById('pendingSummaryPill');
             const extraEl = document.getElementById('pendingPaymentExtra');
             if (noticeCust) {
-              noticeCust.textContent = 'Action Required on Phone';
+              noticeCust.textContent = 'Tap "Pay Now" on Your Phone';
             }
             if (noticeSub) {
-              noticeSub.textContent = 'Tap Pay Now on your phone to start automatic printing';
+              noticeSub.textContent = 'Complete UPI payment on your phone — your print starts automatically right below.';
+            }
+            if (summaryPill) {
+              summaryPill.textContent = `${pPagesTxt} • ${pTypeLabel}${pSideLabel}`;
             }
             if (extraEl) {
               if (pendingList.length > 1) {
                 const others = pendingList.slice(1, 4).map(o => `${o.customerName} (${o.pages}p)`).join(' • ');
                 const tail = pendingList.length > 4 ? ` +${pendingList.length - 4} more` : '';
                 extraEl.style.display = 'block';
-                extraEl.textContent = `Also awaiting payment (${pendingList.length - 1}): ${others}${tail}`;
+                extraEl.textContent = `Also waiting to pay: ${others}${tail}`;
               } else {
                 extraEl.style.display = 'none';
               }
