@@ -181,26 +181,21 @@ function getActiveColorPrinterName() {
 async function resolvePrinterName(targetName, isColor) {
   const bwPrinter = getActiveBwPrinterName();
   const colorPrinter = getActiveColorPrinterName();
-
-  if (isColor) return colorPrinter;
-  if (!targetName) return bwPrinter;
-
-  const tName = String(targetName).toLowerCase();
-  if (tName.includes('205i') || tName.includes('konica')) return 'KONICA MINOLTA 205i(36:33:9E)';
-  if (tName.includes('kyocera')) return 'Kyocera ECOSYS MA4000x KX';
-  if (tName.includes('epson') || tName.includes('l6370')) return colorPrinter;
-  if (tName.includes('hp') || tName.includes('smart tank')) return colorPrinter;
+  const wanted = isColor ? colorPrinter : (targetName || bwPrinter);
+  const tName = String(wanted).toLowerCase();
 
   try {
     const printers = await getPrintersHidden();
     for (const p of printers) {
-      if (p && p.name) {
-        const pName = p.name.toLowerCase();
-        if (p.name === targetName || pName.includes(tName) || tName.includes(pName)) return p.name;
-      }
+      if (p && p.name && matchPrinter(p.name, wanted)) return p.name;
     }
   } catch (e) { }
 
+  if (isColor) return colorPrinter;
+  if (tName.includes('205i') || tName.includes('konica')) return 'KONICA MINOLTA 205i(36:33:9E)';
+  if (tName.includes('kyocera')) return 'Kyocera ECOSYS MA4000x KX';
+  if (tName.includes('epson') || tName.includes('l6370')) return colorPrinter;
+  if (tName.includes('hp') || tName.includes('smart tank')) return colorPrinter;
   return bwPrinter;
 }
 

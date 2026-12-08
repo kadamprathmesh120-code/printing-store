@@ -76,6 +76,9 @@ function runPsScript(psFile, params) {
       });
     }
     execFile('powershell.exe', args, { windowsHide: true, timeout: 60000 }, function(err, stdout, stderr) {
+      if (err) {
+        return reject(new Error((stderr && stderr.trim()) || err.message || 'PowerShell script failed'));
+      }
       resolve({ stdout, stderr });
     });
   });
@@ -360,28 +363,41 @@ async function sendPrinterHeartbeat() {
   } catch (e) {}
 }
 
+function matchPrinterName(pName, targetName) {
+  if (!pName || !targetName) return false;
+  if (pName === targetName) return true;
+  var pLower = String(pName).toLowerCase();
+  var tLower = String(targetName).toLowerCase();
+  if (pLower.includes(tLower) || tLower.includes(pLower)) return true;
+  if ((tLower.includes('205i') || tLower.includes('konica')) && (pLower.includes('205i') || pLower.includes('konica'))) return true;
+  if (tLower.includes('kyocera') && pLower.includes('kyocera')) return true;
+  if ((tLower.includes('epson') || tLower.includes('l6370')) && (pLower.includes('epson') || pLower.includes('l6370'))) return true;
+  if ((tLower.includes('hp95224c') || tLower.includes('hp') || tLower.includes('smart tank')) && (pLower.includes('hp95224c') || pLower.includes('smart tank'))) return true;
+  return false;
+}
+
 async function resolvePrinterName(targetName) {
   var activeBw = BW_PRINTER_DEFAULT;
   if (fs.existsSync(PRINTER_CONFIG)) {
     try { activeBw = JSON.parse(fs.readFileSync(PRINTER_CONFIG, 'utf8')).bwPrinter || activeBw; } catch(e) {}
   }
-  if (!targetName) return activeBw;
+  var wanted = targetName || activeBw;
+  var tName = String(wanted).toLowerCase();
 
-  var tName = (targetName || '').toLowerCase();
-  if (tName.includes('205i') || tName.includes('konica')) return 'KONICA MINOLTA 205i(36:33:9E)';
-  if (tName.includes('kyocera')) return 'Kyocera ECOSYS MA4000x KX';
-  if (tName.includes('epson') || tName.includes('l6370')) return COLOR_PRINTER;
-  if (tName.includes('hp') || tName.includes('smart tank')) return COLOR_PRINTER;
   try {
     var printers = await getPrintersHidden();
     for (var i = 0; i < printers.length; i++) {
       var p = printers[i];
-      if (p && p.name) {
-        var pName = p.name.toLowerCase();
-        if (p.name === targetName || pName.includes(tName) || tName.includes(pName)) return p.name;
+      if (p && p.name && matchPrinterName(p.name, wanted)) {
+        return p.name;
       }
     }
   } catch (e) {}
+
+  if (tName.includes('205i') || tName.includes('konica')) return 'KONICA MINOLTA 205i(36:33:9E)';
+  if (tName.includes('kyocera')) return 'Kyocera ECOSYS MA4000x KX';
+  if (tName.includes('epson') || tName.includes('l6370')) return COLOR_PRINTER;
+  if (tName.includes('hp') || tName.includes('smart tank')) return COLOR_PRINTER;
   return activeBw;
 }
 
@@ -818,6 +834,12 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
     console.log(logPrefix + ' Customer batch ' + currentBatchId + ' (' + batchFiles.length + ' files) successfully printed in 1 job!');
   } catch (e) {
     console.error(logPrefix + ' Error in batch print for ' + currentBatchId + ':', e.message);
+    if (mergedBatchPath && fs.existsSync(mergedBatchPath)) try { fs.unlinkSync(mergedBatchPath); } catch(err){}
+    downloadedItems.forEach(function(it) {
+      if (it.convertedHeicPath && fs.existsSync(it.convertedHeicPath)) try { fs.unlinkSync(it.convertedHeicPath); } catch(err){}
+      if (it.verifiedTempPath && fs.existsSync(it.verifiedTempPath)) try { fs.unlinkSync(it.verifiedTempPath); } catch(err){}
+      if (it.convertedPdfPath && fs.existsSync(it.convertedPdfPath)) try { fs.unlinkSync(it.convertedPdfPath); } catch(err){}
+    });
     batchFiles.forEach(function(o) {
       try { tracker.unmarkOrderPrinted(o.id); } catch(err){}
     });

@@ -21,6 +21,13 @@ if ($orientation -eq 'landscape' -and $img.Width -lt $img.Height) {
 
 $pd = New-Object System.Drawing.Printing.PrintDocument
 $pd.PrinterSettings.PrinterName = $printerName
+if (-not $pd.PrinterSettings.IsValid) {
+  $img.Dispose()
+  $imgStream.Close()
+  $imgStream.Dispose()
+  [Console]::Error.WriteLine("Invalid printer: $printerName")
+  exit 1
+}
 $pd.PrinterSettings.Copies = [short]([Math]::Max(1, $copies))
 
 # Inherit user's default Windows Printing Preferences
