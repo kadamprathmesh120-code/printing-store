@@ -644,13 +644,19 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     console.error(logPrefix + ' Failed to print order ' + order.id + ':', e.message);
     if (rawDownloadedFile && fs.existsSync(rawDownloadedFile)) try { fs.unlinkSync(rawDownloadedFile); } catch(err){}
     if (verifiedTempFile && fs.existsSync(verifiedTempFile)) try { fs.unlinkSync(verifiedTempFile); } catch(err){}
-    var attempts = (failedOrderAttempts.get(order.id) || 0) + 1;
-    failedOrderAttempts.set(order.id, attempts);
-    if (attempts >= 2) {
-      console.error(logPrefix + ' Order ' + order.id + ' failed ' + attempts + ' times; stopping auto-retries to protect queue.');
-      tracker.markOrderPrinted(order.id);
-    } else {
+    // Do not permanently mark order as printed when a local binary/file ENOENT error occurs
+    if (e && (e.code === 'ENOENT' || /ENOENT/i.test(e.message))) {
+      console.error(logPrefix + ' Local printer binary/file missing (ENOENT); keeping order unprinted for retry/alert.');
       try { tracker.unmarkOrderPrinted(order.id); } catch(err){}
+    } else {
+      var attempts = (failedOrderAttempts.get(order.id) || 0) + 1;
+      failedOrderAttempts.set(order.id, attempts);
+      if (attempts >= 2) {
+        console.error(logPrefix + ' Order ' + order.id + ' failed ' + attempts + ' times; stopping auto-retries to protect queue.');
+        tracker.markOrderPrinted(order.id);
+      } else {
+        try { tracker.unmarkOrderPrinted(order.id); } catch(err){}
+      }
     }
   } finally {
     activePrints.delete(order.id);
@@ -1018,6 +1024,11 @@ function startWorker() {
   console.log('Downloads dir:', DOWNLOAD_DIR);
   console.log('Tracking file:', TRACKING_FILE);
   console.log('Already printed:', Object.keys(printed).length, 'orders');
+  if (!fs.existsSync(SUMATRA)) {
+    console.error('❌ [CRITICAL] SumatraPDF executable missing at:', SUMATRA);
+  } else {
+    console.log('SumatraPDF binary ready:', SUMATRA);
+  }
   try { fs.mkdirSync(DOWNLOAD_DIR, { recursive: true }); console.log('Downloads dir ready'); } catch(e) { console.error('Failed to create downloads dir:', e.message); }
   console.log('');
   console.log('IMPORTANT: If the BW printer prints extra copies, run this ONCE as Admin:');
