@@ -713,9 +713,22 @@
           </div>
 
           <div class="security-note-text">
-            <span>🔒</span> <span>Your files are secure & private</span>
+            <span>🔒</span> <span>Your files are secure &amp; private</span>
           </div>
         </div>
+
+        <!-- Subtle single-row kiosk legal/info links -->
+        <footer id="homeBusinessFooter" style="margin-top:14px;padding:2px 4px 8px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;font-size:0.71rem;color:#94a3b8;">
+          <a href="/pricing.html" onclick="event.preventDefault();openInfoPage('prices')" style="color:#64748b;text-decoration:none;font-weight:600;">Pricing</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/contact.html" onclick="event.preventDefault();openInfoPage('contact')" style="color:#64748b;text-decoration:none;font-weight:600;">Contact</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/terms.html" onclick="event.preventDefault();openInfoPage('terms')" style="color:#64748b;text-decoration:none;font-weight:600;">Terms</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/privacy.html" onclick="event.preventDefault();openInfoPage('privacy')" style="color:#64748b;text-decoration:none;font-weight:600;">Privacy</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/refund.html" onclick="event.preventDefault();openInfoPage('refund')" style="color:#64748b;text-decoration:none;font-weight:600;">Refund</a>
+        </footer>
       </div>
     </div>
 
@@ -1622,9 +1635,9 @@
   <!-- Prices Page -->
   <div id="pagePrices" class="nx-page hidden">
     <div class="nx-page-header">
-      <button class="nx-page-back" onclick="navTo('home')"><i data-lucide="arrow-left"
+      <button class="nx-page-back" onclick="closeInfoPage()"><i data-lucide="arrow-left"
           style="width:20px;height:20px;"></i></button>
-      <h2>Printing Rates</h2>
+      <h2>Printing Rates &amp; Pricing</h2>
     </div>
     <div class="nx-page-body">
       <div class="nx-price-card nx-price-bw">
@@ -1634,8 +1647,8 @@
             <rect x="7" y="16" width="10" height="4" />
           </svg></div>
         <div class="nx-price-info">
-          <div class="nx-price-title">B&W Print</div>
-          <div class="nx-price-desc">Black & White Print</div>
+          <div class="nx-price-title">B&amp;W Print (1–20 Sheets)</div>
+          <div class="nx-price-desc">Black &amp; White Standard Print • 21+ Sheets Bulk: ₹3/page</div>
         </div>
         <div class="nx-price-amount">₹5</div>
         <div class="nx-price-unit">/page</div>
@@ -1647,24 +1660,24 @@
             <rect x="7" y="16" width="10" height="4" />
           </svg></div>
         <div class="nx-price-info">
-          <div class="nx-price-title">Color Print</div>
-          <div class="nx-price-desc">Color Print</div>
+          <div class="nx-price-title">Color Print (1–20 Sheets)</div>
+          <div class="nx-price-desc">High-Quality Color Print • 21+ Sheets Bulk: ₹8/page</div>
         </div>
         <div class="nx-price-amount">₹10</div>
         <div class="nx-price-unit">/page</div>
       </div>
-      <div class="nx-price-card nx-price-copy">
+      <div class="nx-price-card nx-price-id">
         <div class="nx-price-icon copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="3" y="3" width="18" height="18" rx="2" />
             <rect x="7" y="7" width="10" height="6" />
             <rect x="7" y="16" width="10" height="4" />
           </svg></div>
         <div class="nx-price-info">
-          <div class="nx-price-title">ID Copy</div>
-          <div class="nx-price-desc">Aadhaar/PAN/DL Copy</div>
+          <div class="nx-price-title">ID Card Copy (B&amp;W / Color)</div>
+          <div class="nx-price-desc">Aadhaar / PAN / DL Front + Back on A4 • ₹5 B&amp;W, ₹10 Color</div>
         </div>
-        <div class="nx-price-amount">₹5</div>
-        <div class="nx-price-unit">/page</div>
+        <div class="nx-price-amount">₹5–10</div>
+        <div class="nx-price-unit">/copy</div>
       </div>
       <div class="nx-price-card nx-price-photocopy">
         <div class="nx-price-icon photocopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -1674,15 +1687,15 @@
             <rect x="8" y="14" width="8" height="6" />
           </svg></div>
         <div class="nx-price-info">
-          <div class="nx-price-title">Hard Copy Xerox</div>
-          <div class="nx-price-desc">Photocopy</div>
+          <div class="nx-price-title">Hard Copy Xerox (Counter)</div>
+          <div class="nx-price-desc">Walk-in Photocopy</div>
         </div>
         <div class="nx-price-amount">₹2</div>
         <div class="nx-price-unit">/page</div>
       </div>
       <div class="nx-note-card">
         <i data-lucide="info" style="width:16px;height:16px;color:#2563eb;"></i>
-        <span>Both side print = double sheets × price. PDF files get best quality.</span>
+        <span>Both side print = 2 pages per sheet. Final payable amount is calculated transparently before payment. Service by <strong>Kadam Xerox (Prop: ANITA SHIVAJI KADAM)</strong>.</span>
       </div>
     </div>
   </div>
@@ -1690,32 +1703,63 @@
   <!-- Contact Page -->
   <div id="pageContact" class="nx-page hidden">
     <div class="nx-page-header">
-      <button class="nx-page-back" onclick="navTo('home')"><i data-lucide="arrow-left"
+      <button class="nx-page-back" onclick="closeInfoPage()"><i data-lucide="arrow-left"
           style="width:20px;height:20px;"></i></button>
-      <h2>Contact</h2>
+      <h2>Contact Us &amp; Business Details</h2>
     </div>
     <div class="nx-page-body">
       <div class="nx-contact-card">
-        <div class="nx-cc-icon"><i data-lucide="map-pin"></i></div>
+        <div class="nx-cc-icon"><i data-lucide="user-check"></i></div>
         <div class="nx-cc-info">
-          <div class="nx-cc-title">Address</div>
-          <div class="nx-cc-text">Kadam Xerox, Main Road, Maharashtra</div>
+          <div class="nx-cc-title">Business &amp; Legal Owner Name</div>
+          <div class="nx-cc-text">Kadam Xerox — Proprietor: <strong>ANITA SHIVAJI KADAM</strong></div>
+        </div>
+      </div>
+      <div class="nx-contact-card">
+        <div class="nx-cc-icon"><i data-lucide="mail"></i></div>
+        <div class="nx-cc-info">
+          <div class="nx-cc-title">Support Email</div>
+          <div class="nx-cc-text"><a href="mailto:anitakadam573@gmail.com" style="color:#2563eb;text-decoration:none;font-weight:600;">anitakadam573@gmail.com</a></div>
         </div>
       </div>
       <div class="nx-contact-card">
         <div class="nx-cc-icon"><i data-lucide="phone"></i></div>
         <div class="nx-cc-info">
-          <div class="nx-cc-title">Phone</div>
-          <div class="nx-cc-text">+91 9881093852</div>
+          <div class="nx-cc-title">Phone / Support Number</div>
+          <div class="nx-cc-text"><a href="tel:+918698411983" style="color:#2563eb;text-decoration:none;font-weight:600;">+91 8698411983</a></div>
+        </div>
+      </div>
+      <div class="nx-contact-card">
+        <div class="nx-cc-icon"><i data-lucide="map-pin"></i></div>
+        <div class="nx-cc-info">
+          <div class="nx-cc-title">Shop Address</div>
+          <div class="nx-cc-text">Kadam Xerox, Main Road, Maharashtra</div>
         </div>
       </div>
       <div class="nx-contact-card">
         <div class="nx-cc-icon"><i data-lucide="clock"></i></div>
         <div class="nx-cc-info">
-          <div class="nx-cc-title">Hours</div>
+          <div class="nx-cc-title">Working Hours</div>
           <div class="nx-cc-text">Mon - Sat: 9:00 AM - 9:00 PM</div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Legal & Policy Page (Terms / Privacy / Refund) -->
+  <div id="pageLegal" class="nx-page hidden">
+    <div class="nx-page-header">
+      <button class="nx-page-back" onclick="closeInfoPage()"><i data-lucide="arrow-left"
+          style="width:20px;height:20px;"></i></button>
+      <h2 id="pageLegalTitle">Policies</h2>
+    </div>
+    <div class="nx-page-body">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        <button type="button" onclick="openInfoPage('terms')" id="btnLegalTerms" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;">Terms &amp; Conditions</button>
+        <button type="button" onclick="openInfoPage('privacy')" id="btnLegalPrivacy" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;">Privacy Policy</button>
+        <button type="button" onclick="openInfoPage('refund')" id="btnLegalRefund" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;">Refund &amp; Cancellation</button>
+      </div>
+      <div id="pageLegalContent" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;font-size:0.84rem;line-height:1.6;color:#334155;"></div>
     </div>
   </div>
 
@@ -7651,8 +7695,8 @@
     if (typeof lucide !== 'undefined') lucide.createIcons();
     (function () { if (localStorage.getItem('notifDismissed')) { var n = document.getElementById('topNotif'); if (n) n.style.display = 'none'; } })();
     function navTo(page) {
-      var pages = ['pagePrices', 'pageContact', 'pageOrders'];
-      pages.forEach(function (p) { document.getElementById(p).classList.add('hidden'); });
+      var pages = ['pagePrices', 'pageContact', 'pageOrders', 'pageLegal'];
+      pages.forEach(function (p) { var el = document.getElementById(p); if (el) el.classList.add('hidden'); });
       document.querySelectorAll('.nx-nav-item').forEach(function (n) { n.classList.remove('active'); });
       var navBtn = document.querySelector('[data-nav="' + page + '"]');
       if (navBtn) navBtn.classList.add('active');
@@ -7671,6 +7715,71 @@
         document.getElementById('pageOrders').classList.remove('hidden');
         if (typeof lucide !== 'undefined') lucide.createIcons();
       }
+    }
+
+    function closeInfoPage() {
+      ['pagePrices', 'pageContact', 'pageOrders', 'pageLegal'].forEach(function (p) {
+        var el = document.getElementById(p);
+        if (el) el.classList.add('hidden');
+      });
+    }
+
+    function openInfoPage(section) {
+      closeInfoPage();
+      if (section === 'prices' || section === 'contact') {
+        var pg = document.getElementById(section === 'prices' ? 'pagePrices' : 'pageContact');
+        if (pg) pg.classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+      }
+      var legalPg = document.getElementById('pageLegal');
+      var titleEl = document.getElementById('pageLegalTitle');
+      var contentEl = document.getElementById('pageLegalContent');
+      var tabMap = { terms: 'btnLegalTerms', privacy: 'btnLegalPrivacy', refund: 'btnLegalRefund' };
+      Object.keys(tabMap).forEach(function (k) {
+        var b = document.getElementById(tabMap[k]);
+        if (b) {
+          b.style.background = (k === section) ? '#2563eb' : '#ffffff';
+          b.style.color = (k === section) ? '#ffffff' : '#334155';
+          b.style.borderColor = (k === section) ? '#2563eb' : '#cbd5e1';
+        }
+      });
+      var contactLine = '<p style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:0.78rem;color:#475569;"><strong>Operator:</strong> Kadam Xerox (Proprietor: ANITA SHIVAJI KADAM)<br><strong>Email:</strong> anitakadam573@gmail.com | <strong>Phone:</strong> +91 8698411983</p>';
+      if (section === 'terms') {
+        if (titleEl) titleEl.textContent = 'Terms & Conditions';
+        if (contentEl) contentEl.innerHTML =
+          '<h3 style="margin:0 0 8px;color:#0f172a;">Terms &amp; Conditions</h3>' +
+          '<p>By uploading documents and placing a print order on <strong>kadamxerox.co.in</strong> (operated by <strong>ANITA SHIVAJI KADAM</strong>), you agree to the following service terms:</p>' +
+          '<ul style="padding-left:18px;margin:8px 0;">' +
+          '<li>Printing services are provided on-site at <strong>Kadam Xerox</strong> upon successful payment confirmation.</li>' +
+          '<li>Applicable rates: B&amp;W ₹5/page (21+ sheets ₹3/page), Color ₹10/page (21+ sheets ₹8/page), ID Card Copy ₹5 (B&amp;W) / ₹10 (Color).</li>' +
+          '<li>Customers are responsible for the legality and accuracy of uploaded documents before confirming payment.</li>' +
+          '<li>Orders are printed instantly at our counter queue; no physical shipping applies (walk-in / counter pickup).</li>' +
+          '</ul>' + contactLine;
+      } else if (section === 'privacy') {
+        if (titleEl) titleEl.textContent = 'Privacy Policy';
+        if (contentEl) contentEl.innerHTML =
+          '<h3 style="margin:0 0 8px;color:#0f172a;">Privacy Policy</h3>' +
+          '<p><strong>Kadam Xerox</strong> (Proprietor: <strong>ANITA SHIVAJI KADAM</strong>) respects your document privacy and personal data:</p>' +
+          '<ul style="padding-left:18px;margin:8px 0;">' +
+          '<li>Uploaded PDFs and photos are processed strictly to render preview pages and print your requested order.</li>' +
+          '<li>We only collect customer display name and order details needed for token identification and payment verification.</li>' +
+          '<li>Payments are processed securely via authorized payment gateways (Cashfree / Razorpay); we never store card or UPI PIN credentials.</li>' +
+          '<li>We never sell, share, or publish customer files or personal details to third parties.</li>' +
+          '</ul>' + contactLine;
+      } else {
+        if (titleEl) titleEl.textContent = 'Refund & Cancellation Policy';
+        if (contentEl) contentEl.innerHTML =
+          '<h3 style="margin:0 0 8px;color:#0f172a;">Refund &amp; Cancellation Policy</h3>' +
+          '<p>Because document printing begins automatically upon successful payment confirmation:</p>' +
+          '<ul style="padding-left:18px;margin:8px 0;">' +
+          '<li><strong>Cancellation:</strong> Orders cannot be cancelled once printing has started at the counter.</li>' +
+          '<li><strong>Failed Print / Duplicate Debit:</strong> If money is deducted and your print fails due to a printer, file, or network error at Kadam Xerox, a full refund or free reprint is issued immediately.</li>' +
+          '<li><strong>Refund Timeline:</strong> Approved refunds are processed within 5–7 business days to the original payment method, or settled immediately at the shop counter on verification.</li>' +
+          '</ul>' + contactLine;
+      }
+      if (legalPg) legalPg.classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
     function dismissNotif() { var n = document.getElementById('topNotif'); if (n) n.style.display = 'none'; localStorage.setItem('notifDismissed', '1'); }
