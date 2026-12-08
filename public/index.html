@@ -1109,9 +1109,9 @@
     <div id="fileCountDisplay" style="display:none;">0</div>
 
     <!-- Hidden file inputs -->
-    <input type="file" id="fileInput" accept="application/pdf,image/*,.pdf,.doc,.docx,.jpg,.jpeg,.png,.txt" multiple
+    <input type="file" id="fileInput" accept="application/pdf,image/*,.pdf,.doc,.docx,.jpg,.jpeg,.png,.heic,.heif,.txt" multiple
       style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" onchange="onFilesSelected(this.files, false)">
-    <input type="file" id="addMoreInput" accept="application/pdf,image/*,.pdf,.doc,.docx,.jpg,.jpeg,.png,.txt" multiple
+    <input type="file" id="addMoreInput" accept="application/pdf,image/*,.pdf,.doc,.docx,.jpg,.jpeg,.png,.heic,.heif,.txt" multiple
       style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" onchange="onFilesSelected(this.files, true)">
     <input type="file" id="cameraInput" accept="image/*" capture="environment"
       style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" onchange="onFilesSelected(this.files, false)">
@@ -2984,7 +2984,35 @@
       }
     }
 
-    function onFilesSelected(files, append) {
+    function isHeicClientFile(f) {
+      if (!f) return false;
+      var ext = (f.name || '').split('.').pop().toLowerCase();
+      var tp = (f.type || '').toLowerCase();
+      return ext === 'heic' || ext === 'heif' || tp.indexOf('heic') !== -1 || tp.indexOf('heif') !== -1;
+    }
+
+    async function convertHeicClientFile(f) {
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 45000) : null;
+      try {
+        var fd = new FormData();
+        fd.append('file', f, f.name || 'photo.heic');
+        var opts = { method: 'POST', body: fd };
+        if (ctrl) opts.signal = ctrl.signal;
+        var resp = await fetch('/api/convert-heic', opts);
+        if (tid) clearTimeout(tid);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        var blob = await resp.blob();
+        var jpgName = (f.name || 'photo').replace(/\.(heic|heif)$/i, '') + '.jpg';
+        return new File([blob], jpgName, { type: 'image/jpeg', lastModified: f.lastModified || Date.now() });
+      } catch (err) {
+        if (tid) clearTimeout(tid);
+        console.warn('[HEIC] Client conversion fallback for', f.name, err.message);
+        return f;
+      }
+    }
+
+    async function onFilesSelected(files, append) {
       if (!files || files.length === 0) return;
       if (!append) {
         selectedFiles = [];
@@ -2995,8 +3023,26 @@
       var previousPageCount = (window.allPreviewPages && window.allPreviewPages.length) ? window.allPreviewPages.length : 0;
       selectedEditFilter = (selectedPrintType === 'color') ? 'original' : 'magic';
 
-      var fileArr = [];
-      for (var i = 0; i < files.length; i++) fileArr.push(files[i]);
+      var rawArr = [];
+      for (var i = 0; i < files.length; i++) rawArr.push(files[i]);
+      if (document.getElementById('fileInput')) document.getElementById('fileInput').value = '';
+      if (document.getElementById('addMoreInput')) document.getElementById('addMoreInput').value = '';
+      if (document.getElementById('cameraInput')) document.getElementById('cameraInput').value = '';
+
+      // Auto-convert iPhone/Samsung .heic / .heif photos cleanly to universal JPEG before preview & print
+      var heicCount = rawArr.filter(isHeicClientFile).length;
+      var fileArr = rawArr.slice();
+      if (heicCount > 0) {
+        var convertedHeic = 0;
+        showProgress('Converting iPhone/HEIC photo (1/' + heicCount + ')...', 12);
+        for (var hi = 0; hi < fileArr.length; hi++) {
+          if (isHeicClientFile(fileArr[hi])) {
+            convertedHeic++;
+            showProgress('Converting iPhone/HEIC photo (' + convertedHeic + '/' + heicCount + ')...', Math.round(12 + (convertedHeic / heicCount) * 18));
+            fileArr[hi] = await convertHeicClientFile(fileArr[hi]);
+          }
+        }
+      }
 
       var imageFiles = [];
       var pdfFiles = [];
@@ -3005,18 +3051,14 @@
         var f = fileArr[i];
         var ext = (f.name || '').split('.').pop().toLowerCase();
         var isImgType = (f.type && f.type.indexOf('image/') === 0);
-        if (isImgType || ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'heic', 'jfif'].includes(ext)) {
+        if (isImgType || ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'heic', 'heif', 'jfif'].includes(ext)) {
           imageFiles.push(f);
         } else {
           pdfFiles.push(f);
         }
       }
 
-      if (document.getElementById('fileInput')) document.getElementById('fileInput').value = '';
-      if (document.getElementById('addMoreInput')) document.getElementById('addMoreInput').value = '';
-      if (document.getElementById('cameraInput')) document.getElementById('cameraInput').value = '';
-
-      showProgress('Loading documents...', 20);
+      showProgress('Loading documents...', 30);
 
       // Kick off lightweight parallel ID Card Auto-Detection ONLY on fresh Step 1 upload of 1-2 files (same type)
       var detectSessionId = ++window._idDetectSessionId;
@@ -5230,8 +5272,13 @@
       idcUpdatePreview();
     }
 
-    function idcLoadFileDirect(f, side) {
+    async function idcLoadFileDirect(f, side) {
       if (!f) return;
+      if (typeof isHeicClientFile === 'function' && isHeicClientFile(f)) {
+        var cap0 = document.getElementById('idcStep1Caption');
+        if (cap0) cap0.textContent = 'Converting iPhone/HEIC photo...';
+        f = await convertHeicClientFile(f);
+      }
       if (side === 'front') {
         idcFrontFile = f;
         idcFrontCropped = null;

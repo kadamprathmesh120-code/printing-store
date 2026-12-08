@@ -7,6 +7,7 @@ const { exec, spawn, execFile } = require('child_process');
 const combiner = require('./print-batch-combiner');
 const { PDFDocument } = require('pdf-lib');
 const sigVerifier = require('./pdf-signature-verifier');
+const heicHelper = require('./heic-helper');
 
 async function prepareVerifiedPdfPath(pdfPath, prefixTag) {
   var destPath = path.join(DOWNLOAD_DIR, 'sigverified_' + String(prefixTag || 'job').replace(/[^a-zA-Z0-9_-]/g, '') + '_' + Date.now() + '.pdf');
@@ -500,6 +501,8 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
   var combinedPath = '';
   var localFile = '';
   var convertedWordPdf = '';
+  var convertedHeicFile = '';
+  var convertedBackHeicFile = '';
   var rawDownloadedFile = '';
   var verifiedTempFile = '';
   try {
@@ -557,8 +560,28 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
 
     console.log(logPrefix + ' Printing ' + pdfPages + ' pages to ' + resolvedPrinter + ' (est ' + Math.round(printTimeSec) + 's)...');
     var isPdf = ext === '.pdf';
-    var isImage = ['.jpg', '.jpeg', '.png'].includes(ext);
+    var isImage = ['.jpg', '.jpeg', '.png', '.heic', '.heif', '.webp', '.bmp'].includes(ext);
     var orient = (order.orientation || 'portrait').toLowerCase();
+
+    if (ext === '.heic' || ext === '.heif' || (!isPdf && heicHelper.isHeicFile(localFile))) {
+      var hDest = path.join(DOWNLOAD_DIR, 'heic_' + path.basename(order.file_path, ext) + '_' + Date.now() + '.jpg');
+      var hRes = await heicHelper.ensurePrintableImagePath(localFile, hDest);
+      if (hRes.convertedTempPath) {
+        convertedHeicFile = hRes.convertedTempPath;
+        localFile = hRes.path;
+        ext = '.jpg';
+        isImage = true;
+        console.log(logPrefix + ' Converted HEIC to printable JPEG:', path.basename(localFile));
+      }
+    }
+    if (backLocal && (/\.(heic|heif)$/i.test(backLocal) || heicHelper.isHeicFile(backLocal))) {
+      var hbDest = path.join(DOWNLOAD_DIR, 'heic_back_' + path.basename(order.back_file_path || 'back') + '_' + Date.now() + '.jpg');
+      var hbRes = await heicHelper.ensurePrintableImagePath(backLocal, hbDest);
+      if (hbRes.convertedTempPath) {
+        convertedBackHeicFile = hbRes.convertedTempPath;
+        backLocal = hbRes.path;
+      }
+    }
 
     if (order.is_id_copy) {
       combinedPath = path.join(DOWNLOAD_DIR, 'combined_' + order.file_path);
@@ -610,6 +633,8 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
     try {
       if (rawDownloadedFile && fs.existsSync(rawDownloadedFile)) { fs.unlinkSync(rawDownloadedFile); }
       if (convertedWordPdf && fs.existsSync(convertedWordPdf)) { fs.unlinkSync(convertedWordPdf); }
+      if (convertedHeicFile && fs.existsSync(convertedHeicFile)) { fs.unlinkSync(convertedHeicFile); }
+      if (convertedBackHeicFile && fs.existsSync(convertedBackHeicFile)) { fs.unlinkSync(convertedBackHeicFile); }
       if (verifiedTempFile && fs.existsSync(verifiedTempFile)) { fs.unlinkSync(verifiedTempFile); }
       if (localFile && localFile !== rawDownloadedFile && localFile !== convertedWordPdf && fs.existsSync(localFile)) { fs.unlinkSync(localFile); }
       if (backLocal && fs.existsSync(backLocal)) { fs.unlinkSync(backLocal); }
@@ -679,6 +704,22 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
         }
       }
 
+      var convertedHeicPath = null;
+      if (ext === '.heic' || ext === '.heif' || (ext !== '.pdf' && heicHelper.isHeicFile(localFile))) {
+        try {
+          var bhDest = path.join(DOWNLOAD_DIR, 'heic_batch_' + path.basename(ord.file_path, ext) + '_' + Date.now() + '.jpg');
+          var bhRes = await heicHelper.ensurePrintableImagePath(localFile, bhDest);
+          if (bhRes.convertedTempPath) {
+            convertedHeicPath = bhRes.convertedTempPath;
+            localFile = bhRes.path;
+            ext = '.jpg';
+            console.log(logPrefix + ' Converted batch HEIC to JPEG:', path.basename(localFile));
+          }
+        } catch (bhErr) {
+          console.error(logPrefix + ' Batch HEIC conversion warning:', bhErr.message);
+        }
+      }
+
       var verifiedTempPdf = null;
       if (ext === '.pdf') {
         var vPrep = await prepareVerifiedPdfPath(localFile, ord.id);
@@ -693,6 +734,7 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
         filePath: localFile,
         rawFilePath: rawDocFile,
         convertedPdfPath: convertedWordPdf,
+        convertedHeicPath: convertedHeicPath,
         verifiedTempPath: verifiedTempPdf,
         fileName: ord.file_name,
         ext: ext,
@@ -761,6 +803,7 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
       if (item.filePath && fs.existsSync(item.filePath)) try { fs.unlinkSync(item.filePath); } catch(e){}
       if (item.rawFilePath && item.rawFilePath !== item.filePath && fs.existsSync(item.rawFilePath)) try { fs.unlinkSync(item.rawFilePath); } catch(e){}
       if (item.convertedPdfPath && fs.existsSync(item.convertedPdfPath)) try { fs.unlinkSync(item.convertedPdfPath); } catch(e){}
+      if (item.convertedHeicPath && fs.existsSync(item.convertedHeicPath)) try { fs.unlinkSync(item.convertedHeicPath); } catch(e){}
       if (item.verifiedTempPath && fs.existsSync(item.verifiedTempPath)) try { fs.unlinkSync(item.verifiedTempPath); } catch(e){}
       if (item.backFilePath && fs.existsSync(item.backFilePath)) try { fs.unlinkSync(item.backFilePath); } catch(e){}
     }

@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { PDFDocument } = require('pdf-lib');
 const { execFileSync } = require('child_process');
+const heicHelper = require('./heic-helper');
 
 /**
  * Converts any image format (BMP, WebP, progressive JPEG, etc.) to a standard PNG using GDI+
@@ -28,6 +29,10 @@ function convertImageToPng(srcPath, destPath) {
  */
 async function embedAnyImage(doc, imgPath) {
   let bytes = fs.readFileSync(imgPath);
+  if (heicHelper.hasHeicMagicBytes(bytes) || /\.(heic|heif)$/i.test(imgPath)) {
+    const jpgBytes = await heicHelper.convertHeicBufferToJpeg(bytes);
+    return await doc.embedJpg(jpgBytes);
+  }
   // 1. Direct JPEG embed
   try {
     return await doc.embedJpg(bytes);
@@ -141,7 +146,7 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
     const imageEmbedMap = new Map();
     await Promise.all(items.map(async (item) => {
       const ext = (item.ext || path.extname(item.filePath || item.fileName || '')).toLowerCase();
-      if (['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif'].includes(ext) && !item.isIdCopy && item.filePath) {
+      if (['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif', '.heic', '.heif'].includes(ext) && !item.isIdCopy && item.filePath) {
         try {
           const embedded = await embedAnyImage(mergedDoc, item.filePath);
           imageEmbedMap.set(item.filePath, embedded);
@@ -157,26 +162,40 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
 
       if (item.isIdCopy) {
         // Run combine-idcopy.ps1 if front + back
-        let combinedImgPath = item.filePath;
+        let frontSrc = item.filePath;
+        let backSrc = item.backFilePath;
+        if (frontSrc && heicHelper.isHeicFile(frontSrc)) {
+          const fJpg = frontSrc + '.' + Date.now() + '.heic.jpg';
+          await heicHelper.ensurePrintableImagePath(frontSrc, fJpg);
+          tempFilesToClean.push(fJpg);
+          frontSrc = fJpg;
+        }
+        if (backSrc && heicHelper.isHeicFile(backSrc)) {
+          const bJpg = backSrc + '.' + Date.now() + '.heic.jpg';
+          await heicHelper.ensurePrintableImagePath(backSrc, bJpg);
+          tempFilesToClean.push(bJpg);
+          backSrc = bJpg;
+        }
+        let combinedImgPath = frontSrc;
         if (item.runIdCombine) {
           const combinePs = path.join(__dirname, 'combine-idcopy.ps1');
-          combinedImgPath = item.filePath + '.combined_id.png';
+          combinedImgPath = frontSrc + '.combined_id.png';
           tempFilesToClean.push(combinedImgPath);
           const psScript = `
             Add-Type -AssemblyName System.Drawing
-            & '${combinePs.replace(/'/g, "''")}' -frontPath '${item.filePath.replace(/'/g, "''")}' ${item.backFilePath ? `-backPath '${item.backFilePath.replace(/'/g, "''")}'` : ''} -outputPath '${combinedImgPath.replace(/'/g, "''")}'
+            & '${combinePs.replace(/'/g, "''")}' -frontPath '${frontSrc.replace(/'/g, "''")}' ${backSrc ? `-backPath '${backSrc.replace(/'/g, "''")}'` : ''} -outputPath '${combinedImgPath.replace(/'/g, "''")}'
           `;
           try {
             execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psScript], { windowsHide: true, timeout: 30000 });
           } catch (e) {
             console.error('[COMBINER] combine-idcopy error:', e.message);
-            combinedImgPath = item.filePath;
+            combinedImgPath = frontSrc;
           }
         }
         pagesAdded = await addImagePage(mergedDoc, combinedImgPath, item.orientation || 'portrait');
       } else if (ext === '.pdf') {
         pagesAdded = await addPdfPages(mergedDoc, item.filePath, item.pageRange || 'all');
-      } else if (['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif'].includes(ext)) {
+      } else if (['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif', '.heic', '.heif'].includes(ext)) {
         const preImg = imageEmbedMap.get(item.filePath);
         pagesAdded = await addImagePage(mergedDoc, preImg || item.filePath, item.orientation || 'portrait');
       } else {

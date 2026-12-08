@@ -16,6 +16,7 @@ const tracker = require('./printer-tracker');
 const combiner = require('./print-batch-combiner');
 const idDetector = require('./id-card-detector');
 const sigVerifier = require('./pdf-signature-verifier');
+const heicHelper = require('./heic-helper');
 
 async function prepareVerifiedPdfPathServer(pdfPath, prefixTag) {
   const safeTag = String(prefixTag || 'job').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -704,6 +705,8 @@ const storage = multer.diskStorage({
       if (file.mimetype.startsWith('image/jpeg')) ext = '.jpg';
       else if (file.mimetype.startsWith('image/png')) ext = '.png';
       else if (file.mimetype.startsWith('image/webp')) ext = '.webp';
+      else if (file.mimetype.startsWith('image/heic')) ext = '.heic';
+      else if (file.mimetype.startsWith('image/heif')) ext = '.heif';
       else if (file.mimetype === 'application/pdf') ext = '.pdf';
       else ext = '.pdf';
     } else if (!ext) {
@@ -726,6 +729,8 @@ const upload = multer({
       if (file.mimetype.startsWith('image/jpeg')) ext = '.jpg';
       else if (file.mimetype.startsWith('image/png')) ext = '.png';
       else if (file.mimetype.startsWith('image/webp')) ext = '.webp';
+      else if (file.mimetype.startsWith('image/heic')) ext = '.heic';
+      else if (file.mimetype.startsWith('image/heif')) ext = '.heif';
       else if (file.mimetype === 'application/pdf') ext = '.pdf';
     }
     // Accept standard extensions, image mime types, or extensionless WhatsApp / DigiLocker downloads (application/octet-stream)
@@ -741,6 +746,10 @@ const upload = multer({
 const uploadDetectMem = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 }
+});
+const uploadHeicMem = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 45 * 1024 * 1024 }
 });
 
 app.use(express.json());
@@ -1000,7 +1009,26 @@ app.post('/api/upload', (req, res) => {
       // First pass: calculate sheets & base price per file
       const fileSheets = [];
       for (const file of files) {
-        const ext = path.extname(file.originalname).toLowerCase();
+        let ext = path.extname(file.originalname).toLowerCase();
+        // Safety fallback: convert raw .heic/.heif uploads to universal JPEG cleanly
+        if (ext === '.heic' || ext === '.heif' || (ext !== '.pdf' && heicHelper.isHeicFile(file.path, file.mimetype))) {
+          try {
+            const jpgFilename = path.basename(file.filename, path.extname(file.filename)) + '.jpg';
+            const jpgPath = path.join(path.dirname(file.path), jpgFilename);
+            await heicHelper.ensurePrintableImagePath(file.path, jpgPath);
+            if (fs.existsSync(jpgPath)) {
+              const oldPath = file.path;
+              file.path = jpgPath;
+              file.filename = jpgFilename;
+              file.originalname = file.originalname.replace(/\.(heic|heif)$/i, '') + '.jpg';
+              ext = '.jpg';
+              try { if (oldPath !== jpgPath && fs.existsSync(oldPath)) fs.unlinkSync(oldPath); } catch (e) {}
+              console.log(`[HEIC] Auto-converted upload to JPEG: ${file.originalname}`);
+            }
+          } catch (heicErr) {
+            console.error('[HEIC] Upload conversion error:', heicErr.message);
+          }
+        }
         let pages = await getPageCount(file.path, ext);
 
         const manualPages = req.body['pageCount_' + file.originalname];
@@ -1209,6 +1237,31 @@ app.post('/api/verify-pdf-signature', (req, res) => {
     } catch (verifyErr) {
       console.error('[SIG-VERIFY] API error:', verifyErr.message);
       res.json({ signed: false, verified: false, reason: 'VERIFY_ERROR' });
+    }
+  });
+});
+
+// Convert iPhone/Samsung .heic / .heif photos to universal browser-ready JPEG for live preview & print
+const heicConvertUploadMw = uploadHeicMem.single('file');
+app.post('/api/convert-heic', (req, res) => {
+  heicConvertUploadMw(req, res, async function (err) {
+    if (err) {
+      return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'HEIC photo exceeds 45MB limit.' : err.message });
+    }
+    const t0 = Date.now();
+    try {
+      const file = req.file;
+      if (!file || !file.buffer || file.buffer.length === 0) {
+        return res.status(400).json({ error: 'No HEIC file uploaded' });
+      }
+      const jpgBuf = await heicHelper.convertHeicBufferToJpeg(file.buffer);
+      console.log(`[HEIC] API converted "${file.originalname || ''}" (${(file.size / 1024).toFixed(0)}KB -> ${(jpgBuf.length / 1024).toFixed(0)}KB) in ${Date.now() - t0}ms`);
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(jpgBuf);
+    } catch (convErr) {
+      console.error('[HEIC] API conversion failed:', convErr.message);
+      res.status(422).json({ error: 'Could not convert HEIC photo: ' + convErr.message });
     }
   });
 });
@@ -1887,7 +1940,7 @@ app.use('/api/admin', (req, res, next) => {
 async function printFile(filePath, fileName, printer, printType, printSide, pageRange, copies, orientation) {
   const ext = path.extname(fileName).toLowerCase();
   const isPdf = ext === '.pdf';
-  const isImage = ['.jpg', '.jpeg', '.png'].includes(ext);
+  const isImage = ['.jpg', '.jpeg', '.png', '.heic', '.heif', '.webp', '.bmp'].includes(ext);
   const copyNum = Math.max(1, parseInt(copies) || 1);
   const orient = (orientation || 'portrait').toLowerCase();
   if (isPdf) {
@@ -1911,8 +1964,21 @@ async function printFile(filePath, fileName, printer, printType, printSide, page
       }
     }
   } else if (isImage) {
-    const imgParams = { filePath, printerName: printer, copies: copyNum, orientation: orient };
-    await runPsScript(path.join(__dirname, 'print-image.ps1'), imgParams);
+    let targetImgPath = filePath;
+    let tempHeicJpg = null;
+    if (ext === '.heic' || ext === '.heif' || heicHelper.isHeicFile(filePath)) {
+      const hRes = await heicHelper.ensurePrintableImagePath(filePath, filePath + '_' + Date.now() + '.heic.jpg');
+      targetImgPath = hRes.path;
+      tempHeicJpg = hRes.convertedTempPath;
+    }
+    try {
+      const imgParams = { filePath: targetImgPath, printerName: printer, copies: copyNum, orientation: orient };
+      await runPsScript(path.join(__dirname, 'print-image.ps1'), imgParams);
+    } finally {
+      if (tempHeicJpg && fs.existsSync(tempHeicJpg)) {
+        try { fs.unlinkSync(tempHeicJpg); } catch (e) {}
+      }
+    }
   } else {
     await execP('print /D:"' + printer + '" "' + filePath + '"');
   }
