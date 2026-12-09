@@ -12,21 +12,18 @@
     rel="stylesheet">
   <style>
     :root {
-      --bg-base: #f1f5f9;
-      --card-white: #ffffff;
-      --border-soft: #cbd5e1;
-      --purple-deep: #0f172a;
-      --purple-main: #0f172a;
-      --purple-bright: #0284c7;
-      --pink-accent: #15803d;
-      --indigo-dark: #0f172a;
-      --text-muted: #475569;
-      --green-main: #15803d;
-      --green-bright: #16a34a;
-      --green-dark: #14532d;
-      --amber-main: #b45309;
-      --amber-bright: #f59e0b;
-      --teal-printing: #0f766e;
+      --bg-base: #f5f3ff;
+      --card-white: rgba(255, 255, 255, 0.96);
+      --border-soft: #e9e4ff;
+      --purple-deep: #4c1d95;
+      --purple-main: #7c3aed;
+      --purple-bright: #9333ea;
+      --pink-accent: #d946ef;
+      --indigo-dark: #1e1b4b;
+      --text-muted: #64748b;
+      --green-main: #16a34a;
+      --green-bright: #22c55e;
+      --green-dark: #065f46;
       --font-display: 'Outfit', -apple-system, sans-serif;
       --font-body: 'Plus Jakarta Sans', -apple-system, sans-serif;
     }
@@ -44,7 +41,12 @@
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background: var(--bg-base);
+      background:
+        radial-gradient(circle at 6% 12%, rgba(167, 139, 250, 0.16) 0%, transparent 32%),
+        radial-gradient(circle at 92% 16%, rgba(139, 92, 246, 0.18) 0%, transparent 35%),
+        radial-gradient(circle at 82% 88%, rgba(236, 72, 153, 0.14) 0%, transparent 34%),
+        radial-gradient(circle at 12% 86%, rgba(196, 181, 253, 0.22) 0%, transparent 38%),
+        linear-gradient(135deg, #f5f3ff 0%, #ffffff 50%, #faf5ff 100%);
       font-family: var(--font-body);
       color: var(--indigo-dark);
     }
@@ -53,16 +55,41 @@
     .kiosk-frame-container {
       width: 100vw;
       height: 100vh;
-      padding: clamp(8px, 1vh, 12px) clamp(12px, 1.5vw, 20px);
+      padding: clamp(10px, 1.4vh, 16px) clamp(18px, 2.2vw, 28px) clamp(8px, 1vh, 12px);
       display: flex;
       flex-direction: column;
-      gap: clamp(8px, 1.1vh, 12px);
+      gap: clamp(8px, 1.25vh, 14px);
       position: relative;
       z-index: 1;
     }
 
+    /* Decorative subtle corner blobs */
+    .bg-wave-top {
+      position: fixed;
+      top: -110px;
+      right: 120px;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(167, 139, 250, 0.22), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .bg-wave-bottom {
+      position: fixed;
+      bottom: -80px;
+      right: -40px;
+      width: 340px;
+      height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(192, 132, 252, 0.24), transparent 72%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
     /* -------------------------------------------------------------
-       1. TOP HEADER BAR (Fixed Consistent ATM Header)
+       1. TOP HEADER BAR (Clean Floating Layout matching Mockup)
     ------------------------------------------------------------- */
     .header-bar {
       display: flex;
@@ -70,24 +97,22 @@
       justify-content: space-between;
       flex-shrink: 0;
       gap: 14px;
-      padding: clamp(6px, 0.9vh, 10px) clamp(14px, 1.6vw, 22px);
-      background: #ffffff;
-      border: 1.5px solid var(--border-soft);
-      border-radius: 12px;
+      padding: 2px 4px;
     }
 
     .brand-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       min-width: 0;
     }
 
     .brand-logo-box {
-      width: clamp(40px, 3.6vw, 48px);
-      height: clamp(40px, 3.6vw, 48px);
-      border-radius: 10px;
-      background: #0f172a;
+      width: clamp(44px, 4.2vw, 54px);
+      height: clamp(44px, 4.2vw, 54px);
+      border-radius: 15px;
+      background: linear-gradient(135deg, #4f46e5 0%, #8b5cf6 55%, #a855f7 100%);
+      box-shadow: 0 8px 20px rgba(109, 40, 217, 0.28);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -95,52 +120,71 @@
     }
 
     .brand-logo-box svg {
-      width: 58%;
-      height: 58%;
+      width: 60%;
+      height: 60%;
     }
 
     .brand-text-block h1 {
       font-family: var(--font-display);
-      font-size: clamp(1.25rem, 1.8vw, 1.68rem);
+      font-size: clamp(1.25rem, 1.9vw, 1.72rem);
       font-weight: 900;
-      letter-spacing: 0.2px;
-      color: #0f172a;
+      letter-spacing: -0.4px;
+      color: #1e1b4b;
       line-height: 1.05;
       white-space: nowrap;
     }
 
     .brand-text-block h1 span {
-      color: var(--green-main);
+      background: linear-gradient(90deg, #7c3aed, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     .brand-subline {
-      font-size: clamp(0.6rem, 0.72vw, 0.72rem);
-      font-weight: 800;
-      letter-spacing: 1.8px;
-      color: var(--text-muted);
+      font-size: clamp(0.62rem, 0.78vw, 0.76rem);
+      font-weight: 700;
+      letter-spacing: 2.1px;
+      color: #64748b;
       text-transform: uppercase;
-      margin-top: 2px;
+      margin-top: 3px;
       white-space: nowrap;
     }
 
-    /* Center Capsule */
+    /* Center Capsule: Kyocera Online */
     .machine-status-capsule {
-      background: #f8fafc;
-      border: 1.5px solid var(--border-soft);
-      padding: clamp(6px, 0.8vh, 9px) clamp(14px, 1.8vw, 20px);
-      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 252, 0.94));
+      border: 1.5px solid #e2e8f0;
+      padding: clamp(7px, 0.9vh, 10px) clamp(16px, 2vw, 24px);
+      border-radius: 9999px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+      box-shadow: 0 6px 20px rgba(76, 29, 149, 0.08);
       max-width: 44%;
     }
 
     .status-orb {
-      width: 11px;
-      height: 11px;
+      width: 12px;
+      height: 12px;
       border-radius: 50%;
       background: var(--green-bright);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.75);
+      animation: pulse-glow 2s infinite;
       flex-shrink: 0;
+    }
+
+    @keyframes pulse-glow {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      50% {
+        transform: scale(1.22);
+        opacity: 0.75;
+      }
     }
 
     .machine-label-info {
@@ -180,7 +224,7 @@
     .clock-icon-svg {
       width: clamp(24px, 2.2vw, 30px);
       height: clamp(24px, 2.2vw, 30px);
-      color: #0f172a;
+      color: #5b21b6;
       flex-shrink: 0;
     }
 
@@ -209,57 +253,145 @@
     ------------------------------------------------------------- */
     .main-grid {
       display: grid;
-      grid-template-columns: 44% minmax(0, 1fr);
-      gap: clamp(12px, 1.4vw, 18px);
+      grid-template-columns: 43% 1fr;
+      gap: clamp(14px, 1.8vw, 22px);
       flex: 1;
       min-height: 0;
     }
 
-    /* Left Panel: Identical Flat Centered QR Card Across All 6 Screens */
+    /* Left Panel: QR Code Card */
     .panel-qr {
-      background: #ffffff;
+      background: var(--card-white);
       border: 1.5px solid var(--border-soft);
-      border-radius: 14px;
-      padding: clamp(14px, 1.8vh, 22px) clamp(14px, 1.8vw, 22px);
+      border-radius: 24px;
+      padding: clamp(14px, 1.8vh, 20px) clamp(18px, 2vw, 26px);
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: space-evenly;
-      gap: clamp(10px, 1.3vh, 16px);
+      justify-content: space-between;
+      gap: clamp(6px, 0.9vh, 12px);
+      box-shadow: 0 10px 30px rgba(76, 29, 149, 0.08);
       position: relative;
       min-height: 0;
     }
 
+    .scan-pill-badge {
+      background: linear-gradient(90deg, #4f46e5 0%, #8b5cf6 52%, #db2777 100%);
+      color: #ffffff;
+      border-radius: 9999px;
+      padding: clamp(8px, 1vh, 11px) clamp(24px, 2.5vw, 36px);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-size: clamp(1.05rem, 1.45vw, 1.38rem);
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      box-shadow: 0 8px 22px rgba(124, 58, 237, 0.32), 0 3px 0 rgba(67, 56, 202, 0.45), inset 0 1.5px 0 rgba(255, 255, 255, 0.38);
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+      animation: float3DPill 4.2s ease-in-out infinite;
+    }
+
+    .scan-pill-badge::after,
+    .giant-countdown-button::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -35%;
+      width: 28%;
+      height: 200%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transform: skewX(-24deg);
+      animation: pillGlossSweep 4.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes float3DPill {
+
+      0%,
+      100% {
+        transform: perspective(500px) translateY(0) rotateX(0deg);
+      }
+
+      50% {
+        transform: perspective(500px) translateY(-2px) rotateX(4deg);
+      }
+    }
+
+    @keyframes pillGlossSweep {
+
+      0%,
+      62% {
+        left: -35%;
+        opacity: 0;
+      }
+
+      70% {
+        opacity: 1;
+      }
+
+      92%,
+      100% {
+        left: 120%;
+        opacity: 0;
+      }
+    }
+
+    .scan-pill-badge svg {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
     .qr-stage-center {
-      width: 100%;
-      flex: 1 1 auto;
+      flex: 1;
       min-height: 0;
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 4px 0;
     }
 
     .qr-bracket-box {
       position: relative;
-      padding: clamp(12px, 1.5vh, 20px);
-      border-radius: 12px;
+      padding: clamp(10px, 1.4vh, 16px);
+      border-radius: 26px;
       background: #ffffff;
-      border: 2px solid #e2e8f0;
+      border: 2px solid #e9d5ff;
+      box-shadow: 0 14px 40px rgba(124, 58, 237, 0.16), 0 0 0 6px rgba(139, 92, 246, 0.05);
       display: flex;
       align-items: center;
       justify-content: center;
-      width: min(92%, clamp(320px, 56vh, 520px));
+      height: 100%;
       max-height: 100%;
-      height: auto;
+      max-width: 92%;
       aspect-ratio: 1 / 1;
+    }
+
+    @keyframes cornerGlowPulse {
+
+      0%,
+      100% {
+        border-color: #7c3aed;
+        filter: drop-shadow(0 0 0 rgba(124, 58, 237, 0));
+      }
+
+      50% {
+        border-color: #a855f7;
+        filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.45));
+      }
     }
 
     .qr-corner {
       position: absolute;
-      width: clamp(24px, 2.4vw, 32px);
-      height: clamp(24px, 2.4vw, 32px);
-      border: 3.5px solid #0f172a;
+      width: clamp(26px, 2.6vw, 34px);
+      height: clamp(26px, 2.6vw, 34px);
+      border: 4.5px solid #7c3aed;
       pointer-events: none;
+      animation: cornerGlowPulse 3.2s ease-in-out infinite;
     }
 
     .qr-corner.tl {
@@ -267,7 +399,7 @@
       left: -2px;
       border-right: none;
       border-bottom: none;
-      border-top-left-radius: 10px;
+      border-top-left-radius: 18px;
     }
 
     .qr-corner.tr {
@@ -275,7 +407,7 @@
       right: -2px;
       border-left: none;
       border-bottom: none;
-      border-top-right-radius: 10px;
+      border-top-right-radius: 18px;
     }
 
     .qr-corner.bl {
@@ -283,7 +415,7 @@
       left: -2px;
       border-right: none;
       border-top: none;
-      border-bottom-left-radius: 10px;
+      border-bottom-left-radius: 18px;
     }
 
     .qr-corner.br {
@@ -291,71 +423,80 @@
       right: -2px;
       border-left: none;
       border-top: none;
-      border-bottom-right-radius: 10px;
+      border-bottom-right-radius: 18px;
     }
 
     .qr-img {
       width: 100%;
       height: 100%;
       display: block;
-      border-radius: 6px;
+      border-radius: 14px;
       object-fit: contain;
       background: #ffffff;
+      padding: 4px;
     }
 
     .qr-bottom-group {
       display: flex;
       flex-direction: column;
       align-items: center;
-      text-align: center;
       gap: 4px;
       flex-shrink: 0;
     }
 
-    .qr-minimal-title {
+    .qr-bottom-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
       font-family: var(--font-display);
-      font-size: clamp(1.55rem, 2.35vw, 2.25rem);
+      font-size: clamp(1rem, 1.38vw, 1.32rem);
       font-weight: 900;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.3px;
       color: #0f172a;
-      line-height: 1.08;
-      text-transform: uppercase;
       white-space: nowrap;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: #faf5ff;
+      border: 1px solid #ede9fe;
+    }
+
+    .qr-bottom-cta svg {
+      width: 22px;
+      height: 22px;
+      color: #6d28d9;
+      flex-shrink: 0;
+    }
+
+    .qr-bottom-cta span {
+      color: #7c3aed;
     }
 
     .qr-bottom-hint {
-      font-family: var(--font-display);
-      font-size: clamp(0.88rem, 1.15vw, 1.08rem);
-      font-weight: 800;
-      color: var(--text-muted);
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      line-height: 1.2;
+      font-family: var(--font-body);
+      font-size: clamp(0.75rem, 0.92vw, 0.88rem);
+      font-weight: 700;
+      color: #64748b;
+      letter-spacing: 0.2px;
+      line-height: 1.1;
     }
 
     /* -------------------------------------------------------------
-       RIGHT PANEL: CLEAN ATM / AIRPORT DISPLAY CARD
+       RIGHT PANEL: CLEAN STATUS CARD (NO PRINTER IMAGE)
     ------------------------------------------------------------- */
     .panel-printing {
-      background: #ffffff;
+      background: var(--card-white);
       border: 1.5px solid var(--border-soft);
-      border-radius: 14px;
-      padding: clamp(14px, 1.85vh, 22px) clamp(18px, 2.2vw, 26px);
+      border-radius: 24px;
+      padding: clamp(14px, 2vh, 22px) clamp(18px, 2.3vw, 28px);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: clamp(10px, 1.25vh, 14px);
+      box-shadow: 0 10px 30px rgba(76, 29, 149, 0.08);
       position: relative;
       overflow: hidden;
       min-height: 0;
-      min-width: 0;
-    }
-
-    /* Screen 1 Clean Ready View when queue is empty */
-    .panel-printing.is-standby-view:not(.has-queue) .printing-title-row,
-    .panel-printing.is-standby-view:not(.has-queue) #mainStatusPillCard,
-    .panel-printing.is-standby-view:not(.has-queue) #countdownPillContainer {
-      display: none !important;
     }
 
     .printing-title-row {
@@ -364,89 +505,75 @@
       justify-content: space-between;
       flex-shrink: 0;
       gap: 12px;
-      padding-bottom: clamp(8px, 1vh, 12px);
-      border-bottom: 1.5px solid #e2e8f0;
     }
 
     .printing-heading {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       font-family: var(--font-display);
-      font-size: clamp(1.3rem, 1.8vw, 1.7rem);
-      font-weight: 900;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
+      font-size: clamp(1.3rem, 1.85vw, 1.72rem);
+      font-weight: 800;
+      letter-spacing: -0.3px;
       color: #0f172a;
     }
 
     .printing-heading svg {
-      width: clamp(22px, 2vw, 28px);
-      height: clamp(22px, 2vw, 28px);
-      color: #0f172a;
+      width: clamp(26px, 2.2vw, 32px);
+      height: clamp(26px, 2.2vw, 32px);
+      color: #6d28d9;
       flex-shrink: 0;
     }
 
     .printing-heading.is-active {
-      color: #15803d;
-    }
-
-    .printing-heading.is-active svg {
-      color: #15803d;
+      color: #16a34a;
     }
 
     .printing-heading.is-pending {
-      color: #b45309;
-    }
-
-    .printing-heading.is-pending svg {
-      color: #b45309;
+      color: #d97706;
     }
 
     .printing-heading.is-offline {
-      color: #b91c1c;
-    }
-
-    .printing-heading.is-offline svg {
-      color: #b91c1c;
+      color: #dc2626;
     }
 
     .live-conn-pill {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 12px;
-      border-radius: 6px;
-      background: #f0fdf4;
-      border: 1.5px solid #86efac;
-      color: #14532d;
+      padding: 5px 13px;
+      border-radius: 9999px;
+      background: #ecfdf5;
+      border: 1.5px solid #a7f3d0;
+      color: #065f46;
       font-family: var(--font-display);
       font-size: clamp(0.75rem, 0.9vw, 0.86rem);
-      font-weight: 900;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
+      font-weight: 800;
       white-space: nowrap;
       flex-shrink: 0;
+      transition: all 0.2s ease;
     }
 
     .live-conn-pill.is-pending {
       background: #fffbeb;
-      border-color: #fcd34d;
+      border-color: #fde68a;
       color: #92400e;
     }
 
     .live-conn-pill.is-offline {
       background: #fef2f2;
-      border-color: #fca5a5;
+      border-color: #fecaca;
       color: #991b1b;
     }
 
     .status-orb.is-offline {
-      background: #dc2626;
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
     }
 
     .status-orb.is-pending {
       background: #f59e0b;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.65);
     }
 
     /* Inner Vertical Flow inside Right Card */
@@ -455,241 +582,116 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: clamp(10px, 1.3vh, 14px);
+      gap: clamp(6px, 0.9vh, 12px);
       min-height: 0;
     }
 
-    /* Multi-Customer Queue Mode (1280x720 zero clipping) */
+    /* Compact Multi-Customer Queue Mode (Prevents overlap on 1280x720) */
     .panel-printing.has-queue {
-      padding: clamp(10px, 1.3vh, 16px) clamp(16px, 1.9vw, 22px);
-      gap: clamp(8px, 0.9vh, 10px);
+      padding: clamp(10px, 1.35vh, 15px) clamp(16px, 2vw, 24px);
+      gap: clamp(6px, 0.85vh, 9px);
     }
 
     .panel-printing.has-queue .right-panel-body {
       flex: 0 0 auto;
       justify-content: flex-start;
-      gap: clamp(7px, 0.9vh, 10px);
+      gap: clamp(6px, 0.8vh, 8px);
     }
 
-    .panel-printing.has-queue .pill-card-main {
-      flex: 0 0 auto;
-      padding: clamp(8px, 1.1vh, 12px) clamp(12px, 1.4vw, 16px);
+    .panel-printing.has-queue .pill-card-main,
+    .panel-printing.has-queue .pill-card-doc {
+      padding: clamp(6px, 0.85vh, 9px) clamp(12px, 1.4vw, 16px);
+      border-radius: 14px;
     }
 
-    .panel-printing.has-queue .pill-badge-circle {
-      width: 40px;
-      height: 40px;
+    .panel-printing.has-queue .pill-badge-circle,
+    .panel-printing.has-queue .doc-icon-box {
+      width: 34px;
+      height: 34px;
     }
 
-    .panel-printing.has-queue .customer-text-line strong {
-      font-size: clamp(1.32rem, 1.8vw, 1.68rem);
-    }
-
-    .panel-printing.has-queue .customer-text-line span.order-meta-sub {
-      font-size: clamp(0.95rem, 1.25vw, 1.15rem);
+    .panel-printing.has-queue .customer-text-line strong,
+    .panel-printing.has-queue .doc-info-block strong {
+      font-size: clamp(0.95rem, 1.28vw, 1.14rem);
     }
 
     .panel-printing.has-queue .active-job-block {
       flex: 0 0 auto;
-      gap: clamp(6px, 0.85vh, 10px);
+      gap: 6px;
     }
 
-    .panel-printing.has-queue .progress-text-row {
-      font-size: clamp(1rem, 1.32vw, 1.22rem);
+    .panel-printing.has-queue .pill-card-doc {
+      gap: 5px;
+    }
+
+    .panel-printing.has-queue .doc-choices-bar {
+      padding-top: 4px;
+      gap: 5px;
+    }
+
+    .panel-printing.has-queue .choice-pill {
+      padding: 2px 8px;
+      font-size: 0.7rem;
     }
 
     .panel-printing.has-queue .bar-track {
-      height: 18px;
+      height: 12px;
+      padding: 2px;
+    }
+
+    .panel-printing.has-queue .status-split-cell {
+      padding: clamp(6px, 0.85vh, 9px) 10px;
+      border-radius: 13px;
+      gap: 2px;
+    }
+
+    .panel-printing.has-queue .status-split-sub {
+      font-size: clamp(0.84rem, 1.08vw, 1rem);
     }
 
     .panel-printing.has-queue .giant-countdown-button {
-      padding: clamp(8px, 1.15vh, 13px) 18px;
-      font-size: clamp(1.45rem, 2.05vw, 1.95rem);
-    }
-
-    .panel-printing.has-queue .giant-countdown-button svg {
-      width: clamp(24px, 2.1vw, 32px);
-      height: clamp(24px, 2.1vw, 32px);
-    }
-
-    .panel-printing.has-queue .giant-countdown-button.startup-mode {
-      padding: clamp(10px, 1.4vh, 15px) 20px;
-      font-size: clamp(1.75rem, 2.45vw, 2.3rem);
+      padding: clamp(7px, 1vh, 10px) 18px;
+      font-size: clamp(1rem, 1.45vw, 1.35rem);
     }
 
     .queue-section-box {
       display: none;
-      margin-top: 0;
-      padding: clamp(8px, 1.1vh, 12px) clamp(12px, 1.4vw, 16px);
-      background: #f8fafc;
-      border: 1.5px solid var(--border-soft);
-      border-radius: 10px;
+      margin-top: 2px;
+      padding: 9px 12px;
+      background: #faf5ff;
+      border: 1.5px solid #e9d5ff;
+      border-radius: 16px;
       flex: 1;
       min-height: 0;
       flex-direction: column;
       justify-content: flex-start;
-      gap: clamp(6px, 0.85vh, 9px);
     }
 
     .panel-printing.has-queue .queue-section-box {
       display: flex;
     }
 
-    #queueListCards {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      justify-content: flex-start;
-      gap: clamp(6px, 0.8vh, 8px);
+    .queue-grid-rest {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 5px;
     }
 
-    .queue-row-upnext {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: #f0fdf4;
-      border: 2px solid #16a34a;
-      border-radius: 8px;
-      padding: clamp(7px, 1vh, 10px) clamp(12px, 1.3vw, 15px);
-      flex-shrink: 0;
-    }
-
-    .queue-upnext-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .queue-upnext-badge {
-      background: #16a34a;
-      color: #ffffff;
-      font-family: var(--font-display);
-      font-size: clamp(0.68rem, 0.82vw, 0.78rem);
-      font-weight: 900;
-      letter-spacing: 0.7px;
-      text-transform: uppercase;
-      padding: 3px 8px;
-      border-radius: 5px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .queue-upnext-name {
-      font-family: var(--font-display);
-      font-size: clamp(1.08rem, 1.4vw, 1.32rem);
-      font-weight: 900;
-      color: #0f172a;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .queue-upnext-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
-      white-space: nowrap;
-      font-family: var(--font-display);
-      font-size: clamp(0.84rem, 1.05vw, 0.98rem);
-      font-weight: 800;
-      color: #14532d;
-      text-transform: uppercase;
-    }
-
-    .queue-wait-tag {
-      background: #ffffff;
-      border: 1px solid #86efac;
-      color: #15803d;
-      padding: 2px 8px;
-      border-radius: 5px;
-      font-size: 0.8em;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .queue-rows-stack {
-      display: flex;
-      flex-direction: column;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      overflow: hidden;
-      flex: 1;
-      min-height: 0;
-      justify-content: center;
-    }
-
-    .queue-row-wait {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: clamp(6px, 0.85vh, 9px) clamp(12px, 1.3vw, 15px);
-      border-bottom: 1px solid #e2e8f0;
-      flex: 1;
-      min-height: 0;
-    }
-
-    .queue-row-wait:last-child {
-      border-bottom: none;
-    }
-
-    .queue-row-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .queue-pos-num {
-      font-family: var(--font-display);
-      font-size: clamp(0.82rem, 1vw, 0.94rem);
-      font-weight: 900;
-      color: #475569;
-      min-width: 24px;
-      font-variant-numeric: tabular-nums;
-      flex-shrink: 0;
-    }
-
-    .queue-row-name {
-      font-family: var(--font-display);
-      font-size: clamp(0.96rem, 1.2vw, 1.12rem);
-      font-weight: 800;
-      color: #0f172a;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .queue-row-specs {
-      font-family: var(--font-display);
-      font-size: clamp(0.8rem, 0.98vw, 0.92rem);
-      font-weight: 800;
-      color: #475569;
-      white-space: nowrap;
-      flex-shrink: 0;
-      text-transform: uppercase;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Customer Primary Info Block */
+    /* Top Card: Machine Model & Speed (Standby) OR Customer Name (Active/Pending) */
     .pill-card-main {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      background: #f8fafc;
-      border: 1.5px solid var(--border-soft);
-      padding: clamp(12px, 1.7vh, 18px) clamp(16px, 1.9vw, 22px);
-      border-radius: 10px;
+      background: linear-gradient(90deg, #f3f0ff 0%, #f8fafc 72%, #ffffff 100%);
+      border: 1.5px solid #e9e4ff;
+      padding: clamp(10px, 1.35vh, 15px) clamp(16px, 1.8vw, 22px);
+      border-radius: 18px;
+      box-shadow: 0 4px 16px rgba(109, 40, 217, 0.05);
       width: 100%;
       flex-shrink: 0;
+      transition: all 0.2s ease;
     }
 
     .pill-card-left {
@@ -704,16 +706,17 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 6px 12px;
-      border-radius: 6px;
+      padding: 6px 13px;
+      border-radius: 9999px;
       background: #ffffff;
-      border: 1.5px solid var(--border-soft);
-      color: #0f172a;
+      border: 1.5px solid #e2e8f0;
+      color: #4c1d95;
       font-family: var(--font-display);
       font-size: clamp(0.76rem, 0.92vw, 0.88rem);
       font-weight: 800;
       white-space: nowrap;
       flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(109, 40, 217, 0.06);
     }
 
     .pill-card-right {
@@ -728,27 +731,31 @@
     }
 
     .pill-badge-circle {
-      width: clamp(42px, 3.8vw, 52px);
-      height: clamp(42px, 3.8vw, 52px);
-      border-radius: 8px;
-      background: #15803d;
+      width: clamp(38px, 3.6vw, 48px);
+      height: clamp(38px, 3.6vw, 48px);
+      border-radius: 50%;
+      background: #16a34a;
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
       flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
     }
 
     .pill-badge-circle.user-mode {
-      background: #0f172a;
+      background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+      box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
     }
 
     .pill-badge-circle.pending-mode {
-      background: #d97706;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
     }
 
     .pill-badge-circle.offline-mode {
-      background: #dc2626;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.32);
     }
 
     .pill-badge-circle svg {
@@ -759,7 +766,7 @@
     .customer-text-line {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
       min-width: 0;
       flex: 1;
     }
@@ -774,22 +781,19 @@
 
     .customer-text-line strong {
       font-family: var(--font-display);
-      font-size: clamp(1.85rem, 2.75vw, 2.65rem);
-      font-weight: 900;
+      font-size: clamp(1.1rem, 1.55vw, 1.48rem);
+      font-weight: 800;
       color: #0f172a;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      line-height: 1.06;
+      line-height: 1.15;
     }
 
     .customer-text-line span.order-meta-sub {
-      font-family: var(--font-display);
-      font-size: clamp(1.02rem, 1.38vw, 1.3rem);
-      font-weight: 800;
+      font-size: clamp(0.84rem, 1.05vw, 1rem);
+      font-weight: 700;
       color: #475569;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
       white-space: nowrap;
     }
 
@@ -800,45 +804,101 @@
       font-family: var(--font-display);
       font-size: 0.78rem;
       font-weight: 900;
-      padding: 4px 10px;
-      border-radius: 6px;
+      padding: 3px 11px;
+      border-radius: 999px;
       width: fit-content;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
+      margin-top: 2px;
     }
 
     .order-size-badge.big-order {
-      background: #fef3c7;
-      border: 1.5px solid #f59e0b;
-      color: #92400e;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #ffffff;
     }
 
     .order-size-badge.quick-order {
-      background: #f0fdf4;
-      border: 1.5px solid #86efac;
-      color: #14532d;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
     }
 
     .order-size-badge.standard-order {
-      background: #f1f5f9;
-      border: 1.5px solid #cbd5e1;
-      color: #0f172a;
+      background: #6d28d9;
+      color: #ffffff;
     }
 
-    /* STANDBY HERO BANNER: Photo 1 Minimal ATM-Style Ready State */
+    /* STANDBY HERO BANNER: Sleek Compact Ready Header + 3D Stage Below */
     .standby-hero-banner {
-      background: #ffffff;
-      border: none;
-      border-radius: 10px;
-      padding: clamp(16px, 2.4vh, 28px) clamp(16px, 2.2vw, 24px);
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+      border: 2px solid #6ee7b7;
+      border-radius: 18px;
+      padding: clamp(7px, 1.05vh, 12px) clamp(16px, 2vw, 24px);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: clamp(12px, 1.8vh, 18px);
+      gap: 3px;
+      position: relative;
+      flex: 0 0 auto;
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.13), 0 2px 0 rgba(16, 185, 129, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.72);
+      transition: all 0.25s ease;
+    }
+
+    /* -------------------------------------------------------------
+       LIVE 3D AUTO-PRINT WORKFLOW STAGE (Kyocera ECOSYS MA4000x)
+    ------------------------------------------------------------- */
+    .kiosk-3d-stage {
       position: relative;
       flex: 1;
-      text-align: center;
+      min-height: clamp(142px, 21.5vh, 248px);
+      width: 100%;
+      border-radius: 18px;
+      border: 1.5px solid #ddd6fe;
+      background:
+        radial-gradient(circle at 22% 30%, rgba(167, 139, 250, 0.16), transparent 46%),
+        radial-gradient(circle at 78% 24%, rgba(217, 70, 239, 0.12), transparent 44%),
+        linear-gradient(160deg, #faf8ff 0%, #ffffff 55%, #f3efff 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 8px 22px rgba(109, 40, 217, 0.09);
+      overflow: hidden;
+      transition: border-color 0.28s ease, box-shadow 0.28s ease, height 0.25s ease;
+    }
+
+    .kiosk-3d-stage.is-compact {
+      flex: 0 0 auto;
+      min-height: 0;
+      height: clamp(76px, 11.2vh, 152px);
+    }
+
+    .kiosk-3d-stage.is-pending-stage {
+      border-color: #fcd34d;
+      background:
+        radial-gradient(circle at 20% 45%, rgba(245, 158, 11, 0.14), transparent 48%),
+        linear-gradient(160deg, #fffdf7 0%, #ffffff 55%, #faf5ff 100%);
+    }
+
+    .kiosk-3d-stage.is-success-stage {
+      border-color: #34d399;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22), 0 10px 26px rgba(16, 185, 129, 0.18);
+    }
+
+    .kiosk-3d-stage.is-active-stage {
+      border-color: #a7f3d0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 8px 22px rgba(16, 185, 129, 0.11);
+    }
+
+    .kiosk-3d-stage.is-completed-stage {
+      position: relative;
+      z-index: 35;
+      flex: 0 0 auto;
+      min-height: 0;
+      height: clamp(148px, 23vh, 240px);
+      border: 2px solid #6ee7b7;
+      box-shadow: 0 12px 30px rgba(6, 95, 70, 0.25), 0 0 0 3px rgba(255, 255, 255, 0.35);
+    }
+
+    .kiosk-3d-stage.is-offline-stage {
+      border-color: #fca5a5;
+      background: linear-gradient(160deg, #fff5f5 0%, #ffffff 60%, #fef2f2 100%);
     }
 
     @media (max-height: 780px) {
@@ -847,8 +907,12 @@
         gap: 6px;
       }
 
+      .kiosk-3d-stage.is-compact {
+        height: 72px;
+      }
+
       .pill-card-main {
-        padding: 12px 18px;
+        padding: 7px 14px;
       }
 
       .doc-choices-bar {
@@ -868,63 +932,291 @@
 
       .giant-countdown-button.pending-mode,
       .giant-countdown-button.printing-mode {
-        padding: 12px 22px;
+        padding: 8px 20px;
       }
 
-      .giant-countdown-button.startup-mode {
-        padding: 16px 24px;
+      .panel-printing.has-queue .kiosk-3d-stage.is-compact {
+        height: 68px;
       }
+
+      .panel-printing.has-multi-queue .kiosk-3d-stage {
+        display: none !important;
+      }
+    }
+
+    #kiosk3DCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .kiosk-3d-overlay-top {
+      position: absolute;
+      top: 7px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .kiosk-3d-top-chip {
+      font-family: var(--font-display);
+      font-size: clamp(0.6rem, 0.72vw, 0.7rem);
+      font-weight: 800;
+      letter-spacing: 0.45px;
+      text-transform: uppercase;
+      color: #5b21b6;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(196, 181, 253, 0.7);
+      padding: 2px 9px;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kiosk-3d-state-badge {
+      font-family: var(--font-display);
+      font-size: clamp(0.6rem, 0.72vw, 0.7rem);
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #6ee7b7;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .kiosk-3d-state-badge.is-pending {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fcd34d;
+    }
+
+    .kiosk-3d-state-badge.is-success {
+      background: #10b981;
+      color: #ffffff;
+      border-color: #059669;
+    }
+
+    .kiosk-3d-state-badge.is-printing {
+      background: #ede9fe;
+      color: #5b21b6;
+      border-color: #c4b5fd;
+    }
+
+    .kiosk-3d-state-badge.is-offline {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+
+    .kiosk-3d-hud-row {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-node-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-display);
+      font-size: clamp(0.58rem, 0.68vw, 0.67rem);
+      font-weight: 800;
+      color: #475569;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+      transition: all 0.25s ease;
+    }
+
+    .hud-node-pill.is-lit {
+      background: linear-gradient(135deg, #6d28d9, #a855f7);
+      border-color: #7c3aed;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(124, 58, 237, 0.28);
+    }
+
+    .hud-node-pill.is-lit-amber {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: #d97706;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.28);
+    }
+
+    .hud-node-pill.is-lit-green {
+      background: linear-gradient(135deg, #16a34a, #059669);
+      border-color: #16a34a;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.28);
+    }
+
+    .hud-flow-arrow {
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: #a855f7;
+      opacity: 0.75;
+    }
+
+    /* Static / SVG Fallback if WebGL unavailable */
+    .kiosk-3d-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 26px;
+      z-index: 2;
+    }
+
+    .kiosk-3d-stage.webgl-fallback #kiosk3DCanvas {
+      display: none;
+    }
+
+    .kiosk-3d-stage.webgl-fallback .kiosk-3d-fallback {
+      display: flex;
+    }
+
+    @keyframes fallbackPaperOut {
+      0% {
+        transform: translateY(-6px);
+        opacity: 0.2;
+      }
+
+      55% {
+        transform: translateY(3px);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(7px);
+        opacity: 0.15;
+      }
+    }
+
+    .kiosk-3d-stage[data-kiosk-state="now_printing"] .fb-paper-sheet {
+      animation: fallbackPaperOut 1.25s ease-in-out infinite;
     }
 
     .standby-hero-banner.is-offline {
-      background: #fef2f2;
-      border: 1.5px solid #fecaca;
+      background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+      border-color: #fca5a5;
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.12);
     }
 
     .standby-hero-banner.is-connecting {
-      background: #ffffff;
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border-color: #cbd5e1;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
     }
 
     .standby-hero-main-row {
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: clamp(16px, 2.5vh, 28px);
+      gap: clamp(14px, 1.8vw, 22px);
+      perspective: 650px;
+    }
+
+    @keyframes printer3DFloat {
+
+      0%,
+      100% {
+        transform: rotateX(7deg) rotateY(-9deg) translateY(0px);
+        box-shadow: -4px 10px 22px rgba(22, 163, 74, 0.34), 0 3px 0 #15803d, inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+      }
+
+      50% {
+        transform: rotateX(-5deg) rotateY(9deg) translateY(-3px);
+        box-shadow: 4px 14px 26px rgba(22, 163, 74, 0.42), 0 3px 0 #15803d, inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+      }
     }
 
     .mini-printer-badge {
-      width: clamp(58px, 5.2vw, 72px);
-      height: clamp(58px, 5.2vw, 72px);
-      border-radius: 12px;
-      background: #16a34a;
+      width: clamp(50px, 4.4vw, 62px);
+      height: clamp(50px, 4.4vw, 62px);
+      border-radius: 17px;
+      background: linear-gradient(135deg, #16a34a, #059669);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
       flex-shrink: 0;
+      transform-style: preserve-3d;
+      animation: printer3DFloat 3.8s ease-in-out infinite;
+      overflow: hidden;
+    }
+
+    .standby-hero-banner.is-offline .mini-printer-badge,
+    .standby-hero-banner.is-connecting .mini-printer-badge {
+      animation: none;
     }
 
     .standby-hero-banner.is-offline .mini-printer-badge {
-      background: #dc2626;
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      box-shadow: 0 6px 18px rgba(220, 38, 38, 0.28);
     }
 
     .standby-hero-banner.is-connecting .mini-printer-badge {
-      background: #475569;
+      background: linear-gradient(135deg, #64748b, #475569);
+      box-shadow: 0 6px 18px rgba(71, 85, 105, 0.24);
     }
 
     .mini-printer-badge svg {
-      width: 56%;
-      height: 56%;
+      width: 66%;
+      height: 66%;
+    }
+
+    @keyframes sheetGlide {
+
+      0%,
+      15% {
+        transform: translateY(-2.5px);
+        opacity: 0.35;
+      }
+
+      45%,
+      75% {
+        transform: translateY(0.5px);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(2.5px);
+        opacity: 0.25;
+      }
+    }
+
+    .printer-sheet-anim {
+      animation: sheetGlide 2.6s ease-in-out infinite;
     }
 
     .standby-hero-text {
       font-family: var(--font-display);
-      font-size: clamp(2.5rem, 4vw, 3.85rem);
+      font-size: clamp(1.35rem, 2.2vw, 2.05rem);
       font-weight: 900;
-      color: #0f172a;
+      color: #065f46;
       letter-spacing: 0.4px;
-      text-transform: uppercase;
       line-height: 1;
       white-space: nowrap;
     }
@@ -938,46 +1230,10 @@
     }
 
     .standby-hero-sub {
-      font-family: var(--font-display);
-      font-size: clamp(1.08rem, 1.5vw, 1.4rem);
-      font-weight: 900;
-      letter-spacing: 1.6px;
-      color: #15803d;
+      font-size: clamp(0.84rem, 1.06vw, 0.98rem);
+      font-weight: 700;
+      color: #047857;
       text-align: center;
-      text-transform: uppercase;
-      line-height: 1.2;
-    }
-
-    .standby-hero-banner.is-offline .standby-hero-sub {
-      color: #b91c1c;
-      letter-spacing: 0.2px;
-      text-transform: none;
-    }
-
-    .standby-hero-banner.is-connecting .standby-hero-sub {
-      color: #475569;
-      letter-spacing: 0.2px;
-      text-transform: none;
-    }
-
-    .standby-flow-line {
-      margin-top: 8px;
-      width: min(94%, 640px);
-      padding: clamp(14px, 2vh, 22px) clamp(20px, 2.4vw, 34px);
-      background: #f8fafc;
-      border: 2px solid #cbd5e1;
-      border-radius: 16px;
-      font-family: var(--font-display);
-      font-size: clamp(1.08rem, 1.48vw, 1.45rem);
-      font-weight: 900;
-      letter-spacing: 0.7px;
-      color: #0f172a;
-      white-space: nowrap;
-    }
-
-    .standby-hero-banner.is-offline .standby-flow-line,
-    .standby-hero-banner.is-connecting .standby-flow-line {
-      display: none;
     }
 
     .standby-hero-banner.is-offline .standby-hero-sub {
@@ -998,60 +1254,41 @@
       pointer-events: none;
     }
 
-    /* ACTIVE / PENDING JOB SECTION (Flat ATM Alignment, Zero Nested Card Clutter) */
+    /* ACTIVE / PENDING JOB SECTION (Tight Balanced Spacing, Zero Dead Gaps) */
     .active-job-block {
       display: none;
       flex-direction: column;
-      gap: clamp(12px, 1.6vh, 18px);
-      flex: 1;
-      justify-content: center;
+      gap: clamp(5px, 0.7vh, 10px);
+      flex: 0 0 auto;
+      justify-content: flex-start;
       min-height: 0;
     }
 
     .pending-notice-card {
       display: none;
-      background: #fffbeb;
-      border: 2px solid #f59e0b;
-      border-radius: 12px;
-      padding: clamp(18px, 2.6vh, 30px) clamp(18px, 2.4vw, 28px);
-      flex: 1;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 10px;
-      min-height: 0;
-    }
-
-    .panel-printing.is-awaiting-view .pill-card-doc,
-    .panel-printing.is-awaiting-view .progress-wrapper {
-      display: none !important;
-    }
-
-    .panel-printing.is-awaiting-view .active-job-block {
-      flex: 1;
-      justify-content: space-between;
-    }
-
-    /* Hide bulky decorative doc box across industrial screens; summary is inline in customer header */
-    .pill-card-doc {
-      display: none !important;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 1.5px solid #f59e0b;
+      border-radius: 14px;
+      padding: clamp(6px, 0.85vh, 11px) clamp(12px, 1.4vw, 16px);
+      box-shadow: 0 5px 15px rgba(245, 158, 11, 0.13);
+      animation: payPulse 2s infinite;
+      flex-shrink: 0;
     }
 
     .pending-badge-pill {
       font-family: var(--font-display);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 900;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      background: #d97706;
+      letter-spacing: 0.4px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
       color: #ffffff;
-      padding: 4px 12px;
-      border-radius: 6px;
+      padding: 5px 12px;
+      border-radius: 9999px;
       white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.28);
     }
 
     .pending-dot-blink {
@@ -1059,21 +1296,20 @@
       height: 7px;
       border-radius: 50%;
       background: #ffffff;
+      animation: pulse-glow 1.3s infinite;
     }
 
     .pill-card-doc {
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      justify-content: center;
-      flex: 1;
-      gap: clamp(8px, 1.2vh, 14px);
+      gap: 6px;
       background: #ffffff;
       border: 1.5px solid #e2e8f0;
-      padding: clamp(14px, 2vh, 24px) clamp(16px, 2vw, 26px);
-      border-radius: 18px;
+      padding: clamp(7px, 1vh, 13px) clamp(12px, 1.6vw, 18px);
+      border-radius: 16px;
       box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-      min-height: 0;
+      flex-shrink: 0;
     }
 
     .doc-card-top {
@@ -1094,12 +1330,12 @@
 
     .doc-pages-chip {
       font-family: var(--font-display);
-      font-size: clamp(0.95rem, 1.2vw, 1.15rem);
+      font-size: 0.78rem;
       font-weight: 900;
-      color: #0f172a;
-      background: #e0f2fe;
-      border: 1.5px solid #7dd3fc;
-      padding: 7px 16px;
+      color: #5b21b6;
+      background: #f5f3ff;
+      border: 1.5px solid #ddd6fe;
+      padding: 4px 11px;
       border-radius: 999px;
       white-space: nowrap;
       flex-shrink: 0;
@@ -1109,19 +1345,19 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 9px;
-      padding-top: 10px;
+      gap: 7px;
+      padding-top: 8px;
       border-top: 1px dashed #e2e8f0;
     }
 
     .choice-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       font-family: var(--font-display);
-      font-size: clamp(0.92rem, 1.15vw, 1.08rem);
+      font-size: clamp(0.75rem, 0.92vw, 0.85rem);
       font-weight: 800;
-      padding: 6px 14px;
+      padding: 4px 10px;
       border-radius: 9999px;
       background: #f8fafc;
       border: 1.5px solid #e2e8f0;
@@ -1130,9 +1366,9 @@
     }
 
     .choice-pill.choice-copies {
-      background: #e0f2fe;
-      border-color: #7dd3fc;
-      color: #0369a1;
+      background: #f5f3ff;
+      border-color: #d8b4fe;
+      color: #5b21b6;
     }
 
     .choice-pill.choice-color {
@@ -1166,10 +1402,10 @@
     }
 
     .doc-icon-box {
-      width: clamp(48px, 4.2vw, 60px);
-      height: clamp(48px, 4.2vw, 60px);
-      border-radius: 14px;
-      background: linear-gradient(135deg, #0284c7, #10b981);
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1184,8 +1420,8 @@
 
     .doc-info-block strong {
       font-family: var(--font-display);
-      font-size: clamp(1.42rem, 2.05vw, 1.9rem);
-      font-weight: 900;
+      font-size: clamp(1.04rem, 1.42vw, 1.26rem);
+      font-weight: 800;
       color: #0f172a;
       display: block;
       white-space: nowrap;
@@ -1208,79 +1444,97 @@
     .progress-wrapper {
       display: flex;
       flex-direction: column;
-      gap: clamp(8px, 1.1vh, 12px);
-      flex: 1;
-      justify-content: center;
-      min-height: 0;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .progress-text-row {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       font-family: var(--font-display);
-      font-size: clamp(1.2rem, 1.65vw, 1.55rem);
-      font-weight: 900;
+      font-size: 0.98rem;
+      font-weight: 800;
       color: #0f172a;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      font-variant-numeric: tabular-nums;
     }
 
     .progress-pct-green {
-      color: #15803d;
+      color: #16a34a;
       font-weight: 900;
     }
 
     .progress-pct-amber {
-      color: #b45309;
+      color: #d97706;
       font-weight: 900;
     }
 
     .bar-track {
       width: 100%;
-      height: clamp(26px, 3.5vh, 36px);
-      background: #e2e8f0;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 8px;
+      height: 16px;
+      background: #ede9fe;
+      border-radius: 9999px;
       overflow: hidden;
-      padding: 0;
+      padding: 3px;
     }
 
     .bar-track.is-pending {
       background: #fef3c7;
-      border: 1.5px solid #f59e0b;
+      border: 1px solid #fde68a;
     }
 
     .bar-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #0f766e 0%, #16a34a 100%);
-      border-radius: 6px;
-      transition: width 0.35s ease;
+      background: linear-gradient(90deg, #6d28d9, #10b981);
+      border-radius: 9999px;
+      transition: width 0.4s ease;
+    }
+
+    @keyframes pendingSlide {
+      0% {
+        background-position: 200% 0;
+      }
+
+      100% {
+        background-position: -200% 0;
+      }
     }
 
     .bar-fill.pending-waiting {
       width: 100% !important;
-      background: #f59e0b !important;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.25) 0%, #f59e0b 45%, #fbbf24 55%, rgba(245, 158, 11, 0.25) 100%) !important;
+      background-size: 200% 100% !important;
+      animation: pendingSlide 2s infinite linear !important;
+    }
+
+    @keyframes shimmerBar {
+      0% {
+        background-position: -200% 0;
+      }
+
+      100% {
+        background-position: 200% 0;
+      }
     }
 
     .bar-fill.shimmer {
-      background: #f59e0b !important;
+      background: linear-gradient(90deg, #f59e0b 25%, #fbbf24 50%, #f59e0b 75%) !important;
+      background-size: 200% 100% !important;
+      animation: shimmerBar 1.2s infinite linear !important;
       width: 100% !important;
     }
 
-    /* Capabilities Strip hidden in clean cabinet UI to eliminate repetitive technical cards */
+    /* Capabilities Strip: 3 Symmetrical Edge-to-Edge Cards */
     .status-split-row {
-      display: none !important;
+      display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: clamp(8px, 1vw, 13px);
       flex-shrink: 0;
     }
 
     .status-split-cell {
-      background: #f0f9ff;
-      border: 1.5px solid #bae6fd;
+      background: #faf8ff;
+      border: 1.5px solid #ede9fe;
       border-radius: 16px;
       padding: clamp(10px, 1.35vh, 15px) clamp(10px, 1.15vw, 15px);
       display: flex;
@@ -1324,7 +1578,7 @@
     }
 
     .status-split-sub.status-purple {
-      color: #0284c7;
+      color: #6d28d9;
     }
 
     .status-split-sub.status-amber {
@@ -1335,124 +1589,203 @@
       color: #dc2626;
     }
 
-    /* Bottom High-Contrast Startup & Remaining Time Area */
+    /* Bottom Giant Gradient Pill Button */
     .giant-countdown-button {
-      background: #0f172a;
-      border: 2px solid #0f172a;
+      background: linear-gradient(90deg, #4338ca 0%, #7c3aed 48%, #db2777 100%);
+      border: none;
       color: #ffffff;
-      padding: clamp(12px, 1.7vh, 18px) clamp(18px, 2.2vw, 28px);
-      border-radius: 12px;
+      padding: clamp(11px, 1.45vh, 16px) clamp(20px, 2.4vw, 32px);
+      border-radius: 9999px;
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 14px;
+      justify-content: space-between;
+      gap: 12px;
       font-family: var(--font-display);
-      font-size: clamp(1.15rem, 1.55vw, 1.45rem);
-      font-weight: 900;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
+      font-size: clamp(0.96rem, 1.35vw, 1.28rem);
+      font-weight: 800;
+      letter-spacing: 0.2px;
       white-space: nowrap;
       overflow: hidden;
       position: relative;
+      box-shadow: 0 10px 26px rgba(124, 58, 237, 0.34), 0 3px 0 rgba(67, 56, 202, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.3);
       width: 100%;
       flex-shrink: 0;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .giant-countdown-button.startup-mode {
-      background: #0f172a;
-      border: 3px solid #f59e0b;
-      color: #ffffff;
-      padding: clamp(22px, 3.2vh, 36px) clamp(24px, 2.8vw, 40px);
-      font-size: clamp(2.85rem, 4.6vw, 4.4rem);
-      letter-spacing: 1px;
-    }
-
-    .giant-countdown-button.startup-mode svg {
-      width: clamp(44px, 4vw, 60px);
-      height: clamp(44px, 4vw, 60px);
-      color: #fbbf24;
-    }
-
-    .giant-countdown-button .timer-digits {
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-    }
-
-    .giant-countdown-button .timer-subtag {
-      font-size: 0.48em;
-      font-weight: 800;
-      letter-spacing: 2px;
-      color: #fbbf24;
-      margin-left: 8px;
-      vertical-align: middle;
     }
 
     .giant-countdown-button.printing-mode {
-      background: #0f766e;
-      border: 2px solid #15803d;
-      padding: clamp(16px, 2.4vh, 26px) clamp(22px, 2.6vw, 36px);
-      font-size: clamp(2.25rem, 3.5vw, 3.35rem);
-    }
-
-    .giant-countdown-button.printing-mode .timer-subtag {
-      color: #ccfbf1;
-    }
-
-    .giant-countdown-button.printing-mode svg {
-      width: clamp(34px, 3vw, 46px);
-      height: clamp(34px, 3vw, 46px);
-      color: #ffffff;
+      background: linear-gradient(90deg, #059669 0%, #0d9488 55%, #0284c7 100%);
+      font-size: clamp(1.3rem, 2vw, 1.95rem);
+      box-shadow: 0 10px 26px rgba(5, 150, 105, 0.34), inset 0 2px 6px rgba(255, 255, 255, 0.25);
     }
 
     .giant-countdown-button.pending-mode {
-      background: #fffbeb;
-      border: 2px solid #f59e0b;
-      color: #92400e;
-      padding: clamp(13px, 1.9vh, 20px) clamp(20px, 2.2vw, 30px);
-      font-size: clamp(1.18rem, 1.68vw, 1.55rem);
+      background: linear-gradient(90deg, #b45309 0%, #d97706 55%, #ea580c 100%);
+      font-size: clamp(1.05rem, 1.5vw, 1.45rem);
+      box-shadow: 0 10px 26px rgba(217, 119, 6, 0.34);
     }
 
     .giant-pill-center {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: clamp(12px, 1.4vw, 18px);
+      gap: 12px;
       flex: 1;
     }
 
     .giant-countdown-button svg {
-      width: clamp(24px, 2.2vw, 32px);
-      height: clamp(24px, 2.2vw, 32px);
+      width: clamp(22px, 2vw, 28px);
+      height: clamp(22px, 2vw, 28px);
       flex-shrink: 0;
     }
 
     .bracket-arrow {
-      display: none !important;
+      font-size: clamp(1.2rem, 1.6vw, 1.55rem);
+      font-weight: 700;
+      opacity: 0.9;
+      flex-shrink: 0;
+      padding: 0 6px;
     }
 
     /* -------------------------------------------------------------
-       3. BOTTOM STATUS BAR (Flat ATM Footer Across All 6 Screens)
+       3. FULL-WIDTH 3-STEPS BAR (Large, Clear 1-2-3 Instructions)
+    ------------------------------------------------------------- */
+    .steps-strip-bar {
+      background: var(--card-white);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 20px;
+      padding: clamp(10px, 1.3vh, 15px) clamp(16px, 2vw, 28px);
+      display: grid;
+      grid-template-columns: minmax(0, 0.88fr) auto minmax(0, 1.02fr) auto minmax(0, 1.32fr);
+      align-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 22px rgba(76, 29, 149, 0.07);
+      gap: clamp(8px, 1.1vw, 16px);
+    }
+
+    .strip-step-item {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 1.1vw, 15px);
+      min-width: 0;
+      perspective: 500px;
+    }
+
+    @keyframes stepBadge3DPulse {
+
+      0%,
+      100% {
+        transform: translateY(0) scale(1);
+        box-shadow: none;
+      }
+
+      14%,
+      26% {
+        transform: translateY(-2.5px) scale(1.08) rotateX(6deg);
+        box-shadow: 0 6px 14px rgba(124, 58, 237, 0.25);
+      }
+
+      38% {
+        transform: translateY(0) scale(1);
+        box-shadow: none;
+      }
+    }
+
+    .strip-step-item:nth-of-type(1) .strip-num-badge,
+    .strip-step-item:nth-of-type(1) .strip-step-icon-box {
+      animation: stepBadge3DPulse 4.8s ease-in-out infinite 0s;
+    }
+
+    .strip-step-item:nth-of-type(2) .strip-num-badge,
+    .strip-step-item:nth-of-type(2) .strip-step-icon-box {
+      animation: stepBadge3DPulse 4.8s ease-in-out infinite 1.6s;
+    }
+
+    .strip-step-item:nth-of-type(3) .strip-num-badge,
+    .strip-step-item:nth-of-type(3) .strip-step-icon-box {
+      animation: stepBadge3DPulse 4.8s ease-in-out infinite 3.2s;
+    }
+
+    .strip-num-badge {
+      width: clamp(36px, 3vw, 44px);
+      height: clamp(36px, 3vw, 44px);
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ede9fe, #f3e8ff);
+      border: 1.5px solid #d8b4fe;
+      color: #5b21b6;
+      font-family: var(--font-display);
+      font-size: clamp(1.05rem, 1.35vw, 1.3rem);
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .strip-step-icon-box {
+      width: clamp(40px, 3.3vw, 48px);
+      height: clamp(40px, 3.3vw, 48px);
+      border-radius: 13px;
+      background: #f5f3ff;
+      border: 1.5px solid #e9d5ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #5b21b6;
+      flex-shrink: 0;
+    }
+
+    .strip-step-icon {
+      width: 62%;
+      height: 62%;
+    }
+
+    .strip-step-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 1px;
+    }
+
+    .strip-step-label {
+      font-family: var(--font-display);
+      font-size: clamp(1.06rem, 1.42vw, 1.34rem);
+      font-weight: 900;
+      color: #1e1b4b;
+      letter-spacing: 0.45px;
+      line-height: 1.12;
+      white-space: nowrap;
+    }
+
+    .strip-step-desc {
+      font-size: clamp(0.8rem, 0.98vw, 0.95rem);
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.25;
+    }
+
+    .strip-arrow {
+      font-size: clamp(1.4rem, 1.9vw, 1.85rem);
+      font-weight: 900;
+      color: #8b5cf6;
+      opacity: 0.8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* -------------------------------------------------------------
+       4. BOTTOM FOOTER BAR (Clean & Compact)
     ------------------------------------------------------------- */
     .footer-bar {
-      background: #ffffff;
-      border: 1.5px solid var(--border-soft);
-      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-shrink: 0;
-      padding: clamp(8px, 1.1vh, 11px) clamp(14px, 1.8vw, 22px);
-      gap: 14px;
+      padding: 2px 6px 0;
+      gap: 12px;
       flex-wrap: nowrap;
-    }
-
-    .footer-status-items {
-      display: flex;
-      align-items: center;
-      gap: clamp(12px, 1.6vw, 22px);
-      min-width: 0;
-      flex: 1;
     }
 
     .footer-group {
@@ -1460,14 +1793,13 @@
       align-items: center;
       gap: 8px;
       font-family: var(--font-display);
-      font-size: clamp(0.86rem, 1.05vw, 1rem);
-      font-weight: 800;
-      color: var(--text-muted);
-      letter-spacing: 0.4px;
-      text-transform: uppercase;
+      font-size: clamp(0.84rem, 1vw, 0.98rem);
+      font-weight: 700;
+      color: #475569;
       min-width: 0;
       white-space: nowrap;
-      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .footer-group svg {
@@ -1481,19 +1813,18 @@
     }
 
     .footer-group strong {
-      color: #0f172a;
-      font-weight: 900;
+      color: #6d28d9;
+      font-weight: 800;
     }
 
     .footer-group.output strong {
-      color: var(--green-main);
+      color: #16a34a;
     }
 
     .footer-divider-pipe {
       width: 1.5px;
       height: 18px;
       background: #cbd5e1;
-      flex-shrink: 0;
     }
 
     .footer-controls {
@@ -1503,44 +1834,76 @@
     }
 
     .btn-fs-toggle {
-      background: #f8fafc;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 5px 12px;
-      color: #0f172a;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 5px 13px;
+      color: #334155;
       cursor: pointer;
       font-family: var(--font-body);
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       font-weight: 700;
       display: flex;
       align-items: center;
       gap: 5px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      transition: all 0.2s ease;
     }
 
     .btn-fs-toggle:hover {
-      background: #f1f5f9;
-      border-color: #94a3b8;
+      background: #f5f3ff;
+      border-color: #c4b5fd;
+      color: #4c1d95;
     }
 
-    /* Photo 6: Order Complete Clean White + Crisp Green Collection Card (Zero Gradient / Zero Confetti) */
+    .top-slant-bars {
+      display: flex;
+      gap: 4px;
+      margin-left: 4px;
+    }
+
+    .top-slant-bars span {
+      width: 9px;
+      height: 20px;
+      transform: skewX(-20deg);
+      border-radius: 3px;
+    }
+
+    .top-slant-bars span:nth-child(1) {
+      background: #6366f1;
+    }
+
+    .top-slant-bars span:nth-child(2) {
+      background: #9333ea;
+    }
+
+    .top-slant-bars span:nth-child(3) {
+      background: #ec4899;
+    }
+
+    /* Finished Celebration Overlay (Lower Deck leaves top 3D Kyocera Tray Visible) */
     .finish-popup {
       position: absolute;
-      inset: 0;
-      background: #ffffff;
-      border: 2px solid #16a34a;
-      border-radius: 14px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: 54%;
+      background: linear-gradient(155deg, #16a34a 0%, #059669 100%);
+      border-radius: 20px 20px 22px 22px;
+      border-top: 2px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 -10px 28px rgba(5, 150, 105, 0.25);
       display: flex;
       flex-direction: column;
-      align-items: stretch;
-      justify-content: space-between;
-      gap: clamp(10px, 1.4vh, 16px);
-      color: #0f172a;
-      text-align: left;
-      padding: clamp(16px, 2vh, 22px) clamp(20px, 2.3vw, 28px);
-      z-index: 45;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      text-align: center;
+      padding: clamp(8px, 1.2vh, 16px) 20px;
+      z-index: 30;
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
     }
 
     .finish-popup.show {
@@ -1549,63 +1912,16 @@
       pointer-events: auto;
     }
 
-    .finish-header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: clamp(8px, 1vh, 12px);
-      border-bottom: 1.5px solid #e2e8f0;
-      flex-shrink: 0;
-    }
-
-    .finish-header-row h2 {
+    .finish-popup h2 {
       font-family: var(--font-display);
-      font-size: clamp(1.35rem, 1.85vw, 1.75rem);
+      font-size: clamp(1.35rem, 1.85vw, 1.8rem);
       font-weight: 900;
-      color: #15803d;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      margin: 0;
+      margin-bottom: 2px;
     }
 
-    .finish-customer-block {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: clamp(10px, 1.4vh, 14px) clamp(14px, 1.6vw, 18px);
-      background: #f8fafc;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      flex-shrink: 0;
-    }
-
-    .finish-collect-banner {
-      background: #f0fdf4;
-      border: 2px solid #16a34a;
-      border-radius: 10px;
-      padding: clamp(16px, 2.4vh, 26px) clamp(18px, 2.2vw, 24px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 8px;
-      flex: 1;
-      min-height: 0;
-    }
-
-    .finish-next-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: #f8fafc;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      padding: clamp(10px, 1.4vh, 14px) clamp(14px, 1.8vw, 20px);
-      flex-shrink: 0;
-      font-variant-numeric: tabular-nums;
+    .finish-popup p {
+      font-size: clamp(0.82rem, 0.96vw, 0.95rem);
+      font-weight: 700;
     }
 
     .panel-printing.is-completed-view #mainStatusPillCard,
@@ -1619,6 +1935,34 @@
 
     .panel-printing.is-completed-view .right-panel-body {
       justify-content: flex-start;
+    }
+
+    .panel-printing.is-completed-view .kiosk-3d-stage {
+      display: flex !important;
+      height: clamp(148px, 24vh, 235px);
+      max-height: 44%;
+    }
+
+    @keyframes payPulse {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.45);
+      }
+
+      50% {
+        box-shadow: 0 0 0 8px rgba(251, 191, 36, 0);
+      }
+    }
+
+    @keyframes bounceBadge {
+      0% {
+        transform: scale(1);
+      }
+
+      100% {
+        transform: scale(1.08);
+      }
     }
 
     /* Mobile Fallback */
@@ -1661,15 +2005,28 @@
 
       .qr-bracket-box {
         height: auto;
-        width: min(78vw, 340px);
+        width: min(78vw, 290px);
+      }
+
+      .steps-strip-bar {
+        grid-template-columns: 1fr;
+        padding: 12px 14px;
+        gap: 10px;
+      }
+
+      .strip-step-item {
+        justify-content: flex-start;
+      }
+
+      .strip-arrow {
+        display: none;
       }
 
       .footer-divider-pipe {
         display: none;
       }
 
-      .footer-bar,
-      .footer-status-items {
+      .footer-bar {
         flex-wrap: wrap;
       }
     }
@@ -1677,6 +2034,9 @@
 </head>
 
 <body>
+  <div class="bg-wave-top"></div>
+  <div class="bg-wave-bottom"></div>
+
   <div class="kiosk-frame-container">
 
     <!-- 1. TOP HEADER -->
@@ -1731,66 +2091,82 @@
     <!-- 2. MAIN 2-PANEL WORKSPACE -->
     <main class="main-grid">
 
-      <!-- LEFT: QR CODE CARD (Identical on All 6 Screens) -->
+      <!-- LEFT: QR CODE CARD -->
       <section class="panel-qr">
+        <div class="scan-pill-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3z"></path>
+            <path d="M20 14v3"></path>
+            <path d="M14 20h7"></path>
+          </svg>
+          <span>SCAN TO PRINT</span>
+        </div>
+
         <div class="qr-stage-center">
           <div class="qr-bracket-box">
+            <div class="qr-corner tl"></div>
+            <div class="qr-corner tr"></div>
+            <div class="qr-corner bl"></div>
+            <div class="qr-corner br"></div>
             <img id="qrCodeTarget" src="" alt="Scan QR to Print" class="qr-img" />
           </div>
         </div>
 
         <div class="qr-bottom-group">
-          <div class="qr-minimal-title">SCAN QR TO PRINT</div>
-          <div class="qr-bottom-hint">OPEN CAMERA / GOOGLE LENS</div>
+          <div class="qr-bottom-cta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
+              stroke-linejoin="round">
+              <rect x="6" y="2" width="12" height="20" rx="2"></rect>
+              <line x1="12" y1="18" x2="12.01" y2="18"></line>
+              <path d="M14 10h6"></path>
+              <polyline points="17 7 20 10 17 13"></polyline>
+            </svg>
+            <div>SCAN WITH PHONE TO <span>PRINT</span></div>
+          </div>
+          <div class="qr-bottom-hint">Open Camera / Google Lens</div>
         </div>
       </section>
 
-      <!-- RIGHT: DYNAMIC ACTIVITY CARD -->
+      <!-- RIGHT: CLEAN STATUS & LIVE PRINT CARD (NO PRINTER IMAGE) -->
       <section class="panel-printing">
 
-        <!-- PHOTO 6: ORDER COMPLETE (Clean White + Green Collection View, Zero Confetti) -->
+        <!-- Finished Celebration Toast: 15s Countdown if Next Order exists, or 10s Green Flag Collect-Only if single order -->
         <div class="finish-popup" id="finishToast">
-          <div class="finish-header-row">
-            <h2>ORDER COMPLETE</h2>
-            <span class="live-conn-pill" id="finishStatusPill"><span class="status-orb" style="width:9px;height:9px;"></span> READY FOR PICKUP</span>
+          <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:2px;">
+            <span style="font-size:2rem;line-height:1;animation:bounceBadge 0.9s infinite alternate;">🎉</span>
+            <h2 style="margin:0;">Order Complete!</h2>
           </div>
+          <div id="finishCustomerName"
+            style="font-family:var(--font-display);font-size:clamp(1.2rem,1.65vw,1.55rem);font-weight:900;margin:2px 0;text-shadow:0 2px 8px rgba(0,0,0,0.2);">
+            Customer Name</div>
+          <p id="finishPopupFile" style="opacity:0.95;margin-bottom:8px;">Please collect your prints from the bottom
+            tray.</p>
 
-          <div class="finish-customer-block">
-            <div style="min-width:0;">
-              <div id="finishCustomerName"
-                style="font-family:var(--font-display);font-size:clamp(1.85rem,2.75vw,2.65rem);font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.08;">
-                Customer Name</div>
-              <div id="finishCustomerSpecs"
-                style="font-family:var(--font-display);font-size:clamp(0.95rem,1.25vw,1.18rem);font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;margin-top:3px;">
-                ORDER FINISHED</div>
-            </div>
-            <span class="order-size-badge" style="background:#f0fdf4;border:1.5px solid #86efac;color:#15803d;">COMPLETED</span>
-          </div>
-
-          <div class="finish-collect-banner" id="finishPopupFile">
-            <div style="width:52px;height:52px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;color:#ffffff;">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-            </div>
-            <div style="font-family:var(--font-display);font-size:clamp(1.85rem,2.7vw,2.6rem);font-weight:900;color:#14532d;letter-spacing:0.3px;line-height:1.1;text-transform:uppercase;">COLLECT YOUR PRINTS</div>
-            <div style="font-family:var(--font-display);font-size:clamp(1.02rem,1.35vw,1.28rem);font-weight:900;color:#0f172a;letter-spacing:0.8px;text-transform:uppercase;">COLLECT FROM BOTTOM TRAY</div>
-          </div>
-
-          <div class="finish-next-row" id="finishCountdownBox">
-            <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-              <span style="font-family:var(--font-display);font-size:0.78rem;font-weight:900;background:#16a34a;color:#ffffff;padding:4px 11px;border-radius:6px;letter-spacing:0.6px;flex-shrink:0;">UP NEXT</span>
-              <div id="finishNextCustomer" style="font-family:var(--font-display);font-size:clamp(1.2rem,1.65vw,1.55rem);font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Next Customer</div>
-            </div>
-            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-              <span style="font-family:var(--font-display);font-size:0.82rem;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;">NEXT STARTS IN</span>
-              <span id="finishCountdownSec" style="font-family:var(--font-display);font-size:clamp(1.55rem,2.2vw,2.1rem);font-weight:900;background:#0f172a;color:#ffffff;padding:5px 14px;border-radius:8px;min-width:64px;text-align:center;">15s</span>
-            </div>
+          <div id="finishCountdownBox"
+            style="background:rgba(255,255,255,0.22);border:1.5px solid rgba(255,255,255,0.75);border-radius:16px;padding:7px 22px;display:flex;flex-direction:column;align-items:center;gap:1px;">
+            <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;">Next Print
+              Starts In</div>
+            <div id="finishCountdownSec"
+              style="font-family:var(--font-display);font-size:clamp(2.1rem,2.9vw,2.85rem);font-weight:900;line-height:1;">
+              15s</div>
+            <div id="finishNextCustomer" style="font-size:0.84rem;font-weight:700;opacity:0.95;margin-top:2px;">
+              Up Next: Customer</div>
           </div>
 
           <div id="finishCollectOnlyFlag"
-            style="display:none;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:12px 20px;align-items:center;justify-content:center;gap:10px;">
-            <span style="font-family:var(--font-display);font-size:clamp(0.95rem,1.2vw,1.12rem);font-weight:900;color:#15803d;letter-spacing:0.6px;text-transform:uppercase;">ALL ORDERS COMPLETE · KIOSK READY SHORTLY</span>
+            style="display:none;background:rgba(255,255,255,0.22);border:2px solid rgba(255,255,255,0.88);border-radius:18px;padding:10px 24px;align-items:center;justify-content:center;gap:12px;box-shadow:0 6px 18px rgba(0,0,0,0.12);">
+            <span style="font-size:1.55rem;line-height:1;">✅</span>
+            <div style="text-align:left;">
+              <div
+                style="font-family:var(--font-display);font-size:clamp(1.1rem,1.45vw,1.35rem);font-weight:900;letter-spacing:0.4px;line-height:1.1;">
+                ONLY COLLECT • READY IN TRAY</div>
+              <div style="font-size:0.82rem;font-weight:700;opacity:0.94;margin-top:2px;">All orders complete • Printer
+                ready shortly</div>
+            </div>
           </div>
         </div>
 
@@ -1805,11 +2181,9 @@
             </svg>
             <span id="panelHeadingText">Live Printer Status</span>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-            <div class="live-conn-pill" id="liveConnBadge">
-              <span class="status-orb" id="liveConnOrb" style="width:9px;height:9px;"></span>
-              <span id="liveConnText">Checking…</span>
-            </div>
+          <div class="live-conn-pill" id="liveConnBadge">
+            <span class="status-orb" id="liveConnOrb" style="width:9px;height:9px;"></span>
+            <span id="liveConnText">Checking…</span>
           </div>
         </div>
 
@@ -1840,36 +2214,102 @@
             </div>
           </div>
 
-          <!-- STANDBY HERO BANNER: Minimal ATM Ready Card -->
+          <!-- STANDBY HERO BANNER: Balanced Emerald Card + Minimal Animated Vector Printer -->
           <div class="standby-hero-banner is-connecting" id="standbyHeroBlock">
+            <svg class="hero-rays" id="standbyHeroRays" viewBox="0 0 40 40" fill="none" style="display:none;">
+              <path d="M10 14L15 5" stroke="#16a34a" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M18 18L29 12" stroke="#16a34a" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M21 26L33 25" stroke="#16a34a" stroke-width="3.2" stroke-linecap="round" />
+            </svg>
             <div class="standby-hero-main-row">
               <div class="mini-printer-badge">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
                   stroke-linejoin="round">
-                  <polyline points="20 6 9 17 4 12"></polyline>
+                  <path d="M7 9V4h10v5"></path>
+                  <path d="M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"></path>
+                  <circle cx="17.5" cy="12.5" r="0.9" fill="#bbf7d0" stroke="none"></circle>
+                  <g class="printer-sheet-anim">
+                    <rect x="7" y="14" width="10" height="7" rx="1" fill="#ffffff" stroke="#ffffff" stroke-width="1">
+                    </rect>
+                    <line x1="9" y1="16.8" x2="15" y2="16.8" stroke="#16a34a" stroke-width="1.3"></line>
+                    <line x1="9" y1="19" x2="13.5" y2="19" stroke="#16a34a" stroke-width="1.3"></line>
+                  </g>
                 </svg>
               </div>
               <div class="standby-hero-text" id="standbyHeroText">CONNECTING…</div>
             </div>
-            <div class="standby-hero-sub" id="standbyHeroSub">Checking live printer status</div>
-            <div class="standby-flow-line" id="standbyFlowLine">SCAN QR &rarr; UPLOAD &rarr; PAY &rarr; COLLECT</div>
+            <div class="standby-hero-sub" id="standbyHeroSub">Checking live printer &amp; print queue status</div>
+          </div>
+
+          <!-- LIVE 3D KYOCERA AUTO-PRINT WORKFLOW STAGE (WebGL + Automatic SVG Fallback) -->
+          <div class="kiosk-3d-stage" id="kiosk3DStage" data-kiosk-state="standby">
+            <canvas id="kiosk3DCanvas"></canvas>
+
+            <!-- Automatic Lightweight SVG Fallback (shown if WebGL unavailable) -->
+            <div class="kiosk-3d-fallback" id="kiosk3DFallback" aria-hidden="true">
+              <svg viewBox="0 0 600 130" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                  <linearGradient id="fbPipeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#7c3aed" />
+                    <stop offset="50%" stop-color="#d946ef" />
+                    <stop offset="100%" stop-color="#16a34a" />
+                  </linearGradient>
+                </defs>
+                <path d="M90 66 C 170 30, 215 30, 260 66 C 315 32, 360 32, 415 62 L 520 74" fill="none"
+                  stroke="url(#fbPipeGrad)" stroke-width="3.5" stroke-dasharray="7 5" opacity="0.72" />
+                <rect x="48" y="34" width="44" height="68" rx="9" fill="#1e1b4b" stroke="#8b5cf6" stroke-width="2.5" />
+                <rect x="54" y="43" width="32" height="46" rx="4" fill="#312e81" />
+                <rect x="234" y="38" width="46" height="58" rx="6" fill="#ffffff" stroke="#a855f7" stroke-width="2.5" />
+                <line x1="243" y1="52" x2="271" y2="52" stroke="#7c3aed" stroke-width="3" stroke-linecap="round" />
+                <line x1="243" y1="62" x2="266" y2="62" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="243" y1="71" x2="262" y2="71" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round" />
+                <!-- Kyocera Stylized Vector -->
+                <rect x="372" y="26" width="96" height="76" rx="9" fill="#f8fafc" stroke="#334155" stroke-width="2.5" />
+                <rect x="380" y="32" width="80" height="16" rx="4" fill="#334155" />
+                <rect x="386" y="54" width="68" height="20" rx="4" fill="#0f172a" />
+                <circle cx="445" cy="40" r="3.5" fill="#22c55e" />
+                <g class="fb-paper-sheet">
+                  <rect x="498" y="52" width="42" height="44" rx="4" fill="#ffffff" stroke="#16a34a"
+                    stroke-width="2.2" />
+                  <line x1="506" y1="64" x2="532" y2="64" stroke="#64748b" stroke-width="2.5" />
+                  <line x1="506" y1="73" x2="528" y2="73" stroke="#94a3b8" stroke-width="2" />
+                </g>
+              </svg>
+            </div>
+
+            <div class="kiosk-3d-overlay-top">
+              <span class="kiosk-3d-top-chip" id="kiosk3DTopChip">3D AUTO-PRINT • KYOCERA ECOSYS MA4000x</span>
+              <span class="kiosk-3d-state-badge" id="kiosk3DStateBadge">READY</span>
+            </div>
+
+            <div class="kiosk-3d-hud-row">
+              <span class="hud-node-pill" id="hudNodePhone">📱 Phone</span>
+              <span class="hud-flow-arrow">→</span>
+              <span class="hud-node-pill" id="hudNodeDoc">📄 Document</span>
+              <span class="hud-flow-arrow">→</span>
+              <span class="hud-node-pill" id="hudNodePrinter">🖨️ Kyocera MA4000x</span>
+              <span class="hud-flow-arrow">→</span>
+              <span class="hud-node-pill" id="hudNodeTray">📑 Printed Pages</span>
+            </div>
           </div>
 
           <!-- ACTIVE / AWAITING PAYMENT JOB DETAILS (Shown ONLY when printing or awaiting payment) -->
           <div class="active-job-block" id="activeJobBlock">
             <div id="pendingPaymentNotice" class="pending-notice-card">
-              <span class="pending-badge-pill"><span class="pending-dot-blink"></span> PAYMENT VERIFICATION PENDING</span>
-              <div
-                style="font-family:var(--font-display);font-size:clamp(2rem,3.1vw,3rem);font-weight:900;color:#0f172a;line-height:1.08;letter-spacing:0.4px;"
-                id="pendingNoticeCust">AWAITING PAYMENT</div>
-              <div
-                style="font-family:var(--font-display);font-size:clamp(1.02rem,1.35vw,1.28rem);font-weight:800;color:#b45309;max-width:540px;line-height:1.35;text-transform:uppercase;letter-spacing:0.4px;"
-                id="pendingNoticeSub">COMPLETE PAYMENT ON YOUR PHONE
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                  <span style="font-size:1.2rem;flex-shrink:0;">⏳</span>
+                  <div style="min-width:0;">
+                    <div style="font-family:var(--font-display);font-size:0.94rem;font-weight:900;color:#92400e;"
+                      id="pendingNoticeCust">Phone Payment Confirmation Required</div>
+                    <div style="font-size:0.76rem;font-weight:700;color:#b45309;" id="pendingNoticeSub">Tap Pay Now on
+                      your phone to start automatic printing</div>
+                  </div>
+                </div>
+                <span class="pending-badge-pill"><span class="pending-dot-blink"></span> AWAITING PAYMENT</span>
               </div>
-              <div id="pendingSummaryPill"
-                style="font-family:var(--font-display);font-size:clamp(0.95rem,1.18vw,1.1rem);font-weight:800;color:#78350f;padding:6px 14px;border-top:1px solid #fcd34d;text-transform:uppercase;letter-spacing:0.4px;">Document Uploaded · Unpaid</div>
               <div id="pendingPaymentExtra"
-                style="display:none;padding-top:4px;font-family:var(--font-display);font-size:clamp(0.86rem,1.05vw,0.98rem);font-weight:800;color:#92400e;">
+                style="display:none;margin-top:6px;padding-top:5px;border-top:1px dashed #f59e0b;font-size:0.75rem;font-weight:800;color:#92400e;">
               </div>
             </div>
 
@@ -1938,7 +2378,7 @@
 
             <div class="status-split-cell">
               <div class="status-split-top">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.2"
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6d28d9" stroke-width="2.2"
                   stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                   <polyline points="14 2 14 8 20 8"></polyline>
@@ -1982,60 +2422,119 @@
 
         </div>
 
-        <!-- QUEUE LIST SECTION (PHOTO 5: Clean Horizontal Rows, Paid Orders Only) -->
+        <!-- QUEUE LIST SECTION (Compact zero-scroll drawer when queued jobs exist) -->
         <div id="queueSection" class="queue-section-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
-            <span style="font-family:var(--font-display);font-size:clamp(1rem,1.28vw,1.18rem);font-weight:900;color:#0f172a;letter-spacing:0.5px;text-transform:uppercase;">PRINT
-              QUEUE</span>
-            <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;">
+            <span style="font-family:var(--font-display);font-size:0.86rem;font-weight:900;color:#5b21b6;">📋 PRINT
+              QUEUE (<span id="queueCount">0</span> WAITING)</span>
+            <div style="display:flex;align-items:center;gap:6px;">
               <span id="queueOverflowChip"
-                style="display:none;font-family:var(--font-display);font-size:0.78rem;font-weight:900;color:#0f172a;background:#e2e8f0;padding:3px 10px;border-radius:6px;"></span>
+                style="display:none;font-size:0.7rem;font-weight:900;color:#ffffff;background:#7c3aed;padding:2px 8px;border-radius:10px;"></span>
               <span
-                style="font-family:var(--font-display);font-size:clamp(0.78rem,0.95vw,0.88rem);font-weight:900;color:#15803d;background:#f0fdf4;border:1px solid #86efac;padding:3px 10px;border-radius:6px;text-transform:uppercase;"><span id="queueCount">0</span> PAID WAITING</span>
+                style="font-size:0.7rem;font-weight:800;color:#7c3aed;background:#ede9fe;padding:2px 9px;border-radius:10px;">Auto
+                printing</span>
             </div>
           </div>
-          <div id="queueListCards">
+          <div id="queueListCards" style="display:flex;flex-direction:column;">
           </div>
         </div>
 
       </section>
     </main>
 
-    <!-- 4. BOTTOM STATUS BAR (Identical Across All 6 Screens) -->
+    <!-- 3. FULL-WIDTH 3 STEPS STRIP (1 Scan -> 2 Upload -> 3 Collect) -->
+    <section class="steps-strip-bar">
+      <div class="strip-step-item">
+        <div class="strip-num-badge">1</div>
+        <div class="strip-step-icon-box">
+          <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2" width="12" height="20" rx="2"></rect>
+            <path d="M9 8h2v2H9z"></path>
+            <path d="M13 8h2v2h-2z"></path>
+            <path d="M9 13h6"></path>
+          </svg>
+        </div>
+        <div class="strip-step-text">
+          <div class="strip-step-label">SCAN</div>
+          <div class="strip-step-desc">Scan QR using phone.</div>
+        </div>
+      </div>
+
+      <div class="strip-arrow">→</div>
+
+      <div class="strip-step-item">
+        <div class="strip-num-badge">2</div>
+        <div class="strip-step-icon-box">
+          <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"></path>
+            <polyline points="12 11 12 20"></polyline>
+            <polyline points="9 14 12 11 15 14"></polyline>
+          </svg>
+        </div>
+        <div class="strip-step-text">
+          <div class="strip-step-label">UPLOAD</div>
+          <div class="strip-step-desc">Select and upload document.</div>
+        </div>
+      </div>
+
+      <div class="strip-arrow">→</div>
+
+      <div class="strip-step-item">
+        <div class="strip-num-badge">3</div>
+        <div class="strip-step-icon-box">
+          <svg class="strip-step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <path d="M9 14l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div class="strip-step-text">
+          <div class="strip-step-label">COLLECT</div>
+          <div class="strip-step-desc">Collect printed pages from bottom tray.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. BOTTOM FOOTER BAR -->
     <footer class="footer-bar">
-      <div class="footer-status-items">
-        <div class="footer-group printer-status">
-          <span class="status-orb" id="footerPrinterOrb" style="width:10px;height:10px;"></span>
-          <span>PRINTER:</span>
-          <strong id="footerPrinterStatus" style="color:#15803d;">ONLINE</strong>
-        </div>
+      <div class="footer-group">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#7c3aed">
+          <path
+            d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
+        </svg>
+        <span>Queue:</span>
+        <strong id="queueDisplay">No orders in queue</strong>
+      </div>
 
-        <div class="footer-divider-pipe"></div>
+      <div class="footer-divider-pipe"></div>
 
-        <div class="footer-group">
-          <span>QUEUE:</span>
-          <strong id="queueDisplay" style="color:#0f172a;">0 QUEUED</strong>
-        </div>
-
-        <div class="footer-divider-pipe"></div>
-
-        <div class="footer-group output">
-          <span>OUTPUT:</span>
-          <strong>COLLECT BELOW</strong>
-        </div>
+      <div class="footer-group output">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="#16a34a">
+          <path
+            d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.5 13.5l-3.5-3.5 1.41-1.41L10.5 12.67l5.09-5.09L17 9l-6.5 6.5z" />
+        </svg>
+        <span>Paper Output:</span>
+        <strong>Collect from Bottom Tray</strong>
       </div>
 
       <div class="footer-controls">
         <button class="btn-fs-toggle" id="kioskSoundBtn" onclick="testOrUnlockSound()"
           title="Sound Alert Status (Click to test)">🔊 Sound ON</button>
         <button class="btn-fs-toggle" onclick="toggleFullScreen()">Fullscreen</button>
+        <div class="top-slant-bars">
+          <span></span><span></span><span></span>
+        </div>
       </div>
     </footer>
 
   </div>
 
-  <!-- Audio Chime -->
+  <!-- Audio Chime & Local 3D Engine -->
   <audio id="pickupAudio" src="/pickup.mp3" preload="auto"></audio>
+  <script src="/vendor/three.min.js"></script>
 
   <script>
     // -------------------------------------------------------------
@@ -2320,33 +2819,718 @@
     let currentMachineSpeedShort = '';
     let kioskFetchErrors = 0;
     const lastPendingIds = new Set();
-    const knownBatchMeta = {};
     let paymentSuccessUntil = 0;
     let paymentSuccessTimer = null;
 
-    function rememberBatchMeta(item) {
-      if (!item) return;
-      const keys = [item.batchId, item.batch_id, item.id].filter(Boolean);
-      const rawPages = Number(item.totalPdfPages || item.total_pdf_pages || item.pageCount || item.page_count || item.pages || 0);
-      const pType = item.printType || item.print_type || '';
-      const fCount = Number(item.fileCount || item.file_count || 1);
-      if (keys.length && (rawPages > 0 || pType)) {
-        const meta = {
-          pages: rawPages,
-          printType: pType,
-          fileCount: fCount
-        };
-        keys.forEach(k => { knownBatchMeta[k] = meta; });
-      }
-    }
+    // -------------------------------------------------------------
+    // 3D AUTO-PRINT ENGINE (Three.js Procedural Kyocera + SVG Fallback)
+    // -------------------------------------------------------------
+    const Kiosk3DEngine = (() => {
+      const stageEl = () => document.getElementById('kiosk3DStage');
+      const canvasEl = () => document.getElementById('kiosk3DCanvas');
+      let initialized = false;
+      let webglOk = false;
+      let renderer = null;
+      let scene = null;
+      let camera = null;
+      let rafId = null;
+      let lastFrameTime = 0;
+      let resizeObserver = null;
+      let needsResize = true;
 
-    function formatOrderMetaLine(pages, printType, fileCount) {
-      const p = Math.max(1, Number(pages) || 1);
-      const typeLabel = printType === 'color' ? 'COLOUR' : 'B&W';
-      const docs = Math.max(1, Number(fileCount) || 1);
-      const docPart = docs > 1 ? ` · ${docs} DOCUMENTS` : ' · 1 DOCUMENT';
-      return `${p} PAGE${p !== 1 ? 'S' : ''} · ${typeLabel}${docPart}`;
-    }
+      // Scene objects (pooled once, zero runtime allocations)
+      let phoneGroup = null;
+      let phoneGlowMesh = null;
+      let phoneScreenMat = null;
+      let docGroup = null;
+      let docCardMeshes = [];
+      let docGlowRing = null;
+      let kyoceraGroup = null;
+      let kyoceraLedMat = null;
+      let trayGlowRing = null;
+      let pipelineCurve = null;
+      let energyBeads = [];
+      let queueDocMeshes = [];
+      let paperPool = [];
+      let trayStackMeshes = [];
+      let bwPaperMat = null;
+      let colorPaperMat = null;
+      let phoneTexCache = {};
+
+      const state = {
+        mode: 'standby', // standby | awaiting_payment | payment_success | now_printing | completed | offline
+        warmupActive: false,
+        percent: 0,
+        pagesPrinted: 0,
+        totalPages: 0,
+        pendingCount: 0,
+        pendingFiles: 1,
+        queueCount: 0,
+        ppm: 40,
+        printType: 'bw',
+        isDuplex: false,
+        printerName: 'Kyocera ECOSYS MA4000x',
+        phaseClock: 0,
+        paperSpawnClock: 0
+      };
+
+      function createSoftShadowTex() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+        g.addColorStop(0, 'rgba(76, 29, 149, 0.24)');
+        g.addColorStop(0.55, 'rgba(109, 40, 217, 0.09)');
+        g.addColorStop(1, 'rgba(109, 40, 217, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createPhoneScreenTex(accentHex, label) {
+        const key = accentHex + '_' + label;
+        if (phoneTexCache[key]) return phoneTexCache[key];
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 256;
+        const ctx = c.getContext('2d');
+        const bg = ctx.createLinearGradient(0, 0, 0, 256);
+        bg.addColorStop(0, '#312e81');
+        bg.addColorStop(1, '#1e1b4b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 128, 256);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(14, 24, 100, 36);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(22, 82, 84, 66);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(28, 166, 72, 24);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, 64, 47);
+        const tex = new THREE.CanvasTexture(c);
+        phoneTexCache[key] = tex;
+        return tex;
+      }
+
+      function createDocTexture(isColor) {
+        const c = document.createElement('canvas');
+        c.width = 192; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 192, 256);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 186, 250);
+        // Header stripe
+        ctx.fillStyle = isColor ? '#ec4899' : '#6d28d9';
+        ctx.fillRect(18, 22, 156, 22);
+        // Simulated lines
+        const barColors = isColor ? ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6'] : ['#475569', '#94a3b8', '#64748b', '#94a3b8'];
+        for (let i = 0; i < 6; i++) {
+          ctx.fillStyle = barColors[i % barColors.length];
+          const w = (i === 5) ? 95 : (130 + ((i * 19) % 24));
+          ctx.fillRect(18, 62 + i * 28, w, 11);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createKyoceraBadgeTex() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 256, 64);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(12, 12, 10, 40);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('KYOCERA', 32, 34);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText('ECOSYS MA4000x', 32, 52);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function buildCurvedSheetGeometry() {
+        const geom = new THREE.PlaneGeometry(0.68, 0.50, 8, 1);
+        geom.rotateX(-Math.PI / 2);
+        const pos = geom.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          // Gentle natural paper arch along feed axis
+          const arch = Math.sin((x + 0.34) / 0.68 * Math.PI) * 0.032;
+          pos.setY(i, pos.getY(i) + arch);
+        }
+        geom.computeVertexNormals();
+        return geom;
+      }
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+        const stage = stageEl();
+        const canvas = canvasEl();
+        if (!stage || !canvas || !window.THREE) {
+          if (stage) stage.classList.add('webgl-fallback');
+          return;
+        }
+
+        try {
+          renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: true,
+            alpha: true,
+            powerPreference: 'default'
+          });
+        } catch (err) {
+          stage.classList.add('webgl-fallback');
+          return;
+        }
+
+        canvas.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+          webglOk = false;
+          if (rafId) cancelAnimationFrame(rafId);
+          stage.classList.add('webgl-fallback');
+        }, false);
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.outputEncoding = THREE.sRGBEncoding;
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(32, 3.0, 0.1, 40);
+        camera.position.set(0.05, 1.55, 6.25);
+        camera.lookAt(0.05, 0.12, 0);
+
+        // Soft studio purple/lavender lighting (balanced, zero harsh neon)
+        scene.add(new THREE.AmbientLight(0xf3f0ff, 0.95));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+        keyLight.position.set(3.2, 5.5, 4.2);
+        scene.add(keyLight);
+        const purpleFill = new THREE.PointLight(0x8b5cf6, 0.55, 16);
+        purpleFill.position.set(-3.4, 2.2, 2.5);
+        scene.add(purpleFill);
+        const magentaRim = new THREE.PointLight(0xd946ef, 0.36, 14);
+        magentaRim.position.set(3.6, 1.8, -1.8);
+        scene.add(magentaRim);
+
+        const shadowTex = createSoftShadowTex();
+        const addContactShadow = (x, y, sx, sz) => {
+          const m = new THREE.Mesh(
+            new THREE.PlaneGeometry(sx, sz),
+            new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.75 })
+          );
+          m.rotation.x = -Math.PI / 2;
+          m.position.set(x, y, 0);
+          scene.add(m);
+        };
+        addContactShadow(-2.85, -0.58, 1.25, 0.85);
+        addContactShadow(-1.12, -0.58, 1.35, 0.90);
+        addContactShadow(0.88, -0.58, 2.35, 1.55);
+        addContactShadow(2.45, -0.58, 1.35, 0.95);
+
+        // Shared document paper materials
+        const texBW = createDocTexture(false);
+        const texClr = createDocTexture(true);
+        bwPaperMat = new THREE.MeshStandardMaterial({ map: texBW, roughness: 0.55, metalness: 0.04, side: THREE.DoubleSide });
+        colorPaperMat = new THREE.MeshStandardMaterial({ map: texClr, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
+
+        // -------------------------------------------------------------
+        // 1. SMARTPHONE NODE (x = -2.85)
+        // -------------------------------------------------------------
+        phoneGroup = new THREE.Group();
+        phoneGroup.position.set(-2.85, 0.05, 0.05);
+        const phoneBody = new THREE.Mesh(
+          new THREE.BoxGeometry(0.62, 1.12, 0.09),
+          new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.25, metalness: 0.55 })
+        );
+        phoneGroup.add(phoneBody);
+        phoneScreenMat = new THREE.MeshBasicMaterial({ map: createPhoneScreenTex('#7c3aed', 'SCAN') });
+        const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.98), phoneScreenMat);
+        phoneScreen.position.z = 0.048;
+        phoneGroup.add(phoneScreen);
+        phoneGlowMesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.45, 0.58, 32),
+          new THREE.MeshBasicMaterial({ color: 0x8b5cf6, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+        );
+        phoneGlowMesh.rotation.x = -Math.PI / 2;
+        phoneGlowMesh.position.y = -0.58;
+        phoneGroup.add(phoneGlowMesh);
+        scene.add(phoneGroup);
+
+        // -------------------------------------------------------------
+        // 2. FLOATING DOCUMENT NODE + LIVE QUEUE RAIL (x = -1.12)
+        // -------------------------------------------------------------
+        docGroup = new THREE.Group();
+        docGroup.position.set(-1.12, 0.08, 0.05);
+        for (let i = 0; i < 3; i++) {
+          const card = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.80, 0.025), bwPaperMat);
+          card.position.set(-i * 0.06, -i * 0.03, -i * 0.05);
+          docGroup.add(card);
+          docCardMeshes.push(card);
+        }
+        docGlowRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.42, 0.54, 32),
+          new THREE.MeshBasicMaterial({ color: 0xd946ef, side: THREE.DoubleSide, transparent: true, opacity: 0.38 })
+        );
+        docGlowRing.rotation.x = -Math.PI / 2;
+        docGlowRing.position.y = -0.60;
+        docGroup.add(docGlowRing);
+        scene.add(docGroup);
+
+        // Pooled Queue Waiting Mini-Docs
+        for (let i = 0; i < 3; i++) {
+          const qDoc = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.02), bwPaperMat);
+          qDoc.position.set(-1.72 - i * 0.24, 0.35 + i * 0.06, -0.35 - i * 0.08);
+          qDoc.rotation.y = 0.25;
+          qDoc.visible = false;
+          scene.add(qDoc);
+          queueDocMeshes.push(qDoc);
+        }
+
+        // -------------------------------------------------------------
+        // 3. PROCEDURAL KYOCERA ECOSYS MA4000x PRINTER (x = +0.85)
+        // -------------------------------------------------------------
+        kyoceraGroup = new THREE.Group();
+        kyoceraGroup.position.set(0.82, -0.02, 0);
+        kyoceraGroup.rotation.y = -0.26; // subtle 3/4 view showing both front cassette & right output tray
+
+        const whiteChassis = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42, metalness: 0.08 });
+        const darkCharcoal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.18 });
+        const slateTrim = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
+        const deepRecess = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+
+        // Base plinth + Cassette Paper Drawer
+        const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.40, 1.18), darkCharcoal);
+        basePlinth.position.y = -0.36;
+        kyoceraGroup.add(basePlinth);
+        const cassetteDrawer = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.30, 0.08), whiteChassis);
+        cassetteDrawer.position.set(0, -0.35, 0.58);
+        kyoceraGroup.add(cassetteDrawer);
+        const cassetteGrip = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.04), slateTrim);
+        cassetteGrip.position.set(0, -0.33, 0.62);
+        kyoceraGroup.add(cassetteGrip);
+
+        // Main Left & Rear Body forming Kyocera recessed central output cavity
+        const leftColumn = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.60, 1.16), whiteChassis);
+        leftColumn.position.set(-0.55, 0.14, 0);
+        kyoceraGroup.add(leftColumn);
+
+        const rearWall = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.60, 0.42), whiteChassis);
+        rearWall.position.set(0.20, 0.14, -0.37);
+        kyoceraGroup.add(rearWall);
+
+        const frontPillar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.60, 0.26), whiteChassis);
+        frontPillar.position.set(0.61, 0.14, 0.44);
+        kyoceraGroup.add(frontPillar);
+
+        // Dark recessed print bay cavity inside center
+        const cavityFloor = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 0.92), deepRecess);
+        cavityFloor.position.set(0.22, -0.13, 0.12);
+        kyoceraGroup.add(cavityFloor);
+
+        // Recessed Kyocera Branding Plate
+        const brandPlate = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.56, 0.14),
+          new THREE.MeshBasicMaterial({ map: createKyoceraBadgeTex() })
+        );
+        brandPlate.position.set(-0.18, -0.10, 0.60);
+        kyoceraGroup.add(brandPlate);
+
+        // Scanner Platen Deck + Top ADF Lid (signature Kyocera stepped top)
+        const scannerDeck = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.16, 1.20), whiteChassis);
+        scannerDeck.position.set(0, 0.52, 0);
+        kyoceraGroup.add(scannerDeck);
+
+        const adfHead = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.17, 1.08), slateTrim);
+        adfHead.position.set(-0.26, 0.68, -0.02);
+        kyoceraGroup.add(adfHead);
+
+        const adfInputTray = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.03, 0.72), whiteChassis);
+        adfInputTray.position.set(0.46, 0.62, -0.02);
+        adfInputTray.rotation.z = -0.14;
+        kyoceraGroup.add(adfInputTray);
+
+        // Front Angled Control Panel + Emissive Status LED Strip
+        const ctrlBezel = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.22), darkCharcoal);
+        ctrlBezel.position.set(0.25, 0.56, 0.62);
+        ctrlBezel.rotation.x = -0.45;
+        kyoceraGroup.add(ctrlBezel);
+
+        kyoceraLedMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+        const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.045, 0.03), kyoceraLedMat);
+        ledBar.position.set(0.25, 0.58, 0.71);
+        ledBar.rotation.x = -0.45;
+        kyoceraGroup.add(ledBar);
+
+        // Extended Output Catch Tray on right side (x = +1.72 relative to group or world tray x = +2.45)
+        const catchTray = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 0.82), slateTrim);
+        catchTray.position.set(1.18, -0.18, 0.10);
+        catchTray.rotation.z = -0.14;
+        kyoceraGroup.add(catchTray);
+
+        scene.add(kyoceraGroup);
+
+        // -------------------------------------------------------------
+        // 4. WORKFLOW PIPELINE CONDUIT (Smartphone -> Doc -> Kyocera -> Tray)
+        // -------------------------------------------------------------
+        pipelineCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-2.65, 0.06, 0.05),
+          new THREE.Vector3(-1.95, 0.24, 0.08),
+          new THREE.Vector3(-1.12, 0.12, 0.05),
+          new THREE.Vector3(-0.15, 0.34, 0.05),
+          new THREE.Vector3(0.75, 0.42, 0.05),
+          new THREE.Vector3(1.85, 0.05, 0.18),
+          new THREE.Vector3(2.45, -0.20, 0.22)
+        ]);
+        const pipeGeom = new THREE.TubeGeometry(pipelineCurve, 48, 0.022, 8, false);
+        const pipeMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.35 });
+        scene.add(new THREE.Mesh(pipeGeom, pipeMat));
+
+        const beadGeom = new THREE.SphereGeometry(0.052, 10, 10);
+        for (let i = 0; i < 6; i++) {
+          const beadMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x7c3aed : 0xd946ef });
+          const bead = new THREE.Mesh(beadGeom, beadMat);
+          scene.add(bead);
+          energyBeads.push({ mesh: bead, mat: beadMat, offset: i / 6 });
+        }
+
+        // -------------------------------------------------------------
+        // 5. POOLED PRINTED SHEETS + OUTPUT TRAY STACK
+        // -------------------------------------------------------------
+        const curvedGeom = buildCurvedSheetGeometry();
+        for (let i = 0; i < 6; i++) {
+          const sheet = new THREE.Mesh(curvedGeom, bwPaperMat);
+          sheet.visible = false;
+          scene.add(sheet);
+          paperPool.push({ mesh: sheet, active: false, t: 0 });
+        }
+
+        trayGlowRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.46, 0.58, 32),
+          new THREE.MeshBasicMaterial({ color: 0x16a34a, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
+        );
+        trayGlowRing.rotation.x = -Math.PI / 2;
+        trayGlowRing.position.set(2.38, -0.56, 0.18);
+        scene.add(trayGlowRing);
+
+        const flatSheetGeom = new THREE.BoxGeometry(0.68, 0.018, 0.52);
+        for (let i = 0; i < 6; i++) {
+          const stSheet = new THREE.Mesh(flatSheetGeom, bwPaperMat);
+          stSheet.position.set(2.32 + (i % 2) * 0.015, -0.26 + i * 0.022, 0.16);
+          stSheet.rotation.y = -0.24 + (i - 2.5) * 0.02;
+          stSheet.visible = false;
+          scene.add(stSheet);
+          trayStackMeshes.push(stSheet);
+        }
+
+        webglOk = true;
+        needsResize = true;
+        if (window.ResizeObserver) {
+          resizeObserver = new ResizeObserver(() => { needsResize = true; });
+          resizeObserver.observe(stage);
+        }
+        window.addEventListener('resize', () => { needsResize = true; });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && webglOk) lastFrameTime = performance.now();
+        });
+
+        lastFrameTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function syncSize() {
+        if (!webglOk || !renderer || !camera) return;
+        const stage = stageEl();
+        if (!stage) return;
+        const w = stage.clientWidth;
+        const h = stage.clientHeight;
+        if (w < 10 || h < 10) return;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        // Adjust Z distance cleanly for compact vs tall stages so full 4-node workflow always fits cleanly
+        camera.position.z = (camera.aspect < 2.6) ? 7.2 : (camera.aspect > 4.2 ? 5.65 : 6.15);
+        camera.updateProjectionMatrix();
+        needsResize = false;
+      }
+
+      function updateHudAndBadges() {
+        const stage = stageEl();
+        const badge = document.getElementById('kiosk3DStateBadge');
+        const chip = document.getElementById('kiosk3DTopChip');
+        const nPhone = document.getElementById('hudNodePhone');
+        const nDoc = document.getElementById('hudNodeDoc');
+        const nPrinter = document.getElementById('hudNodePrinter');
+        const nTray = document.getElementById('hudNodeTray');
+        if (!stage) return;
+
+        stage.setAttribute('data-kiosk-state', state.mode);
+        stage.classList.remove('is-compact', 'is-pending-stage', 'is-success-stage', 'is-active-stage', 'is-completed-stage', 'is-offline-stage');
+
+        const isCompact = (state.mode === 'awaiting_payment' || state.mode === 'payment_success' || state.mode === 'now_printing');
+        if (isCompact) stage.classList.add('is-compact');
+
+        if (nPhone) nPhone.className = 'hud-node-pill';
+        if (nDoc) nDoc.className = 'hud-node-pill';
+        if (nPrinter) nPrinter.className = 'hud-node-pill';
+        if (nTray) nTray.className = 'hud-node-pill';
+
+        if (badge) badge.className = 'kiosk-3d-state-badge';
+
+        if (chip) {
+          chip.textContent = state.queueCount > 0
+            ? `3D AUTO-PRINT • ${state.printerName.toUpperCase()} (${state.queueCount} QUEUED)`
+            : `3D AUTO-PRINT • ${state.printerName.toUpperCase()}`;
+        }
+
+        if (state.mode === 'awaiting_payment') {
+          stage.classList.add('is-pending-stage');
+          if (badge) { badge.classList.add('is-pending'); badge.textContent = 'AWAITING PAYMENT'; }
+          if (nPhone) nPhone.classList.add('is-lit-amber');
+          if (nDoc) nDoc.classList.add('is-lit-amber');
+        } else if (state.mode === 'payment_success') {
+          stage.classList.add('is-success-stage');
+          if (badge) { badge.classList.add('is-success'); badge.textContent = 'PAYMENT CONFIRMED'; }
+          if (nPhone) nPhone.classList.add('is-lit-green');
+          if (nDoc) nDoc.classList.add('is-lit-green');
+          if (nPrinter) nPrinter.classList.add('is-lit-green');
+        } else if (state.mode === 'now_printing') {
+          stage.classList.add('is-active-stage');
+          if (badge) {
+            badge.classList.add('is-printing');
+            badge.textContent = state.warmupActive
+              ? 'WARMING UP'
+              : (state.pagesPrinted > 0 && state.totalPages > 0
+                ? `PRINTING ${state.pagesPrinted}/${state.totalPages} (${state.percent}%)`
+                : `PRINTING ${state.percent}%`);
+          }
+          if (nDoc) nDoc.classList.add('is-lit');
+          if (nPrinter) nPrinter.classList.add('is-lit-green');
+          if (!state.warmupActive && nTray) nTray.classList.add('is-lit-green');
+        } else if (state.mode === 'completed') {
+          stage.classList.add('is-completed-stage');
+          if (badge) { badge.classList.add('is-success'); badge.textContent = 'COLLECT PRINTED PAGES'; }
+          if (nPrinter) nPrinter.classList.add('is-lit-green');
+          if (nTray) nTray.classList.add('is-lit-green');
+        } else if (state.mode === 'offline') {
+          stage.classList.add('is-offline-stage');
+          if (badge) { badge.classList.add('is-offline'); badge.textContent = 'PRINTER OFFLINE'; }
+        } else {
+          if (badge) badge.textContent = 'WORKFLOW IDLE';
+          if (nPhone) nPhone.classList.add('is-lit');
+          if (nPrinter) nPrinter.classList.add('is-lit-green');
+        }
+      }
+
+      function applyMaterialsForState() {
+        if (!webglOk) return;
+        const paperMat = (state.printType === 'color') ? colorPaperMat : bwPaperMat;
+        for (const c of docCardMeshes) c.material = paperMat;
+        for (const p of paperPool) p.mesh.material = paperMat;
+        for (const s of trayStackMeshes) s.material = paperMat;
+
+        if (state.mode === 'awaiting_payment') {
+          phoneScreenMat.map = createPhoneScreenTex('#f59e0b', 'PAY NOW');
+          kyoceraLedMat.color.setHex(0xf59e0b);
+          phoneGlowMesh.material.color.setHex(0xf59e0b);
+          docGlowRing.material.color.setHex(0xf59e0b);
+        } else if (state.mode === 'payment_success') {
+          phoneScreenMat.map = createPhoneScreenTex('#10b981', 'PAID ✓');
+          kyoceraLedMat.color.setHex(0x10b981);
+          phoneGlowMesh.material.color.setHex(0x10b981);
+          docGlowRing.material.color.setHex(0x10b981);
+        } else if (state.mode === 'now_printing') {
+          phoneScreenMat.map = createPhoneScreenTex('#7c3aed', 'SENT ✓');
+          kyoceraLedMat.color.setHex(state.warmupActive ? 0x38bdf8 : 0x22c55e);
+          phoneGlowMesh.material.color.setHex(0x7c3aed);
+          docGlowRing.material.color.setHex(0x7c3aed);
+        } else if (state.mode === 'completed') {
+          phoneScreenMat.map = createPhoneScreenTex('#16a34a', 'DONE ✓');
+          kyoceraLedMat.color.setHex(0x22c55e);
+          phoneGlowMesh.material.color.setHex(0x16a34a);
+          docGlowRing.material.color.setHex(0x16a34a);
+        } else if (state.mode === 'offline') {
+          phoneScreenMat.map = createPhoneScreenTex('#ef4444', 'OFFLINE');
+          kyoceraLedMat.color.setHex(0xef4444);
+          phoneGlowMesh.material.color.setHex(0xef4444);
+          docGlowRing.material.color.setHex(0xef4444);
+        } else {
+          phoneScreenMat.map = createPhoneScreenTex('#7c3aed', 'SCAN');
+          kyoceraLedMat.color.setHex(0x22c55e);
+          phoneGlowMesh.material.color.setHex(0x8b5cf6);
+          docGlowRing.material.color.setHex(0xd946ef);
+        }
+        phoneScreenMat.needsUpdate = true;
+
+        // Visible stack count inside pending document & waiting queue nodes
+        const docCardsToShow = (state.mode === 'awaiting_payment' || state.mode === 'payment_success' || state.mode === 'now_printing')
+          ? Math.min(3, Math.max(1, state.pendingFiles || 1))
+          : 1;
+        docCardMeshes.forEach((m, idx) => { m.visible = idx < docCardsToShow; });
+
+        const qCount = Math.min(3, Math.max(0, state.queueCount || 0));
+        queueDocMeshes.forEach((m, idx) => { m.visible = idx < qCount; });
+      }
+
+      function tick(now) {
+        rafId = requestAnimationFrame(tick);
+        if (!webglOk || document.hidden) return;
+
+        // Adaptive 24/7 Kiosk Frame Rate Pacing: ~20 FPS idle/standby, ~50 FPS active motion
+        const targetFps = (state.mode === 'now_printing' || state.mode === 'payment_success') ? 48 : 20;
+        const minIntervalMs = 1000 / targetFps;
+        const elapsedMs = now - lastFrameTime;
+        if (elapsedMs < minIntervalMs) return;
+        const dt = Math.min(elapsedMs / 1000, 0.06);
+        lastFrameTime = now;
+        const renderStartMs = performance.now();
+
+        if (needsResize) syncSize();
+        state.phaseClock = (state.phaseClock + dt) % 3600;
+        const t = state.phaseClock;
+
+        // 1. Gentle smartphone & printer motion
+        phoneGroup.position.y = 0.06 + Math.sin(t * 1.9) * 0.035;
+        phoneGroup.rotation.y = 0.22 + Math.sin(t * 1.1) * 0.05;
+        kyoceraGroup.position.y = -0.02 + Math.sin(t * 1.3) * 0.012;
+
+        // 2. Document position along workflow depending on real state
+        if (state.mode === 'awaiting_payment') {
+          // Hover document near smartphone waiting for payment confirmation; printer idle
+          docGroup.visible = true;
+          docGroup.position.set(-1.35 + Math.sin(t * 2.2) * 0.04, 0.10 + Math.cos(t * 2.4) * 0.04, 0.06);
+          docGroup.rotation.y = Math.sin(t * 1.4) * 0.10;
+          docGlowRing.material.opacity = 0.35 + Math.sin(t * 4.5) * 0.2;
+        } else if (state.mode === 'payment_success') {
+          // Fast glide from phone/doc gate smoothly toward Kyocera top input
+          docGroup.visible = true;
+          const glide = (t % 1.4) / 1.4;
+          docGroup.position.set(-1.25 + glide * 1.65, 0.14 + Math.sin(glide * Math.PI) * 0.28, 0.06);
+          docGroup.rotation.y = glide * 0.35;
+          docGlowRing.material.opacity = 0.65;
+        } else if (state.mode === 'now_printing') {
+          // Document feeds steadily into Kyocera ADF slot
+          docGroup.visible = true;
+          const feedCycle = (t * 0.65) % 1;
+          docGroup.position.set(-1.05 + feedCycle * 1.05, 0.14 + Math.sin(feedCycle * Math.PI) * 0.14, 0.05);
+          docGroup.rotation.y = 0.12;
+          docGlowRing.material.opacity = 0.32;
+        } else if (state.mode === 'completed') {
+          docGroup.visible = false;
+        } else {
+          // Standby / Offline gentle idle showcase
+          docGroup.visible = true;
+          docGroup.position.set(-1.12, 0.08 + Math.sin(t * 1.6 + 1.0) * 0.035, 0.05);
+          docGroup.rotation.y = Math.sin(t * 0.9) * 0.06;
+          docGlowRing.material.opacity = 0.25;
+        }
+
+        // Queue waiting docs gentle hover
+        queueDocMeshes.forEach((m, idx) => {
+          if (m.visible) m.position.y = 0.35 + idx * 0.06 + Math.sin(t * 2.1 + idx) * 0.03;
+        });
+
+        // 3. Pipeline energy beads flowing along CatmullRomCurve3
+        const beadSpeed = (state.mode === 'payment_success') ? 0.68
+          : (state.mode === 'now_printing' ? 0.36
+            : (state.mode === 'awaiting_payment' ? 0.14
+              : (state.mode === 'offline' ? 0.0 : 0.16)));
+        energyBeads.forEach((b, idx) => {
+          if (state.mode === 'offline') {
+            b.mesh.visible = false;
+            return;
+          }
+          b.mesh.visible = true;
+          const uRaw = (b.offset + t * beadSpeed) % 1;
+          // In awaiting_payment, pulse particles mainly between phone & document gate (0..0.42)
+          const u = (state.mode === 'awaiting_payment') ? (uRaw * 0.40) : uRaw;
+          const pt = pipelineCurve.getPointAt(u);
+          b.mesh.position.copy(pt);
+          b.mat.color.setHex(
+            state.mode === 'awaiting_payment' ? 0xf59e0b
+              : (state.mode === 'payment_success' || state.mode === 'completed' ? 0x10b981
+                : (idx % 2 === 0 ? 0x7c3aed : 0xd946ef))
+          );
+        });
+
+        // 4. REALISTIC PAPER FEEDING (Strictly ONLY when actual job is actively printing post-warmup!)
+        const shouldFeedPaper = (state.mode === 'now_printing' && !state.warmupActive);
+        if (shouldFeedPaper) {
+          const ppmFactor = Math.max(0.75, Math.min(1.65, (state.ppm || 30) / 26));
+          state.paperSpawnClock += dt * ppmFactor;
+          if (state.paperSpawnClock >= 0.72) {
+            state.paperSpawnClock = 0;
+            const slot = paperPool.find(p => !p.active);
+            if (slot) { slot.active = true; slot.t = 0; slot.mesh.visible = true; }
+          }
+          paperPool.forEach(p => {
+            if (!p.active) return;
+            p.t += dt * 1.15 * ppmFactor;
+            if (p.t >= 1) {
+              p.active = false;
+              p.mesh.visible = false;
+              return;
+            }
+            const k = p.t;
+            // Emerge from recessed Kyocera cavity (x=1.22, y=0.05) sliding down onto catch tray (x=2.32, y=-0.24)
+            p.mesh.position.set(1.22 + k * 1.10, 0.05 - Math.pow(k, 1.35) * 0.29, 0.16);
+            p.mesh.rotation.set(0, -0.24, -0.18 * Math.sin(k * Math.PI * 0.75));
+          });
+        } else {
+          state.paperSpawnClock = 0;
+          paperPool.forEach(p => { p.active = false; p.mesh.visible = false; });
+        }
+
+        // 5. Printed Stack in Output Tray (Proportional to actual progress, or full stack on Completed)
+        let stackVisibleCount = 0;
+        if (state.mode === 'completed') {
+          stackVisibleCount = 6;
+        } else if (state.mode === 'now_printing' && !state.warmupActive) {
+          const frac = (state.totalPages > 0 && state.pagesPrinted > 0)
+            ? (state.pagesPrinted / state.totalPages)
+            : (state.percent / 100);
+          stackVisibleCount = Math.max(1, Math.min(6, Math.ceil(frac * 6)));
+        }
+        trayStackMeshes.forEach((m, idx) => { m.visible = idx < stackVisibleCount; });
+
+        trayGlowRing.material.opacity = (state.mode === 'completed')
+          ? (0.45 + Math.sin(t * 3.8) * 0.2)
+          : (stackVisibleCount > 0 ? 0.22 : 0.0);
+
+        renderer.render(scene, camera);
+
+        // Guard against sluggish software WebGL stalling UI timers on low-end kiosk hardware
+        const frameRenderMs = performance.now() - renderStartMs;
+        if (frameRenderMs > 95) {
+          state.slowFrames = (state.slowFrames || 0) + 1;
+          if (state.slowFrames >= 12) {
+            webglOk = false;
+            if (rafId) cancelAnimationFrame(rafId);
+            const st = stageEl();
+            if (st) st.classList.add('webgl-fallback');
+          }
+        } else {
+          state.slowFrames = 0;
+        }
+      }
+
+      function setState(next) {
+        if (!initialized) init();
+        const prevMode = state.mode;
+        // Do not let background standby/active updates clobber the 15s completed tray view unless explicitly exiting completion
+        if (typeof isHoldingCompletion !== 'undefined' && isHoldingCompletion && next && next.mode && next.mode !== 'completed') {
+          return;
+        }
+        Object.assign(state, next || {});
+        if (prevMode !== state.mode || next) {
+          updateHudAndBadges();
+          applyMaterialsForState();
+        }
+      }
+
+      return { init, setState, getState: () => ({ ...state }) };
+    })();
 
     function updateStatusOrb(orbEl, state) {
       if (!orbEl) return;
@@ -2369,19 +3553,11 @@
     }
 
     function applyBackendOfflineState(reasonText) {
-      const panelEl = document.querySelector('.panel-printing');
-      if (panelEl) panelEl.classList.remove('is-standby-view', 'is-awaiting-view');
       const standbyHero = document.getElementById('standbyHeroBlock');
       const activeBlock = document.getElementById('activeJobBlock');
+      const rays = document.getElementById('standbyHeroRays');
       const heroTitle = document.getElementById('standbyHeroText');
       const heroSub = document.getElementById('standbyHeroSub');
-      const footerPrinter = document.getElementById('footerPrinterStatus');
-      const footerPrinterOrb = document.getElementById('footerPrinterOrb');
-      if (footerPrinter) {
-        footerPrinter.textContent = 'Offline';
-        footerPrinter.style.color = '#dc2626';
-      }
-      updateStatusOrb(footerPrinterOrb, 'offline');
       const heading = document.getElementById('panelHeading');
       const headingText = document.getElementById('panelHeadingText');
       const splitSubStatus = document.getElementById('progressPctText');
@@ -2400,6 +3576,7 @@
         standbyHero.className = 'standby-hero-banner is-offline';
       }
       if (activeBlock) activeBlock.style.display = 'none';
+      if (rays) rays.style.display = 'none';
       if (heading) heading.className = 'printing-heading is-offline';
       if (headingText) headingText.textContent = 'Connection Alert';
       setConnectionPill('offline', 'Reconnecting…');
@@ -2423,12 +3600,17 @@
       if (splitThirdLbl) splitThirdLbl.textContent = 'Color Printer';
       if (splitThirdText) splitThirdText.textContent = 'Offline';
       if (timerBadge) timerBadge.textContent = 'Retrying live status sync automatically…';
+      Kiosk3DEngine.setState({
+        mode: 'offline',
+        warmupActive: false,
+        queueCount: 0,
+        printerName: currentMachineName || 'Kyocera ECOSYS MA4000x'
+      });
     }
 
     function collectCompletedFromData(data) {
       if (!data || !Array.isArray(data.recentlyCompleted)) return;
       data.recentlyCompleted.forEach(ord => {
-        rememberBatchMeta(ord);
         const batchKey = ord.batch_id || ord.id;
         const alreadyAnnounced = announcedOrderIds.has(ord.id) || (batchKey && announcedOrderIds.has(batchKey));
         if (!alreadyAnnounced) {
@@ -2439,8 +3621,7 @@
               ? (data.activeJob.customerName || 'Customer')
               : (data.queue && data.queue[0] ? (data.queue[0].customerName || 'Customer') : null);
             if (!isHoldingCompletion) {
-              const meta = knownBatchMeta[batchKey] || knownBatchMeta[ord.id] || null;
-              triggerCompletion(ord.customer_name || 'Customer', nextCustomer, data, meta);
+              triggerCompletion(ord.customer_name || 'Customer', nextCustomer, data);
             } else {
               const alreadyQueued = pendingCompletionQueue.some(q => (q.batch_id || q.id) === batchKey || q.id === ord.id);
               if (!alreadyQueued) pendingCompletionQueue.push(ord);
@@ -2519,46 +3700,41 @@
       }
     }
 
-    function cleanKioskFileName(rawName, fileCount) {
-      const count = Math.max(1, Number(fileCount) || 1);
-      if (count > 1) return `${count} Documents`;
-      let s = String(rawName || 'Document').trim();
-      try {
-        if (/[À-Ã][\x80-\xBF]|à¤|à¥/.test(s)) {
-          const bytes = new Uint8Array([...s].map(ch => ch.charCodeAt(0) & 0xff));
-          const dec = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-          if (dec && !dec.includes('\uFFFD')) s = dec;
-        }
-      } catch (e) { }
-      if (/[à¤à¥]{2,}/.test(s) || /^file_[0-9a-f]{10,}/i.test(s) || /^[0-9a-f]{20,}/i.test(s) || (/^cropped_/.test(s) && s.length > 28)) {
-        return 'Document';
-      }
-      return s.length > 34 ? (s.substring(0, 31) + '…') : s;
-    }
-
     function renderDocChoicesBar(obj) {
       const bar = document.getElementById('docChoicesBar');
       if (!bar || !obj) return;
       const pills = [];
 
+      const copies = Math.max(1, parseInt(obj.copies, 10) || 1);
+      pills.push(`<span class="choice-pill choice-copies">📑 ${copies} ${copies === 1 ? 'Copy' : 'Copies'}</span>`);
+
       const pType = String(obj.printType || obj.print_type || '').toLowerCase();
       if (pType === 'color') {
-        pills.push('<span class="choice-pill choice-color">🎨 Color Print</span>');
-      } else {
+        pills.push('<span class="choice-pill choice-color">🎨 Color</span>');
+      } else if (pType === 'bw') {
         pills.push('<span class="choice-pill choice-bw">⬛ Black &amp; White</span>');
       }
 
       const rawSide = obj.isDuplex ? 'both' : (obj.printSide || obj.print_side);
       if (rawSide === 'both') {
-        pills.push('<span class="choice-pill choice-duplex">📑 Both Sides</span>');
+        pills.push('<span class="choice-pill choice-duplex">📄 Duplex (Both Sides)</span>');
+      } else if (rawSide === 'single') {
+        pills.push('<span class="choice-pill">📄 Single Side</span>');
       }
 
-      const copies = Math.max(1, parseInt(obj.copies, 10) || 1);
-      if (copies > 1) {
-        pills.push(`<span class="choice-pill choice-copies">📋 ${copies} Copies</span>`);
+      const orient = obj.orientation;
+      if (orient === 'landscape' || orient === 'portrait') {
+        pills.push(`<span class="choice-pill">📐 ${orient === 'landscape' ? 'Landscape' : 'Portrait'}</span>`);
       }
 
-      bar.style.display = pills.length > 0 ? 'flex' : 'none';
+      const magicVal = (obj.usedMagic !== undefined) ? obj.usedMagic : obj.used_magic;
+      if (magicVal !== undefined && magicVal !== null) {
+        const isHd = magicVal === true || magicVal === 1 || magicVal === '1' || magicVal === 'true';
+        pills.push(isHd
+          ? '<span class="choice-pill choice-hd">✨ HD Quality</span>'
+          : '<span class="choice-pill choice-orig">🖼️ Original</span>');
+      }
+
       bar.innerHTML = pills.join('');
     }
 
@@ -2578,19 +3754,18 @@
         }
       }
 
-      // 2. Clean cabinet kiosk status in header (no raw printer model/PPM jargon)
-      const bwName = bwInfo.name || data.activePrinterName || 'Auto Printer';
+      // 2. Machine details dynamically from backend payload
+      const bwName = bwInfo.name || data.activePrinterName || 'Printer';
       const bwSpeed = bwInfo.speed || data.activePrinterSpeed || '';
-      const headerQueueCount = Array.isArray(data.queue) ? data.queue.length : 0;
-      currentMachineName = 'Self-Service Print Cabinet';
-      currentMachineSpeedShort = isBwOnline ? 'Online • Ready' : 'Offline';
+      currentMachineName = bwName;
+      currentMachineSpeedShort = bwSpeed
+        ? `${bwSpeed}${isColorOnline && colorInfo.name ? ` • Color: ${colorInfo.name}` : ''}`
+        : (isBwOnline ? 'Connected • Ready' : 'Printer Offline');
 
-      document.getElementById('kioskMachineName').textContent = isBwOnline
-        ? (data.activeJob ? 'Printing Live' : 'Ready to Print')
-        : 'Printer Offline';
-      document.getElementById('kioskMachineSpeed').textContent = isBwOnline
-        ? (headerQueueCount > 0 ? `Auto-Print • ${headerQueueCount} Waiting` : 'Auto-Print Active')
-        : 'Needs Attention';
+      document.getElementById('kioskMachineName').textContent = bwName;
+      document.getElementById('kioskMachineSpeed').textContent = bwSpeed
+        ? `${isBwOnline ? 'Online' : 'Offline'} (${bwSpeed})`
+        : (isBwOnline ? 'Online' : 'Offline');
       updateStatusOrb(document.getElementById('topStatusOrb'), isBwOnline ? 'online' : 'offline');
 
       // 2. Check recentlyCompleted (batch-deduplicated + completion-ordered by backend)
@@ -2619,8 +3794,7 @@
         postWarmupStartedAt = 0;
         localSeconds = 0;
         if (!isHoldingCompletion && !alreadyAnnouncedEarly) {
-          const finishedMeta = knownBatchMeta[finishedBatch] || knownBatchMeta[finishedId] || null;
-          triggerCompletion(finishedName, nextName, data, finishedMeta);
+          triggerCompletion(finishedName, nextName, data);
           return;
         }
       }
@@ -2630,15 +3804,7 @@
       const pendingList = data.pendingPayment || [];
       const queueList = data.queue || [];
       const standbyHero = document.getElementById('standbyHeroBlock');
-      const panelEl = document.querySelector('.panel-printing');
-      if (panelEl) panelEl.classList.remove('is-awaiting-view', 'is-standby-view');
-      const footerPrinter = document.getElementById('footerPrinterStatus');
-      const footerPrinterOrb = document.getElementById('footerPrinterOrb');
-      if (footerPrinter) {
-        footerPrinter.textContent = isBwOnline ? 'ONLINE' : 'OFFLINE';
-        footerPrinter.style.color = isBwOnline ? '#15803d' : '#b91c1c';
-      }
-      updateStatusOrb(footerPrinterOrb, isBwOnline ? 'online' : 'offline');
+      const standbyRays = document.getElementById('standbyHeroRays');
       const heroTitle = document.getElementById('standbyHeroText');
       const heroSub = document.getElementById('standbyHeroSub');
       const activeBlock = document.getElementById('activeJobBlock');
@@ -2661,33 +3827,25 @@
       const duplexSupported = bwSpeed.toLowerCase().includes('duplex');
 
       if (data.activeJob) {
-        rememberBatchMeta(data.activeJob);
         if (standbyHero) standbyHero.style.display = 'none';
         if (activeBlock) activeBlock.style.display = 'flex';
-        const activeBatchKey = data.activeJob.batchId || data.activeJob.id;
-        const holdSec = Number(data.interCustomerHoldSec || 0);
-        const waitingInterCustomerHold = Boolean(!data.activeJob.printingStarted && holdSec > 0);
-        const alreadyCompletedEarly = Boolean((data.activeJob.id && announcedOrderIds.has(data.activeJob.id)) || (activeBatchKey && announcedOrderIds.has(activeBatchKey)));
-        const willBeStartup = Boolean(!waitingInterCustomerHold && !alreadyCompletedEarly && (currentActiveBatchKey !== activeBatchKey || isStartupRunning));
-
-        if (heading) heading.className = willBeStartup ? 'printing-heading is-pending' : 'printing-heading is-active';
-        if (headingText) headingText.textContent = willBeStartup ? 'STARTING PRINTER' : 'NOW PRINTING';
+        if (heading) heading.className = 'printing-heading is-active';
+        if (headingText) headingText.textContent = 'Now Printing';
         if (machineChip) machineChip.style.display = 'none';
-        setConnectionPill(willBeStartup ? 'pending' : 'online', willBeStartup ? 'INITIALIZING' : 'PRINTING LIVE');
-        updateStatusOrb(splitOrb, willBeStartup ? 'pending' : 'online');
-        setMainBadgeMode(willBeStartup ? 'pending' : 'active');
+        setConnectionPill('online', data.activeJob.printerName ? `${data.activeJob.printerName} • Active` : 'Printing Live');
+        updateStatusOrb(splitOrb, 'online');
+        setMainBadgeMode('active');
 
-        const pages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 1;
+        document.getElementById('custName').textContent = data.activeJob.customerName || 'Customer';
+        document.getElementById('custOrderNum').textContent = `(Order #${String(data.activeJob.id || '').substring(0, 5)})`;
+        document.getElementById('docName').textContent = data.activeJob.fileName || '';
+
+        const pages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 0;
         const isJobDuplex = Boolean(data.activeJob.isDuplex || data.activeJob.printSide === 'both');
         const jobPpm = data.activeJob.ppm || (isJobDuplex ? 20 : 40);
         const jobCopies = Math.max(1, parseInt(data.activeJob.copies, 10) || 1);
-        const fileCount = Math.max(1, parseInt(data.activeJob.fileCount, 10) || 1);
-
-        document.getElementById('custName').textContent = data.activeJob.customerName || 'Customer';
-        document.getElementById('custOrderNum').textContent = formatOrderMetaLine(pages, data.activeJob.printType, fileCount);
-        document.getElementById('docName').textContent = cleanKioskFileName(data.activeJob.fileName, data.activeJob.fileCount);
-        const docSubEl = document.getElementById('docSubLine');
-        if (docSubEl) docSubEl.style.display = 'none';
+        document.getElementById('docPages').textContent = `${pages} Page${pages !== 1 ? 's' : ''} (${jobPpm} PPM)`;
+        document.getElementById('docDuplex').textContent = isJobDuplex ? `Duplex (${jobPpm} PPM)` : `Single Side (${jobPpm} PPM)`;
         const pagesBadge = document.getElementById('docPagesBadge');
         if (pagesBadge) pagesBadge.textContent = `${pages} PAGE${pages !== 1 ? 'S' : ''}`;
         renderDocChoicesBar({ ...data.activeJob, copies: jobCopies, printSide: isJobDuplex ? 'both' : 'single' });
@@ -2701,21 +3859,24 @@
 
         const sizeBadge = document.getElementById('orderSizeBadge');
         if (sizeBadge) {
-          if (data.activeJob.printType === 'color') {
-            sizeBadge.style.display = 'inline-flex';
+          sizeBadge.style.display = 'inline-flex';
+          const sheets = Math.ceil(pages / (isJobDuplex ? 2 : 1));
+          if (pages >= 20) {
             sizeBadge.className = 'order-size-badge big-order';
-            sizeBadge.textContent = 'COLOUR';
+            sizeBadge.innerHTML = `🔥 BIG ORDER • ${pages} PAGES (${sheets} SHEETS)`;
+          } else if (pages <= 4) {
+            sizeBadge.className = 'order-size-badge quick-order';
+            sizeBadge.innerHTML = `⚡ QUICK PRINT • ${pages} PAGE${pages !== 1 ? 'S' : ''}`;
           } else {
-            sizeBadge.style.display = 'inline-flex';
             sizeBadge.className = 'order-size-badge standard-order';
-            sizeBadge.textContent = 'B&W';
+            sizeBadge.innerHTML = `📄 STANDARD JOB • ${pages} PAGES`;
           }
         }
 
         if (pendingNotice) pendingNotice.style.display = 'none';
-        if (pillContainer) pillContainer.className = willBeStartup ? 'giant-countdown-button startup-mode' : 'giant-countdown-button printing-mode';
-        if (leftArrow) leftArrow.style.display = 'none';
-        if (rightArrow) rightArrow.style.display = 'none';
+        if (pillContainer) pillContainer.className = 'giant-countdown-button printing-mode';
+        if (leftArrow) leftArrow.style.display = 'inline';
+        if (rightArrow) rightArrow.style.display = 'inline';
         if (pillClock) {
           pillClock.style.display = 'block';
           pillClock.innerHTML = '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>';
@@ -2728,6 +3889,11 @@
           splitThirdText.className = 'status-split-sub';
           splitThirdText.textContent = data.activeJob.printerName || (data.activeJob.printType === 'color' && colorInfo.name ? colorInfo.name : bwName);
         }
+
+        const activeBatchKey = data.activeJob.batchId || data.activeJob.id;
+        const holdSec = Number(data.interCustomerHoldSec || 0);
+        const waitingInterCustomerHold = Boolean(!data.activeJob.printingStarted && holdSec > 0);
+        const alreadyCompletedEarly = Boolean((data.activeJob.id && announcedOrderIds.has(data.activeJob.id)) || (activeBatchKey && announcedOrderIds.has(activeBatchKey)));
 
         if (waitingInterCustomerHold) {
           // Printer is inside the 15s tray pickup buffer before releasing this next customer:
@@ -2743,17 +3909,17 @@
           const startupBannerEl = document.getElementById('startupBanner');
           if (startupBannerEl) startupBannerEl.style.display = 'none';
           const barEl = document.getElementById('progressBarFill');
-          if (barEl) { barEl.classList.remove('shimmer'); barEl.style.width = '0%'; }
+          if (barEl) { barEl.classList.remove('shimmer'); barEl.style.width = '5%'; }
           const pctActive = document.getElementById('progressPctTextActive');
-          if (pctActive) pctActive.textContent = 'QUEUED';
+          if (pctActive) pctActive.textContent = 'Queued';
           if (splitSubStatus) {
             splitSubStatus.className = 'status-split-sub status-amber';
-            splitSubStatus.textContent = `NEXT IN ${holdSec}s`;
+            splitSubStatus.textContent = `Next in ${holdSec}s`;
           }
           const progLbl = document.getElementById('progressLabel');
-          if (progLbl) progLbl.textContent = 'PREPARING NEXT ORDER';
+          if (progLbl) progLbl.textContent = '15s Tray Pickup Delay';
           const timerBadge = document.getElementById('timerTextBadge');
-          if (timerBadge) timerBadge.innerHTML = `<span class="timer-digits">${holdSec}s</span> <span class="timer-subtag">HOLD</span>`;
+          if (timerBadge) timerBadge.textContent = `Starting in ${holdSec}s`;
         } else if (alreadyCompletedEarly) {
           currentActiveId = data.activeJob.id;
           currentActiveBatchId = data.activeJob.batchId || null;
@@ -2773,6 +3939,9 @@
             clearTimeout(paymentSuccessTimer);
             paymentSuccessTimer = setTimeout(() => {
               paymentSuccessUntil = 0;
+              if (!isHoldingCompletion && latestCachedData && latestCachedData.activeJob) {
+                Kiosk3DEngine.setState({ mode: 'now_printing', warmupActive: isStartupRunning });
+              }
             }, 2250);
           }
           const printSec = Math.max(3, parseInt(data.activeJob.remainingPrintSec, 10) || 12);
@@ -2796,63 +3965,89 @@
             barEl.style.width = pct + '%';
           }
           const pctActive = document.getElementById('progressPctTextActive');
-          if (pctActive) pctActive.textContent = `${pct}% COMPLETE`;
-          const total = Math.max(pages, Number(data.activeJob.totalPages || 0));
-          const printed = Math.min(total, Math.max(0, Number(data.activeJob.pagesPrinted || 0)));
-          const progLbl = document.getElementById('progressLabel');
-          if (progLbl) {
-            progLbl.textContent = (printed > 0 && total > 0)
-              ? `PRINTING PAGE ${printed} OF ${total}`
-              : `PRINTING ${pages} PAGE${pages !== 1 ? 'S' : ''}`;
-          }
+          if (pctActive) pctActive.textContent = pct + '%';
           if (splitSubStatus) {
             splitSubStatus.className = 'status-split-sub status-green';
+            const printed = Number(data.activeJob.pagesPrinted || 0);
+            const total = Number(data.activeJob.totalPages || pages || 0);
             splitSubStatus.textContent = (printed > 0 && total > 0)
-              ? `PAGE ${printed}/${total} (${pct}%)`
-              : `PRINTING (${pct}%)`;
+              ? `Page ${printed}/${total} (${pct}%)`
+              : `Printing (${pct}%)`;
           }
+          const progLbl = document.getElementById('progressLabel');
+          if (progLbl) progLbl.textContent = 'Printing Progress';
         } else {
           currentActiveId = data.activeJob.id;
         }
+
+        const isPayConfirmBurst = Date.now() < paymentSuccessUntil;
+        const reportedPct = Number(data.activeJob.percent || 0);
+        const est3DPct = (reportedPct <= 0 && !isStartupRunning && postWarmupStartedAt > 0)
+          ? Math.min(92, Math.max(10, Math.round(10 + ((Date.now() - postWarmupStartedAt) / 1000 / Math.max(3, postWarmupEstSec)) * 82)))
+          : reportedPct;
+        Kiosk3DEngine.setState({
+          mode: isPayConfirmBurst ? 'payment_success' : 'now_printing',
+          warmupActive: isStartupRunning || waitingInterCustomerHold,
+          percent: waitingInterCustomerHold ? 0 : Math.max(0, Math.min(100, est3DPct)),
+          pagesPrinted: Number(data.activeJob.pagesPrinted || 0),
+          totalPages: Number(data.activeJob.totalPages || pages || 0),
+          pendingCount: pendingList.length,
+          pendingFiles: Math.max(1, Number(data.activeJob.fileCount) || 1),
+          queueCount: queueList.length,
+          ppm: jobPpm,
+          printType: data.activeJob.printType || 'bw',
+          isDuplex: isJobDuplex,
+          printerName: data.activeJob.printerName || bwName
+        });
 
       } else {
         currentActiveId = null;
         currentActiveBatchId = null;
         currentActiveBatchKey = null;
         currentActiveName = '';
-        isStartupRunning = false;
         postWarmupStartedAt = 0;
-        clearInterval(startupInterval);
+        paymentSuccessUntil = 0;
+        clearTimeout(paymentSuccessTimer);
         clearInterval(countdownTimer);
-        const startupBannerEl = document.getElementById('startupBanner');
-        if (startupBannerEl) startupBannerEl.style.display = 'none';
+        clearInterval(startupInterval);
+        const startupBanner = document.getElementById('startupBanner');
+        if (startupBanner) startupBanner.style.display = 'none';
 
         if (pendingList.length > 0) {
           lastPendingIds.clear();
           pendingList.forEach(item => { if (item && item.id) lastPendingIds.add(item.id); });
           const p = pendingList[0];
-          const pDocCount = Math.max(1, Number(p.fileCount) || 1);
-          if (panelEl) panelEl.classList.add('is-awaiting-view');
           if (standbyHero) standbyHero.style.display = 'none';
           if (activeBlock) activeBlock.style.display = 'flex';
           if (heading) heading.className = 'printing-heading is-pending';
-          if (headingText) headingText.textContent = 'PAYMENT PENDING';
+          if (headingText) headingText.textContent = 'Awaiting Payment';
           if (machineChip) machineChip.style.display = 'none';
-          setConnectionPill('pending', `${pendingList.length} UNPAID`);
+          setConnectionPill('pending', `${pendingList.length} Order${pendingList.length > 1 ? 's' : ''} Pending`);
           updateStatusOrb(splitOrb, 'pending');
           setMainBadgeMode('pending');
 
           document.getElementById('custName').textContent = p.customerName || 'Customer';
-          document.getElementById('custOrderNum').textContent = formatOrderMetaLine(p.pages, p.printType, pDocCount);
-          document.getElementById('docName').textContent = cleanKioskFileName(p.fileName, p.fileCount);
+          document.getElementById('custOrderNum').textContent = p.fileCount > 1
+            ? `(${p.fileCount} Files Uploaded • ${p.pages} Pages)`
+            : `(${p.pages} Page${p.pages !== 1 ? 's' : ''} • Uploaded)`;
+          document.getElementById('docName').textContent = p.fileName || 'Uploaded Document';
           document.getElementById('docPages').textContent = `${p.pages} Page${p.pages !== 1 ? 's' : ''}`;
-          document.getElementById('docDuplex').textContent = p.printType === 'color' ? 'COLOUR' : 'B&W';
+          document.getElementById('docDuplex').textContent = p.printType === 'color' ? 'Color Print' : 'Black & White';
           const pagesBadge = document.getElementById('docPagesBadge');
           if (pagesBadge) pagesBadge.textContent = `${p.pages} PAGE${p.pages !== 1 ? 'S' : ''}`;
           renderDocChoicesBar(p);
 
           const sizeBadge = document.getElementById('orderSizeBadge');
-          if (sizeBadge) sizeBadge.style.display = 'none';
+          if (sizeBadge) {
+            sizeBadge.style.display = 'inline-flex';
+            if (p.pages >= 20) {
+              sizeBadge.className = 'order-size-badge big-order';
+              sizeBadge.innerHTML = `🔥 BIG ORDER • ${p.pages} PAGES`;
+            } else {
+              sizeBadge.className = 'order-size-badge standard-order';
+              sizeBadge.innerHTML = `📄 ${p.pages} PAGE${p.pages !== 1 ? 'S' : ''}`;
+            }
+          }
 
           const barTrackEl = document.getElementById('progressBarTrack');
           const barFillEl = document.getElementById('progressBarFill');
@@ -2864,7 +4059,7 @@
           }
           if (pctActive) {
             pctActive.className = 'progress-pct-amber';
-            pctActive.textContent = 'PENDING PAYMENT';
+            pctActive.textContent = '⏳ Pending Payment';
           }
           if (splitLeftLbl) splitLeftLbl.textContent = 'Payment Status';
           if (splitRightLbl) splitRightLbl.textContent = 'Duplex Mode';
@@ -2893,53 +4088,68 @@
           if (pillClock) pillClock.style.display = 'none';
 
           const timerBadge = document.getElementById('timerTextBadge');
-          if (timerBadge) timerBadge.textContent = 'COMPLETE PAYMENT ON YOUR PHONE';
+          if (timerBadge) timerBadge.textContent = '📱 Complete Payment on Phone to Print';
 
           if (pendingNotice) {
-            pendingNotice.style.display = 'flex';
+            pendingNotice.style.display = 'block';
             const noticeCust = document.getElementById('pendingNoticeCust');
             const noticeSub = document.getElementById('pendingNoticeSub');
-            const summaryPill = document.getElementById('pendingSummaryPill');
             const extraEl = document.getElementById('pendingPaymentExtra');
-            if (noticeCust) noticeCust.textContent = 'AWAITING PAYMENT';
-            if (noticeSub) noticeSub.textContent = 'COMPLETE PAYMENT ON YOUR PHONE';
-            if (summaryPill) {
-              summaryPill.textContent = `${pDocCount > 1 ? pDocCount + ' DOCUMENTS' : 'DOCUMENT'} UPLOADED · NOT IN PRINT QUEUE UNTIL PAID`;
+            if (noticeCust) {
+              noticeCust.textContent = 'Action Required on Phone';
+            }
+            if (noticeSub) {
+              noticeSub.textContent = 'Tap Pay Now on your phone to start automatic printing';
             }
             if (extraEl) {
               if (pendingList.length > 1) {
-                const others = pendingList.slice(1, 3).map(o => `${o.customerName} (${o.pages}p)`).join(' · ');
-                const tail = pendingList.length > 3 ? ` +${pendingList.length - 3} more` : '';
+                const others = pendingList.slice(1, 4).map(o => `${o.customerName} (${o.pages}p)`).join(' • ');
+                const tail = pendingList.length > 4 ? ` +${pendingList.length - 4} more` : '';
                 extraEl.style.display = 'block';
-                extraEl.textContent = `ALSO AWAITING PAYMENT: ${others}${tail}`;
+                extraEl.textContent = `Also awaiting payment (${pendingList.length - 1}): ${others}${tail}`;
               } else {
                 extraEl.style.display = 'none';
               }
             }
           }
+          Kiosk3DEngine.setState({
+            mode: 'awaiting_payment',
+            warmupActive: false,
+            percent: 0,
+            pagesPrinted: 0,
+            totalPages: Number(p.pages) || 1,
+            pendingCount: pendingList.length,
+            pendingFiles: Math.max(1, Number(p.fileCount) || 1),
+            queueCount: queueList.length,
+            printType: p.printType || 'bw',
+            isDuplex: Boolean(p.isDuplex || p.printSide === 'both'),
+            printerName: (p.printType === 'color' && colorInfo.name) ? colorInfo.name : bwName
+          });
         } else if (!isBwOnline) {
           // Real Printer Offline State from backend payload
-          if (panelEl) panelEl.classList.remove('is-standby-view');
           if (standbyHero) {
             standbyHero.style.display = 'flex';
             standbyHero.className = 'standby-hero-banner is-offline';
           }
           if (activeBlock) activeBlock.style.display = 'none';
+          if (standbyRays) standbyRays.style.display = 'none';
           if (heading) heading.className = 'printing-heading is-offline';
-          if (headingText) headingText.textContent = 'PRINTER OFFLINE';
-          if (machineChip) machineChip.style.display = 'none';
-          setConnectionPill('offline', 'OFFLINE');
+          if (headingText) headingText.textContent = 'Printer Attention Needed';
+          if (machineChip) machineChip.style.display = 'inline-flex';
+          if (machineChipText) machineChipText.textContent = 'Printer Offline';
+          updateStatusOrb(chipOrb, 'offline');
+          setConnectionPill('offline', 'Printer Offline');
           updateStatusOrb(splitOrb, 'offline');
           setMainBadgeMode('offline');
 
-          document.getElementById('custName').textContent = 'Printing Temporarily Paused';
-          document.getElementById('custOrderNum').textContent = 'Please wait a moment or ask for assistance';
+          document.getElementById('custName').textContent = bwName;
+          document.getElementById('custOrderNum').textContent = `${bwSpeed || 'Laser Printer'} • Offline`;
 
           const sizeBadge = document.getElementById('orderSizeBadge');
           if (sizeBadge) sizeBadge.style.display = 'none';
 
-          if (heroTitle) heroTitle.textContent = 'PRINTER PAUSED';
-          if (heroSub) heroSub.textContent = 'Please wait a moment or ask for help';
+          if (heroTitle) heroTitle.textContent = 'PRINTER OFFLINE';
+          if (heroSub) heroSub.textContent = `${bwName} is currently offline — please ask staff or wait`;
           if (splitLeftLbl) splitLeftLbl.textContent = 'Printer Status';
           if (splitRightLbl) splitRightLbl.textContent = 'Duplex Mode';
           if (splitSubStatus) {
@@ -2956,37 +4166,46 @@
           if (leftArrow) leftArrow.style.display = 'none';
           if (rightArrow) rightArrow.style.display = 'none';
           if (pillClock) pillClock.style.display = 'none';
-          document.getElementById('timerTextBadge').textContent = 'WAITING FOR PRINTER CONNECTION…';
+          document.getElementById('timerTextBadge').textContent = 'Waiting for printer to come back online…';
           if (pendingNotice) pendingNotice.style.display = 'none';
+          Kiosk3DEngine.setState({
+            mode: 'offline',
+            warmupActive: false,
+            pendingCount: 0,
+            queueCount: queueList.length,
+            printerName: bwName
+          });
         } else {
           // Real Connected & Ready Standby State from backend payload
-          if (panelEl) panelEl.classList.add('is-standby-view');
           if (standbyHero) {
             standbyHero.style.display = 'flex';
             standbyHero.className = 'standby-hero-banner';
           }
           if (activeBlock) activeBlock.style.display = 'none';
+          if (standbyRays) standbyRays.style.display = 'block';
           if (heading) heading.className = 'printing-heading';
-          if (headingText) headingText.textContent = 'READY TO PRINT';
-          if (machineChip) machineChip.style.display = 'none';
-          setConnectionPill('online', 'ONLINE • READY');
+          if (headingText) headingText.textContent = 'Live Printer Status';
+          if (machineChip) machineChip.style.display = 'inline-flex';
+          if (machineChipText) machineChipText.textContent = bwSpeed ? bwSpeed.split('(')[0].trim() : 'Laser Online';
+          updateStatusOrb(chipOrb, 'online');
+          setConnectionPill('online', 'Connected • Live');
           updateStatusOrb(splitOrb, 'online');
           setMainBadgeMode('standby');
 
-          document.getElementById('custName').textContent = 'Self-Service Print Cabinet';
-          document.getElementById('custOrderNum').textContent = 'SCAN QR TO PRINT · COLLECT BELOW';
+          document.getElementById('custName').textContent = currentMachineName;
+          document.getElementById('custOrderNum').textContent = bwSpeed || 'High-Speed Laser • Online';
 
           const sizeBadge = document.getElementById('orderSizeBadge');
           if (sizeBadge) sizeBadge.style.display = 'none';
 
           document.getElementById('progressBarFill').style.width = '0%';
-          if (heroTitle) heroTitle.textContent = 'READY TO PRINT';
-          if (heroSub) heroSub.textContent = 'SELF-SERVICE PRINT KIOSK';
+          if (heroTitle) heroTitle.textContent = 'PRINTER READY';
+          if (heroSub) heroSub.textContent = 'Scan the QR code to upload your file & print automatically';
           if (splitLeftLbl) splitLeftLbl.textContent = 'Printer Status';
           if (splitRightLbl) splitRightLbl.textContent = 'Duplex Mode';
           if (splitSubStatus) {
             splitSubStatus.className = 'status-split-sub status-green';
-            splitSubStatus.textContent = queueList.length > 0 ? `ONLINE · ${queueList.length} QUEUED` : 'ONLINE · IDLE';
+            splitSubStatus.textContent = queueList.length > 0 ? `Online • ${queueList.length} Queued` : 'Online • Idle';
           }
           if (splitRightText) {
             splitRightText.textContent = duplexSupported ? 'Auto Front & Back' : 'Single-Side Laser';
@@ -3008,12 +4227,24 @@
           const timerBadge = document.getElementById('timerTextBadge');
           if (timerBadge) {
             timerBadge.textContent = queueList.length > 0
-              ? `${queueList.length} PAID ORDER${queueList.length > 1 ? 'S' : ''} WAITING IN QUEUE`
-              : 'READY · SCAN QR TO START PRINTING';
+              ? `${queueList.length} Paid Job${queueList.length > 1 ? 's' : ''} Waiting in Auto-Queue`
+              : `${bwName} Online • Auto Print Queue Empty`;
           }
 
           if (pendingNotice) pendingNotice.style.display = 'none';
           lastPendingIds.clear();
+          Kiosk3DEngine.setState({
+            mode: 'standby',
+            warmupActive: false,
+            percent: 0,
+            pagesPrinted: 0,
+            totalPages: 0,
+            pendingCount: 0,
+            pendingFiles: 1,
+            queueCount: queueList.length,
+            printType: 'bw',
+            printerName: bwName
+          });
         }
       }
 
@@ -3026,7 +4257,6 @@
     function updateBackgroundQueue(data) {
       if (!data) return;
       const queue = data.queue || [];
-      queue.forEach(q => rememberBatchMeta(q));
       const panel = document.querySelector('.panel-printing');
       const queueCards = document.getElementById('queueListCards');
       const queueCount = document.getElementById('queueCount');
@@ -3042,42 +4272,49 @@
         if (overflowChip) {
           if (queue.length > 3) {
             overflowChip.style.display = 'inline-block';
-            overflowChip.textContent = `+${queue.length - 3} MORE`;
+            overflowChip.textContent = `+${queue.length - 3} more`;
           } else {
             overflowChip.style.display = 'none';
           }
         }
         if (queueCards) {
           const upNext = queue[0];
-          const upNextType = upNext.printType === 'color' ? 'COLOUR' : 'B&W';
-          const upNextWaitSec = Number(upNext.estimatedWaitSec || 0);
-          const upNextWaitTag = upNextWaitSec > 0 ? `<span class="queue-wait-tag">${upNextWaitSec}s WAIT</span>` : '';
+          const upNextType = upNext.printType === 'color' ? '🎨 Color' : '⬛ Laser B&W';
+          const upNextFileRaw = String(upNext.fileName || 'Document');
+          const upNextFile = upNextFileRaw.length > 32 ? upNextFileRaw.substring(0, 30) + '…' : upNextFileRaw;
+          const upNextWait = upNext.estimatedWaitSec || 15;
+          const upNextBig = upNext.pages >= 20 ? `<span style="font-size:0.7rem;font-weight:900;background:#f59e0b;color:#fff;padding:1px 7px;border-radius:6px;margin-left:5px;">🔥 BIG</span>` : '';
 
           let cardsHtml = `
-            <div class="queue-row-upnext">
-              <div class="queue-upnext-left">
-                <span class="queue-upnext-badge">UP NEXT</span>
-                <span class="queue-upnext-name">${upNext.customerName || 'Customer'}</span>
+            <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:11px;padding:6px 10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
+                <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+                  <span style="font-size:0.68rem;font-weight:900;background:#16a34a;color:#fff;padding:2px 8px;border-radius:20px;flex-shrink:0;">⭐ UP NEXT</span>
+                  <span style="font-family:var(--font-display);font-size:0.98rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${upNext.customerName}${upNextBig}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                  <span style="font-size:0.76rem;font-weight:800;color:#166534;">${upNext.pages}p • ${upNextType}</span>
+                  <span style="font-size:0.76rem;font-weight:900;color:#15803d;background:#dcfce7;padding:1px 7px;border-radius:8px;">⏱️ ~${upNextWait}s</span>
+                </div>
               </div>
-              <div class="queue-upnext-right">
-                <span>${upNext.pages} Page${upNext.pages !== 1 ? 's' : ''} &middot; ${upNextType}</span>
-                ${upNextWaitTag}
-              </div>
+              <div style="font-size:0.72rem;font-weight:600;color:#335c3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📄 ${upNextFile}</div>
             </div>
           `;
 
           if (queue.length > 1) {
-            cardsHtml += `<div class="queue-rows-stack">`;
+            cardsHtml += `<div class="queue-grid-rest">`;
             cardsHtml += queue.slice(1, 3).map((q, idx) => {
-              const typeLabel = q.printType === 'color' ? 'COLOUR' : 'B&W';
-              const waitSec = Number(q.estimatedWaitSec || 0);
-              const waitPart = waitSec > 0 ? ` &middot; ${waitSec}s WAIT` : '';
-              return `<div class="queue-row-wait">
-                <div class="queue-row-left">
-                  <span class="queue-pos-num">#${idx + 2}</span>
-                  <span class="queue-row-name">${q.customerName || 'Customer'}</span>
+              const typeLabel = q.printType === 'color' ? '🎨 Color' : '⬛ B&W';
+              const shortFileRaw = String(q.fileName || 'Document');
+              const shortFile = shortFileRaw.length > 18 ? shortFileRaw.substring(0, 16) + '…' : shortFileRaw;
+              const waitTime = q.estimatedWaitSec || ((idx + 2) * 15);
+              return `<div style="background:#ffffff;border:1.5px solid #e9d5ff;border-radius:10px;padding:5px 8px;display:flex;align-items:center;gap:6px;min-width:0;">
+                <span style="font-size:0.68rem;font-weight:900;background:#6d28d9;color:#fff;padding:2px 6px;border-radius:6px;flex-shrink:0;">#${idx + 2}</span>
+                <div style="flex:1;min-width:0;">
+                  <div style="font-family:var(--font-display);font-size:0.86rem;font-weight:800;color:#1e1b4b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${q.customerName}</div>
+                  <div style="font-size:0.68rem;font-weight:700;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${shortFile} • ${q.pages}p • ${typeLabel}</div>
                 </div>
-                <span class="queue-row-specs">${q.pages} Page${q.pages !== 1 ? 's' : ''} &middot; ${typeLabel}${waitPart}</span>
+                <span style="font-size:0.7rem;font-weight:800;color:#5b21b6;background:#ede9fe;padding:2px 6px;border-radius:8px;flex-shrink:0;">~${waitTime}s</span>
               </div>`;
             }).join('');
             cardsHtml += `</div>`;
@@ -3086,30 +4323,41 @@
         }
       }
 
-      // Footer Queue Count: Strictly Paid Queued vs Unpaid Pending (NEVER count unpaid orders as queued!)
+      // Footer ticker
       const pendingList = data.pendingPayment || [];
       const queueDisplay = document.getElementById('queueDisplay');
-      if (queueDisplay) {
-        if (queue.length > 0 && pendingList.length > 0) {
-          queueDisplay.textContent = `${queue.length} QUEUED · ${pendingList.length} UNPAID`;
-          queueDisplay.style.color = '#15803d';
-        } else if (queue.length > 0) {
-          queueDisplay.textContent = `${queue.length} QUEUED`;
-          queueDisplay.style.color = '#15803d';
-        } else if (pendingList.length > 0) {
-          queueDisplay.textContent = `0 QUEUED · ${pendingList.length} UNPAID`;
-          queueDisplay.style.color = '#b45309';
-        } else {
-          queueDisplay.textContent = '0 QUEUED';
-          queueDisplay.style.color = '#0f172a';
+      if (data.activeJob) {
+        const activeName = data.activeJob.customerName || 'Customer';
+        const activePages = data.activeJob.totalPdfPages || data.activeJob.pageCount || 1;
+        const activeText = `🖨️ PRINTING: <strong style="color:#6d28d9;">${activeName} (${activePages}p)</strong>`;
+        let upNextText = '';
+        if (queue.length > 0) {
+          upNextText = ` • <strong style="color:#16a34a;">⭐ NEXT: ${queue[0].customerName} (${queue[0].pages}p)</strong>`;
         }
+        let moreText = '';
+        if (queue.length > 1) {
+          moreText = ` <span style="color:#64748b;">(+${queue.length - 1})</span>`;
+        }
+        if (queueDisplay) queueDisplay.innerHTML = `${activeText}${upNextText}${moreText}`;
+      } else if (queue.length > 0) {
+        const nextOrd = queue[0];
+        if (queueDisplay) queueDisplay.innerHTML = `<strong style="color:#16a34a;">⭐ UP NEXT: ${nextOrd.customerName} (${nextOrd.pages}p ~${nextOrd.estimatedWaitSec || 15}s)</strong>`;
+      } else if (pendingList.length > 0) {
+        if (pendingList.length === 1) {
+          if (queueDisplay) queueDisplay.textContent = 'No orders in queue';
+        } else {
+          const pSummary = pendingList.slice(1).map(p => `${p.customerName} (${p.pages}p)`).join(' | ');
+          if (queueDisplay) queueDisplay.innerHTML = `<span style="color:#b45309;font-weight:800;">⏳ Waiting: ${pSummary}</span>`;
+        }
+      } else {
+        if (queueDisplay) queueDisplay.textContent = 'No orders in queue';
       }
     }
 
     // -------------------------------------------------------------
     // COMPLETION TIMER: 15s (If Next Order Exists) / 10s Green Collect-Only Flag (If Single Order)
     // -------------------------------------------------------------
-    function triggerCompletion(completedCustomerName, nextCustomerName, pendingState, orderMeta) {
+    function triggerCompletion(completedCustomerName, nextCustomerName, pendingState) {
       let hasNextOrder = Boolean(nextCustomerName);
       const initialServerHold = (pendingState && typeof pendingState.interCustomerHoldSec === 'number')
         ? pendingState.interCustomerHoldSec
@@ -3134,31 +4382,29 @@
 
       const panel = document.querySelector('.panel-printing');
       if (panel) panel.classList.add('is-completed-view');
+      Kiosk3DEngine.setState({
+        mode: 'completed',
+        warmupActive: false,
+        percent: 100,
+        queueCount: (pendingState && Array.isArray(pendingState.queue)) ? pendingState.queue.length : 0
+      });
 
       const popup = document.getElementById('finishToast');
       const custEl = document.getElementById('finishCustomerName');
-      const specsEl = document.getElementById('finishCustomerSpecs');
       const nextEl = document.getElementById('finishNextCustomer');
       const secEl = document.getElementById('finishCountdownSec');
       const countdownBox = document.getElementById('finishCountdownBox');
       const collectFlag = document.getElementById('finishCollectOnlyFlag');
 
       if (custEl) custEl.textContent = completedCustomerName || 'Customer';
-      if (specsEl) {
-        if (orderMeta && Number(orderMeta.pages) > 0) {
-          specsEl.textContent = formatOrderMetaLine(orderMeta.pages, orderMeta.printType, orderMeta.fileCount);
-        } else {
-          specsEl.textContent = 'ORDER FINISHED';
-        }
-      }
       if (hasNextOrder) {
         if (countdownBox) countdownBox.style.display = 'flex';
         if (collectFlag) collectFlag.style.display = 'none';
         if (secEl) secEl.textContent = `${completionCountdown}s`;
-        if (nextEl) nextEl.textContent = nextCustomerName;
+        if (nextEl) nextEl.textContent = `Up Next: ${nextCustomerName}`;
       } else {
         if (countdownBox) countdownBox.style.display = 'none';
-        if (collectFlag) collectFlag.style.display = 'flex';
+        if (collectFlag) collectFlag.style.display = 'inline-flex';
       }
       if (popup) popup.classList.add('show');
 
@@ -3174,10 +4420,10 @@
           hasNextOrder = true;
           if (countdownBox) countdownBox.style.display = 'flex';
           if (collectFlag) collectFlag.style.display = 'none';
-          if (nextEl) nextEl.textContent = liveNextName;
+          if (nextEl) nextEl.textContent = `Up Next: ${liveNextName}`;
           if (serverHold > 0) completionCountdown = Math.max(completionCountdown, Math.min(15, serverHold));
         } else if (hasNextOrder && liveNextName && nextEl) {
-          nextEl.textContent = liveNextName;
+          nextEl.textContent = `Up Next: ${liveNextName}`;
         }
 
         if (nextAlreadyStarted && pendingCompletionQueue.length === 0 && completionCountdown <= 11) {
@@ -3203,8 +4449,7 @@
           clearInterval(completionInterval);
           if (pendingCompletionQueue.length > 0 && !nextAlreadyStarted) {
             const nextCompleted = pendingCompletionQueue.shift();
-            const nextMeta = knownBatchMeta[nextCompleted.batch_id || nextCompleted.id] || knownBatchMeta[nextCompleted.id] || null;
-            triggerCompletion(nextCompleted.customer_name || 'Customer', liveNextName, latestCachedData, nextMeta);
+            triggerCompletion(nextCompleted.customer_name || 'Customer', liveNextName, latestCachedData);
           } else {
             pendingCompletionQueue.length = 0;
             isHoldingCompletion = false;
@@ -3238,23 +4483,18 @@
       const leftArrow = document.getElementById('bracketArrowLeft');
       const rightArrow = document.getElementById('bracketArrowRight');
       const pillClock = document.getElementById('pillClockIcon');
-      if (pillContainer) pillContainer.className = 'giant-countdown-button startup-mode';
-      if (leftArrow) leftArrow.style.display = 'none';
-      if (rightArrow) rightArrow.style.display = 'none';
-      if (pillClock) {
-        pillClock.style.display = 'block';
-        pillClock.innerHTML = '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>';
-      }
+      if (pillContainer) pillContainer.className = 'giant-countdown-button printing-mode';
+      if (leftArrow) leftArrow.style.display = 'inline';
+      if (rightArrow) rightArrow.style.display = 'inline';
+      if (pillClock) pillClock.style.display = 'block';
 
-      if (banner) banner.style.display = 'none';
-      if (engineTitle) engineTitle.textContent = 'STARTING YOUR PRINT';
+      if (banner) banner.style.display = 'block';
+      if (engineTitle) engineTitle.textContent = `Preparing ${printerName || 'Laser Engine'}…`;
       const initialFmt = targetSec.toFixed(1) + 's';
       if (badge) badge.textContent = initialFmt;
-      if (timerBadge) timerBadge.innerHTML = `<span class="timer-digits">${initialFmt}</span> <span class="timer-subtag">STARTUP</span>`;
-      if (progressPct) progressPct.textContent = 'STARTING…';
-      if (progressPctActive) progressPctActive.textContent = 'WARMUP';
-      const startupProgLbl = document.getElementById('progressLabel');
-      if (startupProgLbl) startupProgLbl.textContent = 'STARTING YOUR PRINT';
+      if (timerBadge) timerBadge.textContent = `${initialFmt} Startup`;
+      if (progressPct) progressPct.textContent = '• Starting…';
+      if (progressPctActive) progressPctActive.textContent = 'Starting…';
       if (progressBar) {
         progressBar.style.width = '100%';
         progressBar.classList.add('shimmer');
@@ -3265,7 +4505,7 @@
         if (startupCountdown > 0) {
           const formatted = startupCountdown.toFixed(1) + 's';
           if (badge) badge.textContent = formatted;
-          if (timerBadge) timerBadge.innerHTML = `<span class="timer-digits">${formatted}</span> <span class="timer-subtag">STARTUP</span>`;
+          if (timerBadge) timerBadge.textContent = `${formatted} Startup`;
         } else {
           clearInterval(startupInterval);
           isStartupRunning = false;
@@ -3273,27 +4513,20 @@
           paymentSuccessUntil = 0;
           clearTimeout(paymentSuccessTimer);
           if (banner) banner.style.display = 'none';
-          if (pillContainer) pillContainer.className = 'giant-countdown-button printing-mode';
           if (progressBar) {
             progressBar.classList.remove('shimmer');
             progressBar.style.width = '10%';
           }
-          if (progressPct) progressPct.textContent = '10%';
-          if (progressPctActive) progressPctActive.textContent = '10% COMPLETE';
-          const headingEl = document.getElementById('panelHeading');
-          const headingTxtEl = document.getElementById('panelHeadingText');
-          if (headingEl) headingEl.className = 'printing-heading is-active';
-          if (headingTxtEl) headingTxtEl.textContent = 'NOW PRINTING';
-          setConnectionPill('online', 'PRINTING LIVE');
-          setMainBadgeMode('active');
+          if (progressPct) progressPct.textContent = '• 10%';
+          if (progressPctActive) progressPctActive.textContent = '10%';
+          if (!isHoldingCompletion) {
+            Kiosk3DEngine.setState({ mode: 'now_printing', warmupActive: false, percent: Math.max(10, Kiosk3DEngine.getState().percent || 10) });
+          }
 
           const rawSec = parseInt(printDurationSec, 10) || 12;
           localSeconds = Math.max(2, Math.round(rawSec > targetSec ? (rawSec - targetSec) : rawSec));
           postWarmupEstSec = localSeconds;
           startCountdown();
-          if (!isHoldingCompletion && latestCachedData && latestCachedData.activeJob) {
-            applyKioskState(latestCachedData);
-          }
         }
       }, 500);
     }
@@ -3318,18 +4551,16 @@
     function updateTimerBadge() {
       const badge = document.getElementById('timerTextBadge');
       if (badge && !isStartupRunning) {
-        badge.innerHTML = (localSeconds > 0)
-          ? `<span class="timer-digits">${localSeconds}s</span> <span class="timer-subtag">LEFT</span>`
-          : '<span class="timer-digits">FINISHING…</span>';
+        badge.textContent = (localSeconds > 0) ? `${localSeconds}s Left` : 'Finishing…';
       }
     }
 
     function showCelebrationToast() {
-      const meta = knownBatchMeta[currentActiveBatchKey || currentActiveId] || null;
-      triggerCompletion(currentActiveName || 'Customer', null, latestCachedData, meta);
+      triggerCompletion(currentActiveName || 'Customer', null, latestCachedData);
     }
 
-    // Start live poll loop
+    // Start live loop & 3D Kiosk Stage
+    Kiosk3DEngine.init();
     fetchKioskState();
     window._kioskPollInterval = setInterval(fetchKioskState, 1500);
   </script>
