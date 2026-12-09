@@ -117,6 +117,10 @@ function parsePageRangeIndices(rangeStr, totalPages) {
  */
 async function addPdfPages(mergedDoc, pdfPath, pageRange = 'all') {
   const pdfBytes = fs.readFileSync(pdfPath);
+  const headSlice = pdfBytes.subarray(0, Math.min(pdfBytes.length, 1024));
+  if (!headSlice.includes(Buffer.from('%PDF'))) {
+    throw new Error(`Invalid PDF file (missing %PDF header): ${path.basename(pdfPath)}`);
+  }
   const donorDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const totalPages = donorDoc.getPageCount();
   const pageIndices = parsePageRangeIndices(pageRange, totalPages);
@@ -140,6 +144,7 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
   const mergedDoc = await PDFDocument.create();
   const isDuplex = !!options.isDuplex;
   const tempFilesToClean = [];
+  const skippedItems = [];
 
   try {
     // Pre-embed all non-ID images concurrently to eliminate sequential latency
@@ -194,16 +199,27 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
         }
         pagesAdded = await addImagePage(mergedDoc, combinedImgPath, item.orientation || 'portrait');
       } else if (ext === '.pdf') {
-        pagesAdded = await addPdfPages(mergedDoc, item.filePath, item.pageRange || 'all');
+        try {
+          pagesAdded = await addPdfPages(mergedDoc, item.filePath, item.pageRange || 'all');
+        } catch (pdfErr) {
+          console.error('[COMBINER] Skipping corrupt/invalid PDF item:', item.fileName || item.filePath, pdfErr.message);
+          skippedItems.push({ fileName: item.fileName || path.basename(item.filePath || ''), error: pdfErr.message });
+        }
       } else if (['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif', '.heic', '.heif'].includes(ext)) {
-        const preImg = imageEmbedMap.get(item.filePath);
-        pagesAdded = await addImagePage(mergedDoc, preImg || item.filePath, item.orientation || 'portrait');
+        try {
+          const preImg = imageEmbedMap.get(item.filePath);
+          pagesAdded = await addImagePage(mergedDoc, preImg || item.filePath, item.orientation || 'portrait');
+        } catch (imgErr) {
+          console.error('[COMBINER] Skipping invalid image item:', item.fileName || item.filePath, imgErr.message);
+          skippedItems.push({ fileName: item.fileName || path.basename(item.filePath || ''), error: imgErr.message });
+        }
       } else {
         // Generic fallback: attempt image embed
         try {
           pagesAdded = await addImagePage(mergedDoc, item.filePath, item.orientation || 'portrait');
         } catch (e) {
           console.error('[COMBINER] Could not embed item:', item.filePath, e.message);
+          skippedItems.push({ fileName: item.fileName || path.basename(item.filePath || ''), error: e.message });
         }
       }
 
@@ -215,11 +231,16 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
       }
     }
 
+    if (mergedDoc.getPageCount() === 0) {
+      throw new Error('No printable pages found in batch');
+    }
+
     const finalBytes = await mergedDoc.save();
     fs.writeFileSync(outputPath, finalBytes);
     return {
       outputPath,
-      totalPages: mergedDoc.getPageCount()
+      totalPages: mergedDoc.getPageCount(),
+      skippedItems
     };
   } finally {
     for (const f of tempFilesToClean) {

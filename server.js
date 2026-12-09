@@ -1028,10 +1028,26 @@ app.post('/api/upload', (req, res) => {
         }
       }
 
-      // First pass: calculate sheets & base price per file
+      // First pass: validate PDF magic bytes, calculate sheets & base price per file
       const fileSheets = [];
       for (const file of files) {
         let ext = path.extname(file.originalname).toLowerCase();
+        if ((ext === '.pdf' || file.mimetype === 'application/pdf') && fs.existsSync(file.path)) {
+          let isRealPdf = false;
+          try {
+            const fd = fs.openSync(file.path, 'r');
+            const headBuf = Buffer.alloc(1024);
+            const bytesRead = fs.readSync(fd, headBuf, 0, 1024, 0);
+            fs.closeSync(fd);
+            isRealPdf = headBuf.subarray(0, bytesRead).includes(Buffer.from('%PDF'));
+          } catch (pdfChkErr) {}
+          if (!isRealPdf) {
+            files.forEach(f => { try { if (f && f.path && fs.existsSync(f.path)) fs.unlinkSync(f.path); } catch (ue) {} });
+            return res.status(400).json({
+              error: `File "${file.originalname}" is not a valid printable PDF. Please upload a real PDF or photo.`
+            });
+          }
+        }
         // Safety fallback: convert raw .heic/.heif uploads to universal JPEG cleanly
         if (ext === '.heic' || ext === '.heif' || (ext !== '.pdf' && heicHelper.isHeicFile(file.path, file.mimetype))) {
           try {

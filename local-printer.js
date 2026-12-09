@@ -830,6 +830,7 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
       if (item.backFilePath && fs.existsSync(item.backFilePath)) try { fs.unlinkSync(item.backFilePath); } catch(e){}
     }
     await Promise.all(markPromises);
+    batchFiles.forEach(function(o) { failedOrderAttempts.delete(o.id); });
     if (mergedBatchPath && fs.existsSync(mergedBatchPath)) try { fs.unlinkSync(mergedBatchPath); } catch(e){}
     console.log(logPrefix + ' Customer batch ' + currentBatchId + ' (' + batchFiles.length + ' files) successfully printed in 1 job!');
   } catch (e) {
@@ -840,9 +841,22 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
       if (it.verifiedTempPath && fs.existsSync(it.verifiedTempPath)) try { fs.unlinkSync(it.verifiedTempPath); } catch(err){}
       if (it.convertedPdfPath && fs.existsSync(it.convertedPdfPath)) try { fs.unlinkSync(it.convertedPdfPath); } catch(err){}
     });
-    batchFiles.forEach(function(o) {
-      try { tracker.unmarkOrderPrinted(o.id); } catch(err){}
-    });
+    if (e && (e.code === 'ENOENT' || /ENOENT/i.test(e.message))) {
+      batchFiles.forEach(function(o) {
+        try { tracker.unmarkOrderPrinted(o.id); } catch(err){}
+      });
+    } else {
+      batchFiles.forEach(function(o) {
+        var attempts = (failedOrderAttempts.get(o.id) || 0) + 1;
+        failedOrderAttempts.set(o.id, attempts);
+        if (attempts >= 2) {
+          console.error(logPrefix + ' Batch order ' + o.id + ' failed ' + attempts + ' times; stopping auto-retries to protect queue.');
+          tracker.markOrderPrinted(o.id);
+        } else {
+          try { tracker.unmarkOrderPrinted(o.id); } catch(err){}
+        }
+      });
+    }
   } finally {
     batchFiles.forEach(function(o) {
       activePrints.delete(o.id);
