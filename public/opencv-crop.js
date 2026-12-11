@@ -1187,6 +1187,229 @@ function applyPerspective(srcData, srcW, srcH, corners, dstW, dstH) {
   return dst;
 }
 
+function magicSmoothstep(edge0, edge1, x) {
+  var t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function pickHistPercentile(hist, targetCount) {
+  var acc = 0;
+  for (var v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc > targetCount) return v;
+  }
+  return 255;
+}
+
+function sepTileFilter(src, gw, gh, r, op) {
+  var tmp = new Float32Array(gw * gh);
+  for (var y = 0; y < gh; y++) {
+    var rowBase = y * gw;
+    for (var x = 0; x < gw; x++) {
+      var x0 = Math.max(0, x - r), x1 = Math.min(gw - 1, x + r);
+      var val = op === 'min' ? 1e9 : (op === 'max' ? -1e9 : 0);
+      var cnt = 0;
+      for (var xx = x0; xx <= x1; xx++) {
+        var v = src[rowBase + xx];
+        if (op === 'min') { if (v < val) val = v; }
+        else if (op === 'max') { if (v > val) val = v; }
+        else { val += v; cnt++; }
+      }
+      tmp[rowBase + x] = (op === 'mean') ? (val / (cnt || 1)) : val;
+    }
+  }
+  var out = new Float32Array(gw * gh);
+  for (var x = 0; x < gw; x++) {
+    for (var y = 0; y < gh; y++) {
+      var y0 = Math.max(0, y - r), y1 = Math.min(gh - 1, y + r);
+      var val = op === 'min' ? 1e9 : (op === 'max' ? -1e9 : 0);
+      var cnt = 0;
+      for (var yy = y0; yy <= y1; yy++) {
+        var v = tmp[yy * gw + x];
+        if (op === 'min') { if (v < val) val = v; }
+        else if (op === 'max') { if (v > val) val = v; }
+        else { val += v; cnt++; }
+      }
+      out[y * gw + x] = (op === 'mean') ? (val / (cnt || 1)) : val;
+    }
+  }
+  return out;
+}
+
+function buildClosedChannelMap(src, gw, gh, closeR) {
+  var m = sepTileFilter(src, gw, gh, closeR, 'max');
+  m = sepTileFilter(m, gw, gh, closeR, 'min');
+  m = sepTileFilter(m, gw, gh, 1, 'mean');
+  return sepTileFilter(m, gw, gh, 1, 'mean');
+}
+
+var _magicTextLut = null;
+var _magicColorLut = null;
+function ensureMagicLuts() {
+  if (_magicTextLut) return;
+  _magicTextLut = new Float32Array(1024);
+  _magicColorLut = new Float32Array(1024);
+  var blackPt = 26, whitePt = 232, span = whitePt - blackPt;
+  for (var i = 0; i < 1024; i++) {
+    var lum = (i / 1023) * 255;
+    var u = Math.min(1, Math.max(0, (lum - blackPt) / span));
+    var tu = (u < 0.76)
+      ? Math.pow(u / 0.76, 1.65) * 0.76
+      : (0.76 + Math.pow((u - 0.76) / 0.24, 0.68) * 0.24);
+    _magicTextLut[i] = tu * 255;
+    _magicColorLut[i] = Math.pow(u, 0.94) * 255;
+  }
+}
+
+/**
+ * OKEN-matched Magic Color v2: morphological closing bright-paper surface prevents
+ * passport photo burnout while preserving blue/red stamps, faint watermarks, and
+ * turning shadows or tinted yellow register pages uniformly pure white.
+ */
+function applyMagicColorV2Data(d, w, h) {
+  ensureMagicLuts();
+  var cell = Math.max(14, Math.round(Math.min(w, h) / 48));
+  var gw = Math.ceil(w / cell);
+  var gh = Math.ceil(h / cell);
+  var tileCount = gw * gh;
+
+  var tileR = new Float32Array(tileCount);
+  var tileG = new Float32Array(tileCount);
+  var tileB = new Float32Array(tileCount);
+  var histR = new Int32Array(256);
+  var histG = new Int32Array(256);
+  var histB = new Int32Array(256);
+
+  for (var gy = 0; gy < gh; gy++) {
+    var y0 = gy * cell, y1 = Math.min(h, (gy + 1) * cell);
+    for (var gx = 0; gx < gw; gx++) {
+      var x0 = gx * cell, x1 = Math.min(w, (gx + 1) * cell);
+      histR.fill(0); histG.fill(0); histB.fill(0);
+      var cnt = 0;
+      for (var y = y0; y < y1; y++) {
+        var rowOff = y * w;
+        for (var x = x0; x < x1; x++) {
+          var p = (rowOff + x) * 4;
+          histR[d[p]]++;
+          histG[d[p + 1]]++;
+          histB[d[p + 2]]++;
+          cnt++;
+        }
+      }
+      var kIdx = Math.floor(0.78 * (cnt - 1));
+      var tIdx = gy * gw + gx;
+      tileR[tIdx] = pickHistPercentile(histR, kIdx);
+      tileG[tIdx] = pickHistPercentile(histG, kIdx);
+      tileB[tIdx] = pickHistPercentile(histB, kIdx);
+    }
+  }
+
+  var closeR = Math.max(3, Math.round(Math.min(gh, gw) * 0.08));
+  var bgR = buildClosedChannelMap(tileR, gw, gh, closeR);
+  var bgG = buildClosedChannelMap(tileG, gw, gh, closeR);
+  var bgB = buildClosedChannelMap(tileB, gw, gh, closeR);
+
+  var targetPaper = 262;
+  var stage3 = new Uint8Array(w * h * 3);
+
+  for (var y = 0; y < h; y++) {
+    var gyf = Math.min(gh - 1, Math.max(0, ((y + 0.5) / h) * gh - 0.5));
+    var gy0 = Math.floor(gyf), gy1 = Math.min(gh - 1, gy0 + 1);
+    var wy = gyf - gy0, wyInv = 1 - wy;
+    var rowA = gy0 * gw, rowB = gy1 * gw;
+
+    for (var x = 0; x < w; x++) {
+      var gxf = Math.min(gw - 1, Math.max(0, ((x + 0.5) / w) * gw - 0.5));
+      var gx0 = Math.floor(gxf), gx1 = Math.min(gw - 1, gx0 + 1);
+      var wx = gxf - gx0, wxInv = 1 - wx;
+
+      var w00 = wyInv * wxInv, w01 = wyInv * wx, w10 = wy * wxInv, w11 = wy * wx;
+      var i00 = rowA + gx0, i01 = rowA + gx1, i10 = rowB + gx0, i11 = rowB + gx1;
+
+      var bR = Math.max(28, bgR[i00]*w00 + bgR[i01]*w01 + bgR[i10]*w10 + bgR[i11]*w11);
+      var bG = Math.max(28, bgG[i00]*w00 + bgG[i01]*w01 + bgG[i10]*w10 + bgG[i11]*w11);
+      var bB = Math.max(28, bgB[i00]*w00 + bgB[i01]*w01 + bgB[i10]*w10 + bgB[i11]*w11);
+
+      var gR = Math.min(4.6, targetPaper / bR);
+      var gG = Math.min(4.6, targetPaper / bG);
+      var gB = Math.min(4.6, targetPaper / bB);
+
+      var idx = (y * w + x) * 4;
+      var nR = Math.min(255, Math.max(0, d[idx]     * gR));
+      var nG = Math.min(255, Math.max(0, d[idx + 1] * gG));
+      var nB = Math.min(255, Math.max(0, d[idx + 2] * gB));
+
+      var maxC = nR > nG ? (nR > nB ? nR : nB) : (nG > nB ? nG : nB);
+      var minC = nR < nG ? (nR < nB ? nR : nB) : (nG < nB ? nG : nB);
+      var chroma = maxC - minC;
+      var nLum = nR * 0.299 + nG * 0.587 + nB * 0.114;
+
+      var colorW = magicSmoothstep(18, 42, chroma);
+      var paperW = magicSmoothstep(208, 232, nLum) * (1 - magicSmoothstep(26, 48, chroma));
+
+      var lutIdx = Math.min(1023, Math.max(0, Math.round((nLum / 255) * 1023)));
+      var tNeutral = _magicTextLut[lutIdx];
+      var tColor = _magicColorLut[lutIdx];
+      var targetLum = tNeutral * (1 - colorW * 0.85) + tColor * (colorW * 0.85);
+      var lumScale = Math.min(2.2, targetLum / Math.max(1, nLum));
+
+      var oR = nR * lumScale, oG = nG * lumScale, oB = nB * lumScale;
+      var avgOut = (oR + oG + oB) / 3;
+      var satBoost = 1 + colorW * 0.34;
+      oR = avgOut + (oR - avgOut) * satBoost;
+      oG = avgOut + (oG - avgOut) * satBoost;
+      oB = avgOut + (oB - avgOut) * satBoost;
+
+      if (paperW > 0) {
+        var invP = 1 - paperW, addP = 255 * paperW;
+        oR = oR * invP + addP;
+        oG = oG * invP + addP;
+        oB = oB * invP + addP;
+      }
+
+      var sIdx = (y * w + x) * 3;
+      var cr = Math.min(255, Math.max(0, Math.round(oR)));
+      var cg = Math.min(255, Math.max(0, Math.round(oG)));
+      var cb = Math.min(255, Math.max(0, Math.round(oB)));
+      stage3[sIdx] = cr; stage3[sIdx + 1] = cg; stage3[sIdx + 2] = cb;
+      d[idx] = cr; d[idx + 1] = cg; d[idx + 2] = cb;
+    }
+  }
+
+  // Edge-thresholded crisp sharpening
+  for (var y = 1; y < h - 1; y++) {
+    var rowPrev = (y - 1) * w, rowCurr = y * w, rowNext = (y + 1) * w;
+    for (var x = 1; x < w - 1; x++) {
+      var c0 = rowCurr + x;
+      var sIdx = c0 * 3;
+      var cR = stage3[sIdx], cG = stage3[sIdx + 1], cB = stage3[sIdx + 2];
+      var outLum = cR * 0.299 + cG * 0.587 + cB * 0.114;
+      if (outLum >= 248) continue;
+
+      var shMask = 1 - magicSmoothstep(225, 248, outLum);
+      var iTL = (rowPrev + x - 1) * 3, iTC = (rowPrev + x) * 3, iTR = (rowPrev + x + 1) * 3;
+      var iML = (rowCurr + x - 1) * 3,                          iMR = (rowCurr + x + 1) * 3;
+      var iBL = (rowNext + x - 1) * 3, iBC = (rowNext + x) * 3, iBR = (rowNext + x + 1) * 3;
+
+      var avgR = (stage3[iTL]   + stage3[iTC]   + stage3[iTR]   + stage3[iML]   + cR + stage3[iMR]   + stage3[iBL]   + stage3[iBC]   + stage3[iBR])   / 9;
+      var avgG = (stage3[iTL+1] + stage3[iTC+1] + stage3[iTR+1] + stage3[iML+1] + cG + stage3[iMR+1] + stage3[iBL+1] + stage3[iBC+1] + stage3[iBR+1]) / 9;
+      var avgB = (stage3[iTL+2] + stage3[iTC+2] + stage3[iTR+2] + stage3[iML+2] + cB + stage3[iMR+2] + stage3[iBL+2] + stage3[iBC+2] + stage3[iBR+2]) / 9;
+
+      var dR = cR - avgR, dG = cG - avgG, dB = cB - avgB;
+      var pIdx = c0 * 4;
+      d[pIdx]     = Math.min(255, Math.max(0, Math.round(cR + dR * 0.72 * shMask * magicSmoothstep(2.5, 10, Math.abs(dR)))));
+      d[pIdx + 1] = Math.min(255, Math.max(0, Math.round(cG + dG * 0.72 * shMask * magicSmoothstep(2.5, 10, Math.abs(dG)))));
+      d[pIdx + 2] = Math.min(255, Math.max(0, Math.round(cB + dB * 0.72 * shMask * magicSmoothstep(2.5, 10, Math.abs(dB)))));
+    }
+  }
+}
+
+window.applyMagicColorPipeline = function(ctx, w, h) {
+  var imageData = ctx.getImageData(0, 0, w, h);
+  applyMagicColorV2Data(imageData.data, w, h);
+  ctx.putImageData(imageData, 0, 0);
+};
+
 // ---------- Enhancement filters (applied to canvas) ----------
 function applyFilter(ctx, w, h, mode) {
   var imageData = ctx.getImageData(0, 0, w, h);
@@ -1235,180 +1458,7 @@ function applyFilter(ctx, w, h, mode) {
     }
 
     case 'magic': {
-      // 1. White Balance & Gray World Normalization
-      var sumR = 0, sumG = 0, sumB = 0;
-      var totalPx = w * h;
-      for (var i = 0; i < totalPx * 4; i += 4) {
-        sumR += d[i]; sumG += d[i+1]; sumB += d[i+2];
-      }
-      var avgR = sumR / totalPx, avgG = sumG / totalPx, avgB = sumB / totalPx;
-      var avgAll = (avgR + avgG + avgB) / 3;
-      var gainR = avgAll / (avgR || 1);
-      var gainG = avgAll / (avgG || 1);
-      var gainB = avgAll / (avgB || 1);
-
-      for (var i = 0; i < totalPx * 4; i += 4) {
-        d[i]   = Math.min(255, d[i]   * gainR);
-        d[i+1] = Math.min(255, d[i+1] * gainG);
-        d[i+2] = Math.min(255, d[i+2] * gainB);
-      }
-
-      // 2. Fast 2-Pass Separable Illumination Estimation (Local Background Map)
-      var radius = Math.max(11, Math.round(Math.min(w, h) * 0.08));
-      if (radius % 2 === 0) radius++;
-      var half = Math.floor(radius / 2);
-
-      var tmpR = new Float32Array(totalPx);
-      var tmpG = new Float32Array(totalPx);
-      var tmpB = new Float32Array(totalPx);
-
-      // Horizontal Pass
-      for (var y = 0; y < h; y++) {
-        var sR = 0, sG = 0, sB = 0, cnt = 0;
-        for (var x = 0; x < Math.min(half, w); x++) {
-          var bi = (y * w + x) * 4;
-          sR += d[bi]; sG += d[bi+1]; sB += d[bi+2]; cnt++;
-        }
-        for (var x = 0; x < w; x++) {
-          var addX = x + half;
-          if (addX < w) {
-            var ai = (y * w + addX) * 4;
-            sR += d[ai]; sG += d[ai+1]; sB += d[ai+2]; cnt++;
-          }
-          var ci = y * w + x;
-          tmpR[ci] = sR / cnt; tmpG[ci] = sG / cnt; tmpB[ci] = sB / cnt;
-          var remX = x - half;
-          if (remX >= 0) {
-            var ri = (y * w + remX) * 4;
-            sR -= d[ri]; sG -= d[ri+1]; sB -= d[ri+2]; cnt--;
-          }
-        }
-      }
-
-      // Vertical Pass
-      var bgR = new Float32Array(totalPx);
-      var bgG = new Float32Array(totalPx);
-      var bgB = new Float32Array(totalPx);
-      for (var x = 0; x < w; x++) {
-        var sR = 0, sG = 0, sB = 0, cnt = 0;
-        for (var y = 0; y < Math.min(half, h); y++) {
-          var ci = y * w + x;
-          sR += tmpR[ci]; sG += tmpG[ci]; sB += tmpB[ci]; cnt++;
-        }
-        for (var y = 0; y < h; y++) {
-          var addY = y + half;
-          if (addY < h) {
-            var ai2 = addY * w + x;
-            sR += tmpR[ai2]; sG += tmpG[ai2]; sB += tmpB[ai2]; cnt++;
-          }
-          var ci2 = y * w + x;
-          bgR[ci2] = sR / cnt; bgG[ci2] = sG / cnt; bgB[ci2] = sB / cnt;
-          var remY = y - half;
-          if (remY >= 0) {
-            var ri2 = remY * w + x;
-            sR -= tmpR[ri2]; sG -= tmpG[ri2]; sB -= tmpB[ri2]; cnt--;
-          }
-        }
-      }
-
-      var targetPaper = 245;
-
-      // 3. Illumination Division & Color Preservation Loop
-      for (var i = 0; i < totalPx; i++) {
-        var idx = i * 4;
-        var rVal = d[idx], gVal = d[idx+1], bVal = d[idx+2];
-
-        var bR = Math.max(25, bgR[i]);
-        var bG = Math.max(25, bgG[i]);
-        var bB = Math.max(25, bgB[i]);
-
-        var normR = (rVal / bR) * targetPaper;
-        var normG = (gVal / bG) * targetPaper;
-        var normB = (bVal / bB) * targetPaper;
-
-        normR = Math.min(255, Math.max(0, normR));
-        normG = Math.min(255, Math.max(0, normG));
-        normB = Math.min(255, Math.max(0, normB));
-
-        var maxC = Math.max(normR, normG, normB);
-        var minC = Math.min(normR, normG, normB);
-        var chroma = maxC - minC;
-        var lum = normR * 0.299 + normG * 0.587 + normB * 0.114;
-
-        // Color detection: blue/purple stamps, red seals, green ink, passport photos
-        var isColor = chroma > 20 || (normB - normR > 16) || (normR - normG > 20 && normG - normB > 12);
-
-        if (isColor) {
-          var avgColor = (normR + normG + normB) / 3;
-          var outR = avgColor + (normR - avgColor) * 1.15;
-          var outG = avgColor + (normG - avgColor) * 1.15;
-          var outB = avgColor + (normB - avgColor) * 1.15;
-
-          if (lum > 205) {
-            var wFactor = Math.min(1, (lum - 205) / 50);
-            outR = outR + (255 - outR) * wFactor;
-            outG = outG + (255 - outG) * wFactor;
-            outB = outB + (255 - outB) * wFactor;
-          }
-          d[idx]   = Math.min(255, Math.max(0, Math.round(outR)));
-          d[idx+1] = Math.min(255, Math.max(0, Math.round(outG)));
-          d[idx+2] = Math.min(255, Math.max(0, Math.round(outB)));
-        } else {
-          var finalR = normR, finalG = normG, finalB = normB;
-          if (lum > 175) {
-            // Push paper background to 100% pure white #FFFFFF
-            var wFactor = Math.min(1, (lum - 175) / 65);
-            wFactor = wFactor * wFactor * (3 - 2 * wFactor);
-            finalR = normR + (255 - normR) * wFactor;
-            finalG = normG + (255 - normG) * wFactor;
-            finalB = normB + (255 - normB) * wFactor;
-          } else if (lum < 120) {
-            // Push text to crisp dark black
-            var bFactor = Math.min(1, (120 - lum) / 120);
-            finalR = normR * (1 - bFactor * 0.7);
-            finalG = normG * (1 - bFactor * 0.7);
-            finalB = normB * (1 - bFactor * 0.7);
-          }
-          d[idx]   = Math.min(255, Math.max(0, Math.round(finalR)));
-          d[idx+1] = Math.min(255, Math.max(0, Math.round(finalG)));
-          d[idx+2] = Math.min(255, Math.max(0, Math.round(finalB)));
-        }
-      }
-
-      // 4. Mild Unsharp Mask Sharpening on text edges only
-      var shBufR = new Float32Array(totalPx);
-      var shBufG = new Float32Array(totalPx);
-      var shBufB = new Float32Array(totalPx);
-
-      for (var y = 1; y < h - 1; y++) {
-        for (var x = 1; x < w - 1; x++) {
-          var sumR2 = 0, sumG2 = 0, sumB2 = 0;
-          for (var ky = -1; ky <= 1; ky++) {
-            for (var kx = -1; kx <= 1; kx++) {
-              var pIdx = ((y + ky) * w + (x + kx)) * 4;
-              sumR2 += d[pIdx]; sumG2 += d[pIdx+1]; sumB2 += d[pIdx+2];
-            }
-          }
-          var cIdx2 = y * w + x;
-          shBufR[cIdx2] = sumR2 / 9;
-          shBufG[cIdx2] = sumG2 / 9;
-          shBufB[cIdx2] = sumB2 / 9;
-        }
-      }
-
-      var shAmount = 1.2;
-      for (var y = 1; y < h - 1; y++) {
-        for (var x = 1; x < w - 1; x++) {
-          var pIdx = (y * w + x) * 4;
-          var cIdx2 = y * w + x;
-          var pixLum = d[pIdx] * 0.299 + d[pIdx+1] * 0.587 + d[pIdx+2] * 0.114;
-          if (pixLum < 240) {
-            d[pIdx]   = Math.min(255, Math.max(0, d[pIdx]   + (d[pIdx]   - shBufR[cIdx2]) * shAmount));
-            d[pIdx+1] = Math.min(255, Math.max(0, d[pIdx+1] + (d[pIdx+1] - shBufG[cIdx2]) * shAmount));
-            d[pIdx+2] = Math.min(255, Math.max(0, d[pIdx+2] + (d[pIdx+2] - shBufB[cIdx2]) * shAmount));
-          }
-        }
-      }
+      applyMagicColorV2Data(d, w, h);
       break;
     }
 
