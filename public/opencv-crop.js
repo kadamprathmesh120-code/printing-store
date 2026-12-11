@@ -1249,15 +1249,15 @@ function ensureMagicLuts() {
   if (_magicTextLut) return;
   _magicTextLut = new Float32Array(1024);
   _magicColorLut = new Float32Array(1024);
-  var blackPt = 26, whitePt = 232, span = whitePt - blackPt;
+  var blackPt = 22, whitePt = 244, span = whitePt - blackPt;
   for (var i = 0; i < 1024; i++) {
     var lum = (i / 1023) * 255;
     var u = Math.min(1, Math.max(0, (lum - blackPt) / span));
-    var tu = (u < 0.76)
-      ? Math.pow(u / 0.76, 1.65) * 0.76
-      : (0.76 + Math.pow((u - 0.76) / 0.24, 0.68) * 0.24);
+    var tu = (u < 0.78)
+      ? Math.pow(u / 0.78, 1.45) * 0.78
+      : (0.78 + Math.pow((u - 0.78) / 0.22, 0.78) * 0.22);
     _magicTextLut[i] = tu * 255;
-    _magicColorLut[i] = Math.pow(u, 0.94) * 255;
+    _magicColorLut[i] = Math.pow(u, 0.95) * 255;
   }
 }
 
@@ -1309,7 +1309,7 @@ function applyMagicColorV2Data(d, w, h) {
   var bgG = buildClosedChannelMap(tileG, gw, gh, closeR);
   var bgB = buildClosedChannelMap(tileB, gw, gh, closeR);
 
-  var targetPaper = 262;
+  var targetPaper = 254;
   var stage3 = new Uint8Array(w * h * 3);
 
   for (var y = 0; y < h; y++) {
@@ -1345,7 +1345,7 @@ function applyMagicColorV2Data(d, w, h) {
       var nLum = nR * 0.299 + nG * 0.587 + nB * 0.114;
 
       var colorW = magicSmoothstep(18, 42, chroma);
-      var paperW = magicSmoothstep(208, 232, nLum) * (1 - magicSmoothstep(26, 48, chroma));
+      var paperW = magicSmoothstep(224, 244, nLum) * (1 - magicSmoothstep(26, 46, chroma));
 
       var lutIdx = Math.min(1023, Math.max(0, Math.round((nLum / 255) * 1023)));
       var tNeutral = _magicTextLut[lutIdx];
@@ -1384,9 +1384,9 @@ function applyMagicColorV2Data(d, w, h) {
       var sIdx = c0 * 3;
       var cR = stage3[sIdx], cG = stage3[sIdx + 1], cB = stage3[sIdx + 2];
       var outLum = cR * 0.299 + cG * 0.587 + cB * 0.114;
-      if (outLum >= 248) continue;
+      if (outLum >= 251) continue;
 
-      var shMask = 1 - magicSmoothstep(225, 248, outLum);
+      var shMask = 1 - magicSmoothstep(232, 251, outLum);
       var iTL = (rowPrev + x - 1) * 3, iTC = (rowPrev + x) * 3, iTR = (rowPrev + x + 1) * 3;
       var iML = (rowCurr + x - 1) * 3,                          iMR = (rowCurr + x + 1) * 3;
       var iBL = (rowNext + x - 1) * 3, iBC = (rowNext + x) * 3, iBR = (rowNext + x + 1) * 3;
@@ -1397,9 +1397,9 @@ function applyMagicColorV2Data(d, w, h) {
 
       var dR = cR - avgR, dG = cG - avgG, dB = cB - avgB;
       var pIdx = c0 * 4;
-      d[pIdx]     = Math.min(255, Math.max(0, Math.round(cR + dR * 0.72 * shMask * magicSmoothstep(2.5, 10, Math.abs(dR)))));
-      d[pIdx + 1] = Math.min(255, Math.max(0, Math.round(cG + dG * 0.72 * shMask * magicSmoothstep(2.5, 10, Math.abs(dG)))));
-      d[pIdx + 2] = Math.min(255, Math.max(0, Math.round(cB + dB * 0.72 * shMask * magicSmoothstep(2.5, 10, Math.abs(dB)))));
+      d[pIdx]     = Math.min(255, Math.max(0, Math.round(cR + dR * 1.10 * shMask * magicSmoothstep(1.5, 7.0, Math.abs(dR)))));
+      d[pIdx + 1] = Math.min(255, Math.max(0, Math.round(cG + dG * 1.10 * shMask * magicSmoothstep(1.5, 7.0, Math.abs(dG)))));
+      d[pIdx + 2] = Math.min(255, Math.max(0, Math.round(cB + dB * 1.10 * shMask * magicSmoothstep(1.5, 7.0, Math.abs(dB)))));
     }
   }
 }

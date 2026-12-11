@@ -56,7 +56,7 @@
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="opencv-crop.js?v=35_oken_magic_v2"></script>
+  <script src="opencv-crop.js?v=36_oken_magic_v3"></script>
   <style>
     .hidden {
       display: none !important;
@@ -3366,8 +3366,8 @@
       img.onload = function () {
         URL.revokeObjectURL(url);
         try {
-          // Downscale high-res mobile camera photos to max 1400px for crystal-clear 300dpi A4 print & instant mobile processing
-          var maxDim = 1400;
+          // Keep high-DPI 2200px print sharpness while avoiding mobile memory bloat
+          var maxDim = 2200;
           var w = img.width, h = img.height;
           if (w > maxDim || h > maxDim) {
             if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
