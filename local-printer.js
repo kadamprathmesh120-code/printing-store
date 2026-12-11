@@ -636,7 +636,7 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
 
     console.log(logPrefix + ' Printed:', order.file_name, 'to', resolvedPrinter);
     failedOrderAttempts.delete(order.id);
-    tracker.markOrderPrinted(order.id);
+    tracker.markOrderPrinted(order.id, order.reprint_count || 0);
     for (var mr = 0; mr < 3; mr++) {
       try {
         await fetchJson(RENDER_URL + '/api/orders/' + order.id + '/mark-printed');
@@ -669,7 +669,7 @@ async function printSingleOrder(order, resolvedPrinter, isColorQueue, logPrefix)
       failedOrderAttempts.set(order.id, attempts);
       if (attempts >= 2) {
         console.error(logPrefix + ' Order ' + order.id + ' failed ' + attempts + ' times; stopping auto-retries to protect queue.');
-        tracker.markOrderPrinted(order.id);
+        tracker.markOrderPrinted(order.id, order.reprint_count || 0);
       } else {
         try { tracker.unmarkOrderPrinted(order.id); } catch(err){}
       }
@@ -811,7 +811,7 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
     for (var item of downloadedItems) {
       var o = item.order;
       console.log(logPrefix + ' Printed batch item:', o.file_name, 'to', resolvedPrinter);
-      tracker.markOrderPrinted(o.id);
+      tracker.markOrderPrinted(o.id, o.reprint_count || 0);
       markPromises.push((async function(ordId) {
         for (var rTry = 0; rTry < 3; rTry++) {
           try {
@@ -851,7 +851,7 @@ async function printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, curre
         failedOrderAttempts.set(o.id, attempts);
         if (attempts >= 2) {
           console.error(logPrefix + ' Batch order ' + o.id + ' failed ' + attempts + ' times; stopping auto-retries to protect queue.');
-          tracker.markOrderPrinted(o.id);
+          tracker.markOrderPrinted(o.id, o.reprint_count || 0);
         } else {
           try { tracker.unmarkOrderPrinted(o.id); } catch(err){}
         }
@@ -893,7 +893,7 @@ async function checkAndPrintQueue(queueType) {
     // Auto-heal: If server still thinks an order is unprinted, but local tracker already printed it, sync back to server!
     for (var oi = 0; oi < orders.length; oi++) {
       var ordToCheck = orders[oi];
-      if (tracker.isOrderPrinted(ordToCheck.id)) {
+      if (tracker.isOrderPrinted(ordToCheck.id, ordToCheck.reprint_count || 0)) {
         fetchJson(RENDER_URL + '/api/orders/' + ordToCheck.id + '/mark-printed').catch(function(){});
       }
     }
@@ -902,7 +902,7 @@ async function checkAndPrintQueue(queueType) {
     var acceptedOrders = orders.filter(function(o) {
       var isOrdColor = (o.print_type === 'color');
       if (isColorQueue ? !isOrdColor : isOrdColor) return false;
-      return !tracker.isOrderPrinted(o.id) && !activePrints.has(o.id);
+      return !tracker.isOrderPrinted(o.id, o.reprint_count || 0) && !activePrints.has(o.id);
     });
 
     if (acceptedOrders.length === 0) return;
@@ -938,7 +938,7 @@ async function checkAndPrintQueue(queueType) {
     for (var bIdx = 0; bIdx < orderedBatchIds.length; bIdx++) {
       var currentBatchId = orderedBatchIds[bIdx];
       var batchFiles = batchMap.get(currentBatchId) || [];
-      batchFiles = batchFiles.filter(function(o) { return !tracker.isOrderPrinted(o.id) && !activePrints.has(o.id); });
+      batchFiles = batchFiles.filter(function(o) { return !tracker.isOrderPrinted(o.id, o.reprint_count || 0) && !activePrints.has(o.id); });
       if (batchFiles.length === 0) continue;
 
       if (batchFiles.length === 1) {
@@ -952,7 +952,7 @@ async function checkAndPrintQueue(queueType) {
       var unprintedInQueue = Array.isArray(latestOrders) ? latestOrders.filter(function(o) {
         var isOrdColor = (o.print_type === 'color');
         if (isColorQueue ? !isOrdColor : isOrdColor) return false;
-        return !tracker.isOrderPrinted(o.id);
+        return !tracker.isOrderPrinted(o.id, o.reprint_count || 0);
       }) : [];
 
       var hasDifferentBatchWaiting = unprintedInQueue.some(function(o) {

@@ -529,7 +529,7 @@ async function processServerPrintQueue() {
         ORDER BY COALESCE(paid_at, created_at) ASC, rowid ASC
       `).all();
 
-      const unprintedJobs = pendingJobs.filter(o => !tracker.isOrderPrinted(o.id));
+      const unprintedJobs = pendingJobs.filter(o => !tracker.isOrderPrinted(o.id, o.reprint_count || 0));
       if (unprintedJobs.length === 0) break;
 
       const currentJob = unprintedJobs[0];
@@ -590,15 +590,15 @@ async function processServerPrintQueue() {
           await sleep(1500);
         }
 
-        tracker.markOrderPrinted(currentJob.id);
+        tracker.markOrderPrinted(currentJob.id, currentJob.reprint_count || 0);
         db.prepare('UPDATE orders SET is_printed = 1 WHERE id = ?').run(currentJob.id);
         recordCompletedBatchIfDone(currentJob);
 
         const currentBatchId = currentJob.batch_id || currentJob.id;
         const remaining = db.prepare(`
-          SELECT id, batch_id FROM orders 
+          SELECT id, batch_id, COALESCE(reprint_count, 0) AS reprint_count FROM orders 
           WHERE status = 'accepted' AND (is_printed = 0 OR is_printed IS NULL) AND id != ?
-        `).all(currentJob.id).filter(o => !tracker.isOrderPrinted(o.id));
+        `).all(currentJob.id).filter(o => !tracker.isOrderPrinted(o.id, o.reprint_count || 0));
 
         const hasSameBatchRemaining = remaining.some(o => (o.batch_id || o.id) === currentBatchId);
         if (!hasSameBatchRemaining) {
@@ -2236,6 +2236,241 @@ app.post('/api/admin/orders/:id/resume', (req, res) => {
   } catch (err) {
     console.error('resume order failure:', err);
     res.status(500).json({ error: 'Server error: ' + err.message });
+  }
+});
+
+// Expand selected order IDs to full customer batches in deterministic FIFO order
+function expandBatchOrders(seedIds) {
+  if (!Array.isArray(seedIds) || seedIds.length === 0) return [];
+  const seen = new Map();
+  const findSiblings = db.prepare(`
+    SELECT * FROM orders
+    WHERE id = ?
+       OR (? IS NOT NULL AND batch_id = ?)
+       OR (? IS NOT NULL AND cashfree_order_id = ?)
+       OR (? IS NOT NULL AND razorpay_order_id = ?)
+  `);
+  const getById = db.prepare('SELECT * FROM orders WHERE id = ?');
+  for (const rawId of seedIds) {
+    const id = String(rawId || '').trim();
+    if (!id) continue;
+    const seed = getById.get(id);
+    if (!seed) continue;
+    const bId = seed.batch_id || null;
+    const cfId = seed.cashfree_order_id || null;
+    const rzId = seed.razorpay_order_id || null;
+    const rows = findSiblings.all(id, bId, bId, cfId, cfId, rzId, rzId);
+    for (const row of rows) {
+      if (!seen.has(row.id)) seen.set(row.id, row);
+    }
+  }
+  return Array.from(seen.values()).sort((a, b) => {
+    const tA = new Date(a.paid_at || a.created_at).getTime() || 0;
+    const tB = new Date(b.paid_at || b.created_at).getTime() || 0;
+    return (tA - tB) || ((a.rowid || 0) - (b.rowid || 0));
+  });
+}
+
+// Bulk Accept multiple pending/paid orders in 1 click (re-queues for local-printer.js)
+app.post('/api/admin/orders/bulk-accept', async (req, res) => {
+  try {
+    const { orderIds, paymentMethod, printer } = req.body || {};
+    const expanded = expandBatchOrders(orderIds);
+    if (expanded.length === 0) {
+      return res.status(400).json({ error: 'No valid orders selected' });
+    }
+
+    const payFallback = paymentMethod || 'cash';
+    const updStmt = db.prepare(`
+      UPDATE orders
+      SET status = 'accepted',
+          payment_method = ?,
+          printer_name = ?,
+          is_printed = 0,
+          paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP)
+      WHERE id = ?
+    `);
+
+    const acceptedIds = [];
+    for (const o of expanded) {
+      if (['paid', 'payment_failed', 'pending', 'created', 'printer_error'].includes(o.status)) {
+        tracker.unmarkOrderPrinted(o.id);
+        const finalPay = (['payment_failed', 'pending', 'created'].includes(o.status))
+          ? payFallback
+          : (o.payment_method || payFallback);
+        const targetPrinter = await resolvePrinterName(printer && printer !== 'auto' ? printer : null, o.print_type === 'color');
+        updStmt.run(finalPay, targetPrinter, o.id);
+        acceptedIds.push(o.id);
+      }
+    }
+
+    res.json({
+      success: true,
+      acceptedCount: acceptedIds.length,
+      orderIds: acceptedIds,
+      message: `Accepted ${acceptedIds.length} order file(s) into print queue`
+    });
+  } catch (err) {
+    console.error('Bulk accept error:', err);
+    res.status(500).json({ error: 'Server error: ' + err.message });
+  }
+});
+
+// Bulk / Single 1-Click Reprint: resets is_printed=0 & bumps reprint_count so local-printer.js picks it up immediately
+app.post('/api/admin/orders/bulk-reprint', async (req, res) => {
+  try {
+    const { orderIds, printer } = req.body || {};
+    const expanded = expandBatchOrders(orderIds);
+    if (expanded.length === 0) {
+      return res.status(400).json({ error: 'No valid orders selected for reprint' });
+    }
+
+    const uploadsDir = path.join(__dirname, 'uploads');
+    const override = (printer && printer !== 'auto') ? String(printer).trim() : '';
+    const updStmt = db.prepare(`
+      UPDATE orders
+      SET status = 'accepted',
+          is_printed = 0,
+          reprint_count = COALESCE(reprint_count, 0) + 1,
+          print_type = ?,
+          printer_name = ?,
+          paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP)
+      WHERE id = ?
+    `);
+
+    const queuedIds = [];
+    const skippedMissing = [];
+    for (const o of expanded) {
+      if (o.status === 'rejected') continue;
+      const fp = o.file_path ? path.join(uploadsDir, o.file_path) : '';
+      if (!fp || !fs.existsSync(fp)) {
+        skippedMissing.push(o.file_name || o.id);
+        continue;
+      }
+
+      let targetType = o.print_type || 'bw';
+      let resolvedPrinter;
+      if (override === 'bw') {
+        targetType = 'bw';
+        resolvedPrinter = getActiveBwPrinterName();
+      } else if (override === 'color') {
+        targetType = 'color';
+        resolvedPrinter = getActiveColorPrinterName();
+      } else if (override) {
+        const lower = override.toLowerCase();
+        if (lower.includes('epson') || lower.includes('color') || lower.includes('l6370')) {
+          targetType = 'color';
+        } else {
+          targetType = 'bw';
+        }
+        resolvedPrinter = override;
+      } else {
+        resolvedPrinter = (targetType === 'color') ? getActiveColorPrinterName() : getActiveBwPrinterName();
+      }
+
+      tracker.unmarkOrderPrinted(o.id);
+      updStmt.run(targetType, resolvedPrinter, o.id);
+      queuedIds.push(o.id);
+    }
+
+    if (queuedIds.length === 0) {
+      return res.status(404).json({
+        error: skippedMissing.length > 0
+          ? `Files missing on server: ${skippedMissing.join(', ')}`
+          : 'No printable orders found'
+      });
+    }
+
+    res.json({
+      success: true,
+      count: queuedIds.length,
+      skippedMissing,
+      orderIds: queuedIds,
+      message: `Queued ${queuedIds.length} file(s) for reprint`
+    });
+  } catch (err) {
+    console.error('Bulk reprint error:', err);
+    res.status(500).json({ error: 'Server error: ' + err.message });
+  }
+});
+
+// Combine selected orders / multi-file customer batches into 1 printable PDF for instant browser printing
+app.post('/api/admin/orders/merge-pdf', async (req, res) => {
+  const tempVerifiedFiles = [];
+  let mergedPdfPath = '';
+  try {
+    const { orderIds } = req.body || {};
+    const expanded = expandBatchOrders(orderIds).filter(o => o.status !== 'rejected');
+    if (expanded.length === 0) {
+      return res.status(400).json({ error: 'No valid orders selected' });
+    }
+
+    const uploadsDir = path.join(__dirname, 'uploads');
+    const itemsToCombine = [];
+    const missingFiles = [];
+
+    for (const o of expanded) {
+      const fp = o.file_path ? path.join(uploadsDir, o.file_path) : '';
+      if (!fp || !fs.existsSync(fp)) {
+        missingFiles.push(o.file_name || o.id);
+        continue;
+      }
+      const ext = path.extname(o.file_name || o.file_path).toLowerCase();
+      let itemPath = fp;
+      if (ext === '.pdf') {
+        const sPrep = await prepareVerifiedPdfPathServer(fp, o.id);
+        if (sPrep.tempVerifiedPath) {
+          itemPath = sPrep.path;
+          tempVerifiedFiles.push(sPrep.tempVerifiedPath);
+        }
+      }
+      const backPath = o.back_file_path ? path.join(uploadsDir, o.back_file_path) : '';
+      const copies = Math.min(50, Math.max(1, parseInt(o.copies, 10) || 1));
+      for (let c = 0; c < copies; c++) {
+        itemsToCombine.push({
+          filePath: itemPath,
+          fileName: o.file_name,
+          ext,
+          isIdCopy: !!o.is_id_copy,
+          runIdCombine: false, // Use pure pdf-lib cross-platform layout for browser merged PDF
+          backFilePath: (backPath && fs.existsSync(backPath)) ? backPath : '',
+          pageRange: o.page_range || 'all',
+          orientation: (o.orientation || 'portrait').toLowerCase()
+        });
+      }
+    }
+
+    if (itemsToCombine.length === 0) {
+      return res.status(404).json({
+        error: missingFiles.length > 0
+          ? `Uploaded files not found on server: ${missingFiles.join(', ')}`
+          : 'No printable files found in selection'
+      });
+    }
+
+    mergedPdfPath = path.join(uploadsDir, `admin_merge_${Date.now()}_${uuidv4().substring(0, 8)}.pdf`);
+    const result = await combiner.combineBatchFilesToPdf(itemsToCombine, mergedPdfPath, { isDuplex: false });
+    const pdfBytes = fs.readFileSync(mergedPdfPath);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="KadamXerox_Batch_Reprint.pdf"');
+    res.setHeader('X-Total-Pages', String(result.totalPages || 0));
+    res.setHeader('X-Skipped-Count', String((result.skippedItems ? result.skippedItems.length : 0) + missingFiles.length));
+    res.send(pdfBytes);
+  } catch (err) {
+    console.error('Admin merge-pdf error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Could not create merged PDF: ' + err.message });
+    }
+  } finally {
+    for (const tvf of tempVerifiedFiles) {
+      if (tvf && fs.existsSync(tvf)) {
+        try { fs.unlinkSync(tvf); } catch (e) {}
+      }
+    }
+    if (mergedPdfPath && fs.existsSync(mergedPdfPath)) {
+      try { fs.unlinkSync(mergedPdfPath); } catch (e) {}
+    }
   }
 });
 

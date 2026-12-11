@@ -17,16 +17,23 @@ function getPrintedOrders() {
   return {};
 }
 
-function isOrderPrinted(orderId) {
+function isOrderPrinted(orderId, reprintCount) {
   if (!orderId) return false;
+  const reqCount = Math.max(0, Number(reprintCount) || 0);
   const printed = getPrintedOrders();
-  if (printed[orderId]) return true;
+  const entry = printed[orderId];
+  if (typeof entry === 'number') {
+    return entry >= reqCount;
+  }
+  if (entry === true) {
+    return reqCount <= 0;
+  }
 
   try {
     const db = require('./db');
-    const row = db.prepare('SELECT is_printed FROM orders WHERE id = ?').get(orderId);
-    if (row && row.is_printed === 1) {
-      printed[orderId] = true;
+    const row = db.prepare('SELECT is_printed, COALESCE(reprint_count, 0) AS reprint_count FROM orders WHERE id = ?').get(orderId);
+    if (row && row.is_printed === 1 && (row.reprint_count || 0) >= reqCount) {
+      printed[orderId] = reqCount > 0 ? reqCount : true;
       return true;
     }
   } catch (e) {}
@@ -34,10 +41,11 @@ function isOrderPrinted(orderId) {
   return false;
 }
 
-function markOrderPrinted(orderId) {
+function markOrderPrinted(orderId, reprintCount) {
   if (!orderId) return;
+  const reqCount = Math.max(0, Number(reprintCount) || 0);
   const printed = getPrintedOrders();
-  printed[orderId] = true;
+  printed[orderId] = reqCount > 0 ? reqCount : true;
   try {
     fs.writeFileSync(TRACKING_FILE, JSON.stringify(printed, null, 2));
   } catch (e) {

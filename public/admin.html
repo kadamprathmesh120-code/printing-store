@@ -407,6 +407,33 @@
     .order-card.new-order {
       border-color:#86efac; box-shadow:0 0 0 2px rgba(34,197,94,0.15);
     }
+    .order-card.selected-card {
+      border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,0.22); background:#f8fbff;
+    }
+
+    /* --- Bulk Reprint Toolbar --- */
+    .bulk-toolbar {
+      display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+      padding:10px 14px; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px;
+      margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,0.04);
+    }
+    .bulk-btn {
+      padding:7px 12px; border-radius:9px; border:1px solid transparent;
+      font-size:0.78em; font-weight:700; cursor:pointer; font-family:inherit;
+      display:inline-flex; align-items:center; gap:5px; transition:all .15s;
+    }
+    .bulk-btn:disabled { opacity:0.45; cursor:not-allowed; }
+    .bulk-btn.subtle { background:#f1f5f9; color:#334155; border-color:#cbd5e1; }
+    .bulk-btn.subtle:hover:not(:disabled) { background:#e2e8f0; }
+    .bulk-btn.accept { background:#059669; color:#fff; }
+    .bulk-btn.accept:hover:not(:disabled) { background:#047857; }
+    .bulk-btn.reprint { background:#4f46e5; color:#fff; }
+    .bulk-btn.reprint:hover:not(:disabled) { background:#4338ca; }
+    .bulk-btn.pdf { background:#0284c7; color:#fff; }
+    .bulk-btn.pdf:hover:not(:disabled) { background:#0369a1; }
+    .oc-select-chk {
+      width:18px; height:18px; accent-color:#2563eb; cursor:pointer; flex-shrink:0;
+    }
 
     .oc-header {
       display:flex; align-items:center; justify-content:space-between;
@@ -1034,6 +1061,29 @@
       <button class="queue-tab" onclick="switchTab('failed')" id="tabFailed">
         🔴 Failed <span class="tab-count" id="tabFailedCount">0</span>
       </button>
+    </div>
+
+    <div class="bulk-toolbar" id="bulkToolbar">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8em;font-weight:700;color:#334155;cursor:pointer;">
+          <input type="checkbox" id="bulkSelectAllChk" onchange="toggleSelectAllVisible(this.checked)" class="oc-select-chk">
+          Select All
+        </label>
+        <button type="button" class="bulk-btn subtle" onclick="selectUnprintedOrders()" title="Select all paid or unprinted accepted orders">⚡ Select Unprinted</button>
+        <button type="button" class="bulk-btn subtle" onclick="clearBulkSelection()">Clear</button>
+        <span id="bulkSelectedCount" style="font-size:0.78em;font-weight:700;color:#2563eb;background:#eff6ff;padding:4px 10px;border-radius:999px;">0 selected</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <select id="bulkPrinterSelect" title="Target printer for bulk reprint" style="padding:6px 10px;border-radius:9px;border:1px solid #cbd5e1;font-size:0.78em;font-weight:600;color:#1e293b;background:#f8fafc;">
+          <option value="auto">🖨️ Same Printer (Auto)</option>
+          <option value="Kyocera ECOSYS MA4000x KX">🖨️ Kyocera (B&amp;W)</option>
+          <option value="KONICA MINOLTA 205i(36:33:9E)">🖨️ Konica 205i</option>
+          <option value="color">🎨 Color (Epson)</option>
+        </select>
+        <button type="button" id="bulkAcceptBtn" class="bulk-btn accept" onclick="bulkAcceptSelected()" disabled>✅ Accept Selected</button>
+        <button type="button" id="bulkReprintBtn" class="bulk-btn reprint" onclick="bulkReprintSelected()" disabled>🔄 Reprint Selected</button>
+        <button type="button" id="bulkMergePdfBtn" class="bulk-btn pdf" onclick="openMergedBatchPdf(getSelectedPrimaryIds())" disabled>📄 1-Click Print PDF</button>
+      </div>
     </div>
 
     <div class="orders-grid" id="ordersGrid">
@@ -1914,38 +1964,136 @@
     }
 
     var lastOrdersRenderKey = '';
+    var selectedBatchPrimaryIds = new Set();
+    var lastVisibleBatchList = [];
+    var currentPreviewBlobUrl = null;
+
+    function getFilteredOrdersForCurrentTab() {
+      var orders = allOrders || [];
+      if (currentTab === 'printing') {
+        return orders.filter(function(o) {
+          return o.status === 'paid' || (o.payment_method === 'cash' && o.status !== 'accepted' && o.status !== 'rejected') || o.status === 'pending';
+        });
+      } else if (currentTab === 'completed') {
+        return orders.filter(function(o) { return o.status === 'accepted'; });
+      } else if (currentTab === 'failed') {
+        return orders.filter(function(o) { return o.status === 'rejected' || o.status === 'payment_failed'; });
+      }
+      return orders.filter(function(o) { return o.status !== 'rejected'; });
+    }
+
+    function getSelectedPrimaryIds() {
+      return Array.from(selectedBatchPrimaryIds);
+    }
+
+    function toggleOrderSelect(primaryId, checked, cardEl) {
+      if (checked) selectedBatchPrimaryIds.add(primaryId);
+      else selectedBatchPrimaryIds.delete(primaryId);
+      var card = cardEl ? cardEl.closest('.order-card') : document.querySelector('.order-card[data-primary-id="' + primaryId + '"]');
+      if (card) card.classList.toggle('selected-card', !!checked);
+      updateBulkToolbar();
+    }
+
+    function toggleSelectAllVisible(checked) {
+      lastVisibleBatchList.forEach(function(batch) {
+        var pid = batch[0].id;
+        if (checked) selectedBatchPrimaryIds.add(pid);
+        else selectedBatchPrimaryIds.delete(pid);
+      });
+      renderOrders(true);
+    }
+
+    function selectUnprintedOrders() {
+      selectedBatchPrimaryIds.clear();
+      var candidates = getFilteredOrdersForCurrentTab();
+      var batches = groupOrdersByBatch(candidates);
+      batches.forEach(function(batch) {
+        var o = batch[0];
+        var hasUnprinted = batch.some(function(item) {
+          return item.status === 'paid' || item.status === 'printer_error' || (item.status === 'accepted' && item.is_printed !== 1);
+        });
+        if (hasUnprinted) selectedBatchPrimaryIds.add(o.id);
+      });
+      renderOrders(true);
+      if (selectedBatchPrimaryIds.size === 0) {
+        showToast('info', 'All Printed', 'No unprinted or pending orders found in this tab.');
+      }
+    }
+
+    function clearBulkSelection() {
+      selectedBatchPrimaryIds.clear();
+      renderOrders(true);
+    }
+
+    function updateBulkToolbar() {
+      var visibleIds = new Set(lastVisibleBatchList.map(function(b) { return b[0].id; }));
+      // Prune deleted/rejected IDs no longer in allOrders
+      var allIds = new Set((allOrders || []).map(function(o) { return o.id; }));
+      Array.from(selectedBatchPrimaryIds).forEach(function(id) {
+        if (!allIds.has(id)) selectedBatchPrimaryIds.delete(id);
+      });
+
+      var selectedCount = selectedBatchPrimaryIds.size;
+      var selectedFileCount = 0;
+      var hasAcceptCandidate = false;
+      var hasReprintCandidate = false;
+      lastVisibleBatchList.forEach(function(batch) {
+        if (selectedBatchPrimaryIds.has(batch[0].id)) {
+          selectedFileCount += batch.length;
+          if (batch.some(function(item) { return ['paid', 'pending', 'payment_failed', 'created', 'printer_error'].indexOf(item.status) !== -1; })) {
+            hasAcceptCandidate = true;
+          }
+          if (batch.some(function(item) { return item.status !== 'rejected'; })) {
+            hasReprintCandidate = true;
+          }
+        }
+      });
+      // Also count selections made across other tabs if still present
+      if (selectedCount > 0 && selectedFileCount === 0) {
+        var selectedBatches = groupOrdersByBatch((allOrders || []).filter(function(o) { return selectedBatchPrimaryIds.has(o.id); }));
+        selectedFileCount = selectedBatches.length;
+        hasReprintCandidate = selectedFileCount > 0;
+      }
+
+      var countEl = document.getElementById('bulkSelectedCount');
+      if (countEl) {
+        countEl.textContent = selectedCount + ' selected' + (selectedFileCount > selectedCount ? ' (' + selectedFileCount + ' files)' : '');
+      }
+      var allChk = document.getElementById('bulkSelectAllChk');
+      if (allChk) {
+        var visibleSelected = 0;
+        visibleIds.forEach(function(id) { if (selectedBatchPrimaryIds.has(id)) visibleSelected++; });
+        allChk.checked = lastVisibleBatchList.length > 0 && visibleSelected === lastVisibleBatchList.length;
+        allChk.indeterminate = visibleSelected > 0 && visibleSelected < lastVisibleBatchList.length;
+      }
+
+      var acceptBtn = document.getElementById('bulkAcceptBtn');
+      var reprintBtn = document.getElementById('bulkReprintBtn');
+      var pdfBtn = document.getElementById('bulkMergePdfBtn');
+      if (acceptBtn) acceptBtn.disabled = !hasAcceptCandidate;
+      if (reprintBtn) reprintBtn.disabled = selectedCount === 0 || !hasReprintCandidate;
+      if (pdfBtn) pdfBtn.disabled = selectedCount === 0;
+    }
 
     function renderOrders(force) {
       var grid = document.getElementById('ordersGrid');
       if (!grid) return;
-      var orders = allOrders || [];
-
-      // Filter by tab
-      if (currentTab === 'printing') {
-        orders = orders.filter(function(o) {
-          return o.status === 'paid' || (o.payment_method === 'cash' && o.status !== 'accepted' && o.status !== 'rejected') || o.status === 'pending';
-        });
-      } else if (currentTab === 'completed') {
-        orders = orders.filter(function(o) { return o.status === 'accepted'; });
-      } else if (currentTab === 'failed') {
-        orders = orders.filter(function(o) { return o.status === 'rejected' || o.status === 'payment_failed'; });
-      } else {
-        // 'all' tab — hide rejected orders from main view so rejected orders vanish!
-        orders = orders.filter(function(o) { return o.status !== 'rejected'; });
-      }
+      var orders = getFilteredOrdersForCurrentTab();
 
       // Smart DOM Diffing: Check if order list or status actually changed
       var currentKey = currentTab + '::' + (pendingNewIds ? pendingNewIds.join(',') : '') + '::' + orders.map(function(o) {
-        return o.id + '_' + o.status + '_' + (o.is_printed || 0) + '_' + (o.price || 0) + '_' + (o.paid_at || o.created_at);
+        return o.id + '_' + o.status + '_' + (o.is_printed || 0) + '_' + (o.reprint_count || 0) + '_' + (o.price || 0) + '_' + (o.paid_at || o.created_at);
       }).join('|');
 
       if (!force && currentKey === lastOrdersRenderKey) {
-        // Zero changes: Do not touch grid.innerHTML. Eliminates all screen flickering!
+        updateBulkToolbar();
         return;
       }
       lastOrdersRenderKey = currentKey;
 
       if (orders.length === 0) {
+        lastVisibleBatchList = [];
+        updateBulkToolbar();
         var emptyMsg = currentTab === 'all' ? 'No orders yet' : 'No ' + currentTab + ' orders';
         grid.innerHTML =
           '<div class="empty-state">' +
@@ -1958,10 +2106,12 @@
 
       // Group orders by customer batch (ONE CUSTOMER = ONE QUEUE ORDER)
       var batchList = groupOrdersByBatch(orders);
+      lastVisibleBatchList = batchList;
 
       grid.innerHTML = batchList.map(function(batch) {
         var o = batch[0]; // primary order item
         var isMulti = batch.length > 1;
+        var isSelected = selectedBatchPrimaryIds.has(o.id);
         var date = new Date(o.paid_at || o.created_at);
         var timeStr = date.toLocaleTimeString();
         var dateStr = date.toLocaleDateString();
@@ -1979,6 +2129,7 @@
         var cardClass = 'order-card';
         if (isCash) cardClass += ' cash-highlight';
         if (isNew) cardClass += ' new-order';
+        if (isSelected) cardClass += ' selected-card';
 
         var initials = (o.customer_name || '?').charAt(0).toUpperCase();
 
@@ -2012,6 +2163,12 @@
             '<button class="oc-action-btn reject" onclick="rejectOrder(\'' + o.id + '\')"><i data-lucide="x" style="width:14px;height:14px;"></i> Reject</button>';
         } else if (o.status === 'accepted') {
           actionBtns +=
+            '<button class="oc-action-btn accept" style="background:#4f46e5;border-color:#4f46e5;" onclick="reprintBatch(\'' + o.id + '\')" title="Send all files in this order back to Auto-Print">' +
+              '🔄 Reprint' + (isMulti ? ' All (' + batch.length + ')' : '') +
+            '</button>' +
+            '<button class="oc-action-btn" style="background:#0284c7;border-color:#0284c7;color:#fff;" onclick="openMergedBatchPdf([\'' + o.id + '\'])" title="Merge &amp; Print in Browser">' +
+              '🖨️ Print PDF' +
+            '</button>' +
             '<button class="oc-action-btn" style="background:#25D366;border-color:#25D366;color:#fff;" onclick="sendWhatsAppToCustomer(\'' + escapeHtml(o.mobile_number || '') + '\', \'' + escapeHtml(o.customer_name || '') + '\', \'' + o.id + '\', \'' + totalPrice + '\')" title="Send WhatsApp">' + waSvg + 'WhatsApp</button>' +
             callBtn +
             '<button class="oc-action-btn reject" style="background:#f59e0b;border-color:#d97706;color:#fff;" onclick="reportMachineError(\'' + o.id + '\')">⚠️ Machine Error</button>' +
@@ -2019,6 +2176,7 @@
         } else if (o.status === 'printer_error') {
           actionBtns +=
             '<button class="oc-action-btn accept" style="background:#059669;border-color:#059669;" onclick="resumeOrder(\'' + o.id + '\')">▶️ Resume Order</button>' +
+            '<button class="oc-action-btn accept" style="background:#4f46e5;border-color:#4f46e5;" onclick="reprintBatch(\'' + o.id + '\')">🔄 Reprint</button>' +
             '<button class="oc-action-btn" style="background:#25D366;border-color:#25D366;color:#fff;" onclick="sendWhatsAppToCustomer(\'' + escapeHtml(o.mobile_number || '') + '\', \'' + escapeHtml(o.customer_name || '') + '\', \'' + o.id + '\', \'' + totalPrice + '\')" title="Send WhatsApp">' + waSvg + 'WhatsApp</button>' +
             callBtn +
             '<button class="oc-action-btn reject" onclick="rejectOrder(\'' + o.id + '\')"><i data-lucide="x" style="width:14px;height:14px;"></i> Reject</button>';
@@ -2180,14 +2338,26 @@
           }
         }
 
-        return '<div class="' + cardClass + '">' +
+        var printStatePill = '';
+        if (o.status === 'accepted') {
+          var waitingPrint = batch.some(function(item) { return item.is_printed !== 1; });
+          var maxRep = batch.reduce(function(m, item) { return Math.max(m, item.reprint_count || 0); }, 0);
+          if (waitingPrint) {
+            printStatePill = '<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#b45309;border:1px solid #fde68a;margin-left:4px;">⏳ Waiting Print' + (maxRep > 0 ? ' (Reprint ×' + maxRep + ')' : '') + '</span>';
+          } else if (maxRep > 0) {
+            printStatePill = '<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe;margin-left:4px;">🔁 Reprinted ×' + maxRep + '</span>';
+          }
+        }
+
+        return '<div class="' + cardClass + '" data-primary-id="' + o.id + '">' +
           cashCalloutBanner +
           notesCalloutBanner +
           '<div class="oc-header">' +
             '<div class="oc-customer">' +
+              '<input type="checkbox" class="oc-select-chk" ' + (isSelected ? 'checked ' : '') + 'onchange="toggleOrderSelect(\'' + o.id + '\', this.checked, this)" title="Select for bulk reprint / PDF">' +
               '<div class="oc-avatar">' + initials + '</div>' +
               '<div>' +
-                '<div class="oc-name">' + escapeHtml(o.customer_name) + notesIcon + mobileDisplay + batchTag + '</div>' +
+                '<div class="oc-name">' + escapeHtml(o.customer_name) + notesIcon + mobileDisplay + batchTag + printStatePill + '</div>' +
                 '<div class="oc-time">' + dateStr + ' · ' + timeStr + ' &nbsp;•&nbsp; <strong style="color:#475569;">' + tokenStr + '</strong></div>' +
               '</div>' +
             '</div>' +
@@ -2205,6 +2375,7 @@
         '</div>';
       }).join('');
 
+      updateBulkToolbar();
       // Re-init lucide icons for dynamically added elements
       lucide.createIcons();
     }
@@ -2382,6 +2553,141 @@
         .catch(function() { alert('Failed to report error'); });
     }
 
+    function reprintBatch(id) {
+      var targetOrder = allOrders ? allOrders.find(function(o) { return o.id === id; }) : null;
+      var cName = targetOrder ? targetOrder.customer_name : 'Customer';
+      fetch('/api/admin/orders/bulk-reprint', {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ orderIds: [id], printer: 'auto' })
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data.error) { alert(data.error); return; }
+          showToast('success', 'Reprint Queued', cName + ' (' + data.count + ' file' + (data.count > 1 ? 's' : '') + ') sent back to Auto-Print.');
+          fetchOrders(true);
+        })
+        .catch(function(err) { alert('Reprint failed: ' + err.message); });
+    }
+
+    function bulkAcceptSelected() {
+      var ids = getSelectedPrimaryIds();
+      if (ids.length === 0) return;
+      if (!confirm('Accept and queue ' + ids.length + ' selected order(s) for printing?')) return;
+      var printerSel = document.getElementById('bulkPrinterSelect');
+      var printer = printerSel ? printerSel.value : 'auto';
+      fetch('/api/admin/orders/bulk-accept', {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ orderIds: ids, paymentMethod: 'cash', printer: printer })
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data.error) { alert(data.error); return; }
+          showToast('success', 'Orders Accepted', data.acceptedCount + ' file(s) accepted and queued.');
+          clearBulkSelection();
+          fetchOrders(true);
+        })
+        .catch(function(err) { alert('Bulk accept failed: ' + err.message); });
+    }
+
+    function bulkReprintSelected() {
+      var ids = getSelectedPrimaryIds();
+      if (ids.length === 0) return;
+      var printerSel = document.getElementById('bulkPrinterSelect');
+      var printer = printerSel ? printerSel.value : 'auto';
+      var reprintBtn = document.getElementById('bulkReprintBtn');
+      if (reprintBtn) reprintBtn.disabled = true;
+
+      fetch('/api/admin/orders/bulk-reprint', {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ orderIds: ids, printer: printer })
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (reprintBtn) reprintBtn.disabled = false;
+          if (data.error) { alert(data.error); return; }
+          var msg = data.count + ' file(s) sent to Auto-Print queue.';
+          if (data.skippedMissing && data.skippedMissing.length > 0) {
+            msg += ' (' + data.skippedMissing.length + ' missing file(s) skipped)';
+          }
+          showToast('success', 'Bulk Reprint Queued', msg);
+          clearBulkSelection();
+          fetchOrders(true);
+        })
+        .catch(function(err) {
+          if (reprintBtn) reprintBtn.disabled = false;
+          alert('Bulk reprint failed: ' + err.message);
+        });
+    }
+
+    async function openMergedBatchPdf(ids) {
+      if (!ids || ids.length === 0) return;
+      var pdfBtn = document.getElementById('bulkMergePdfBtn');
+      if (pdfBtn) pdfBtn.disabled = true;
+      showToast('info', 'Preparing Combined PDF', 'Merging selected order(s) into 1 printable PDF...');
+
+      try {
+        var resp = await fetch('/api/admin/orders/merge-pdf', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: JSON.stringify({ orderIds: ids })
+        });
+        if (!resp.ok) {
+          var errData = {};
+          try { errData = await resp.json(); } catch (e) {}
+          throw new Error(errData.error || ('Server returned HTTP ' + resp.status));
+        }
+        var totalPages = resp.headers.get('X-Total-Pages') || '?';
+        var skipped = parseInt(resp.headers.get('X-Skipped-Count') || '0', 10) || 0;
+        var blob = await resp.blob();
+        if (currentPreviewBlobUrl) {
+          try { URL.revokeObjectURL(currentPreviewBlobUrl); } catch (e) {}
+        }
+        currentPreviewBlobUrl = URL.createObjectURL(blob);
+
+        var modal = document.getElementById('adminPreviewModal');
+        var content = document.getElementById('adminPreviewContent');
+        var title = document.getElementById('adminPreviewTitle');
+        var dlLink = document.getElementById('adminPreviewDownload');
+        var printBtn = document.getElementById('adminPreviewPrintBtn');
+        if (title) {
+          title.textContent = 'Combined Print PDF — ' + totalPages + ' page(s)' + (skipped > 0 ? ' (' + skipped + ' skipped)' : '');
+        }
+        if (dlLink) {
+          dlLink.href = currentPreviewBlobUrl;
+          dlLink.download = 'KadamXerox_Batch_Reprint.pdf';
+        }
+        if (printBtn) printBtn.style.display = 'inline-block';
+        if (content) {
+          content.innerHTML = '<iframe id="adminPreviewPdfFrame" src="' + currentPreviewBlobUrl + '" style="width:840px;max-width:90vw;height:78vh;border:none;border-radius:8px;background:#fff;" title="Combined Batch PDF"></iframe>';
+        }
+        if (modal) {
+          modal.style.display = 'flex';
+          document.body.style.overflow = 'hidden';
+        }
+      } catch (err) {
+        alert('Combined PDF failed: ' + err.message);
+      } finally {
+        if (pdfBtn) pdfBtn.disabled = (selectedBatchPrimaryIds.size === 0);
+      }
+    }
+
+    function printAdminPreviewFrame() {
+      var frame = document.getElementById('adminPreviewPdfFrame');
+      if (frame && frame.contentWindow) {
+        try {
+          frame.contentWindow.focus();
+          frame.contentWindow.print();
+          return;
+        } catch (e) {}
+      }
+      if (currentPreviewBlobUrl) {
+        window.open(currentPreviewBlobUrl, '_blank');
+      }
+    }
+
     function resumeOrder(id) {
       if (!confirm('Resume order status back to active?')) return;
       fetch('/api/admin/orders/' + id + '/resume', {
@@ -2506,6 +2812,11 @@
               '<span id="adminPreviewTitle" style="font-size:0.88em;font-weight:600;color:#e2e8f0;max-width:500px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>',
             '</div>',
             '<div style="display:flex;align-items:center;gap:8px;">',
+              '<button id="adminPreviewPrintBtn" onclick="printAdminPreviewFrame()" style="',
+                'display:none;background:#059669;border:1px solid #047857;',
+                'color:#fff;border-radius:8px;padding:6px 12px;',
+                'font-size:0.78em;font-weight:700;cursor:pointer;font-family:inherit',
+              '">🖨️ Print PDF</button>',
               '<a id="adminPreviewDownload" href="#" download style="',
                 'background:rgba(37,99,235,0.15);border:1px solid rgba(37,99,235,0.35);',
                 'color:#60a5fa;border-radius:8px;padding:6px 12px;',
@@ -2554,10 +2865,13 @@
       dlLink.href = url;
       dlLink.download = displayName;
 
+      var printBtn = document.getElementById('adminPreviewPrintBtn');
+      if (printBtn) printBtn.style.display = (fExt === 'pdf') ? 'inline-block' : 'none';
+
       if (['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'].indexOf(fExt) !== -1) {
         content.innerHTML = '<img src="' + url + '" alt="' + escapeHtml(displayName) + '" style="max-width:100%;max-height:80vh;object-fit:contain;border-radius:8px;display:block;" />';
       } else if (fExt === 'pdf') {
-        content.innerHTML = '<iframe src="' + url + '" style="width:840px;max-width:90vw;height:78vh;border:none;border-radius:8px;background:#fff;" title="' + escapeHtml(displayName) + '"></iframe>';
+        content.innerHTML = '<iframe id="adminPreviewPdfFrame" src="' + url + '" style="width:840px;max-width:90vw;height:78vh;border:none;border-radius:8px;background:#fff;" title="' + escapeHtml(displayName) + '"></iframe>';
       } else {
         content.innerHTML = [
           '<div style="text-align:center;padding:40px;color:#94a3b8;">',
@@ -2579,8 +2893,14 @@
     function closeAdminPreview() {
       var modal = document.getElementById('adminPreviewModal');
       var content = document.getElementById('adminPreviewContent');
+      var printBtn = document.getElementById('adminPreviewPrintBtn');
       if (modal) modal.style.display = 'none';
       if (content) content.innerHTML = ''; // release iframe/image resources
+      if (printBtn) printBtn.style.display = 'none';
+      if (currentPreviewBlobUrl) {
+        try { URL.revokeObjectURL(currentPreviewBlobUrl); } catch (e) {}
+        currentPreviewBlobUrl = null;
+      }
       document.body.style.overflow = '';
     }
 

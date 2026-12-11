@@ -182,7 +182,7 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
           backSrc = bJpg;
         }
         let combinedImgPath = frontSrc;
-        if (item.runIdCombine) {
+        if (item.runIdCombine && process.platform === 'win32') {
           const combinePs = path.join(__dirname, 'combine-idcopy.ps1');
           combinedImgPath = frontSrc + '.combined_id.png';
           tempFilesToClean.push(combinedImgPath);
@@ -196,8 +196,26 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
             console.error('[COMBINER] combine-idcopy error:', e.message);
             combinedImgPath = frontSrc;
           }
+          pagesAdded = await addImagePage(mergedDoc, combinedImgPath, item.orientation || 'portrait');
+        } else {
+          // Cross-platform pure pdf-lib ID copy layout (A4 portrait with centered 110x69mm front + back slots)
+          const pageW = 595.28, pageH = 841.89;
+          const idPage = mergedDoc.addPage([pageW, pageH]);
+          const boxW = pageW * 0.5238, boxH = pageH * 0.2323;
+          const boxX = (pageW - boxW) / 2;
+          const drawSlot = async (imgPath, topFrac) => {
+            if (!imgPath || !fs.existsSync(imgPath)) return;
+            const img = await embedAnyImage(mergedDoc, imgPath);
+            const sc = Math.min(boxW / img.width, boxH / img.height);
+            const dw = img.width * sc, dh = img.height * sc;
+            const dx = boxX + (boxW - dw) / 2;
+            const dy = pageH - (pageH * topFrac) - boxH + (boxH - dh) / 2;
+            idPage.drawImage(img, { x: dx, y: dy, width: dw, height: dh });
+          };
+          await drawSlot(frontSrc, 0.0673);
+          if (backSrc) await drawSlot(backSrc, 0.3838);
+          pagesAdded = 1;
         }
-        pagesAdded = await addImagePage(mergedDoc, combinedImgPath, item.orientation || 'portrait');
       } else if (ext === '.pdf') {
         try {
           pagesAdded = await addPdfPages(mergedDoc, item.filePath, item.pageRange || 'all');
