@@ -45,6 +45,10 @@
       window.onunhandledrejection = function (event) {
         sendLog('UNHANDLED-REJECTION', [event.reason]);
       };
+      // Guard early clicks while page script finishes streaming on slow mobile 4G
+      window.startIdCopy = window.startIdCopy || function () {
+        window._pendingStartIdCopy = true;
+      };
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3056,6 +3060,31 @@
       }
     }
 
+    // Lock selected mobile files (<= 25MB) into RAM immediately so Android WhatsApp/Drive URIs never expire mid-order
+    async function snapshotFileToMemory(f) {
+      if (!f) return { ok: false, error: 'Empty file reference' };
+      var fname = f.name || 'document';
+      if (typeof f.size === 'number' && f.size === 0) {
+        return { ok: false, file: f, error: '"' + fname + '" 0 bytes (empty) hai. WhatsApp/Drive se file poori download hone dein aur dubara select karein.' };
+      }
+      if (typeof f.arrayBuffer === 'function' && (!f.size || f.size <= 25 * 1024 * 1024)) {
+        try {
+          var buf = await f.arrayBuffer();
+          if (!buf || buf.byteLength === 0) {
+            return { ok: false, file: f, error: '"' + fname + '" khali (0 bytes) read hui. Kripya file dubara select karein.' };
+          }
+          var memFile = new File([buf], fname, {
+            type: f.type || 'application/octet-stream',
+            lastModified: f.lastModified || Date.now()
+          });
+          return { ok: true, file: memFile };
+        } catch (readErr) {
+          return { ok: false, file: f, error: '"' + fname + '" phone storage se read nahi ho pa rahi (' + (readErr && readErr.message ? readErr.message : 'permission denied') + '). Kripya file dubara select karein.' };
+        }
+      }
+      return { ok: true, file: f };
+    }
+
     async function onFilesSelected(files, append) {
       if (!files || files.length === 0) return;
       if (!append) {
@@ -3068,10 +3097,23 @@
       selectedEditFilter = (selectedPrintType === 'color') ? 'original' : 'magic';
 
       var rawArr = [];
-      for (var i = 0; i < files.length; i++) rawArr.push(files[i]);
+      var unreadableErrors = [];
+      for (var i = 0; i < files.length; i++) {
+        var snap = await snapshotFileToMemory(files[i]);
+        if (snap.ok && snap.file) {
+          rawArr.push(snap.file);
+        } else if (snap.error) {
+          unreadableErrors.push(snap.error);
+          console.warn('[FileSelect] Unreadable file skipped:', files[i] && files[i].name, 'size=' + (files[i] && files[i].size), snap.error);
+        }
+      }
       if (document.getElementById('fileInput')) document.getElementById('fileInput').value = '';
       if (document.getElementById('addMoreInput')) document.getElementById('addMoreInput').value = '';
       if (document.getElementById('cameraInput')) document.getElementById('cameraInput').value = '';
+      if (unreadableErrors.length > 0) {
+        alert(unreadableErrors.join('\n'));
+        if (rawArr.length === 0) return;
+      }
 
       // Auto-convert iPhone/Samsung .heic / .heif photos cleanly to universal JPEG before preview & print
       var heicCount = rawArr.filter(isHeicClientFile).length;
@@ -4464,76 +4506,217 @@
       });
     }
 
+    // Inspect FormData blobs to detect 0-byte or revoked mobile file handles before/during upload
+    async function verifyFormDataReadable(formData) {
+      var totalBytes = 0;
+      var fileSummary = [];
+      if (!formData || typeof formData.entries !== 'function') {
+        return { ok: true, totalBytes: 0, fileSummary: '' };
+      }
+      var entries = Array.from(formData.entries());
+      for (var ei = 0; ei < entries.length; ei++) {
+        var val = entries[ei][1];
+        if (val && typeof Blob !== 'undefined' && val instanceof Blob) {
+          var bName = val.name || entries[ei][0] || 'file';
+          var bSize = Number(val.size) || 0;
+          totalBytes += bSize;
+          fileSummary.push(bName + ':' + Math.round(bSize / 1024) + 'KB');
+          if (bSize <= 0) {
+            return { ok: false, badFile: bName, reason: '0_byte', totalBytes: totalBytes, fileSummary: fileSummary.join(',') };
+          }
+          if (typeof val.slice === 'function' && typeof val.slice(0, 1).arrayBuffer === 'function') {
+            try {
+              var probeBuf = await val.slice(0, Math.min(16, bSize)).arrayBuffer();
+              if (!probeBuf || probeBuf.byteLength === 0) {
+                return { ok: false, badFile: bName, reason: 'empty_read', totalBytes: totalBytes, fileSummary: fileSummary.join(',') };
+              }
+            } catch (readErr) {
+              return { ok: false, badFile: bName, reason: (readErr && readErr.message) || 'unreadable', totalBytes: totalBytes, fileSummary: fileSummary.join(',') };
+            }
+          }
+        }
+      }
+      return { ok: true, totalBytes: totalBytes, fileSummary: fileSummary.join(',') };
+    }
+
+    // Fallback XHR uploader bypasses fetch() HTTP/3 QUIC stream stalls on mobile carriers
+    function xhrUploadFormData(url, formData, timeoutMs) {
+      return new Promise(function (resolve, reject) {
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        xhr.timeout = timeoutMs || 180000;
+        xhr.onload = function () {
+          var data = null;
+          try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+          if (xhr.status >= 200 && xhr.status < 300) {
+            if (!data || data.error) return reject(new Error((data && data.error) || 'Upload returned an invalid response'));
+            resolve(data);
+          } else {
+            var e = new Error((data && data.error) ? data.error : ('Server returned HTTP ' + xhr.status));
+            e.httpStatus = xhr.status;
+            reject(e);
+          }
+        };
+        xhr.onerror = function () { reject(new Error('XHR network connection reset')); };
+        xhr.ontimeout = function () {
+          var e = new Error('Upload timed out');
+          e.name = 'AbortError';
+          reject(e);
+        };
+        xhr.send(formData);
+      });
+    }
+
+    async function probeServerReachable() {
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 3500) : null;
+      try {
+        var res = await fetch('/api/client-config?ping=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+        if (tid) clearTimeout(tid);
+        return res.status > 0;
+      } catch (e) {
+        if (tid) clearTimeout(tid);
+        return false;
+      }
+    }
+
+    function getNetDiagInfo() {
+      var online = (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') ? navigator.onLine : true;
+      var conn = (typeof navigator !== 'undefined' && navigator.connection) ? navigator.connection : null;
+      var connStr = conn ? ((conn.effectiveType || '?') + (conn.downlink ? ('/' + conn.downlink + 'Mbps') : '')) : 'unknown';
+      return { online: online, connStr: connStr };
+    }
+
+    async function buildDiagnosedUploadError(lastErr, formData, totalBytes) {
+      var rawMsg = (lastErr && lastErr.message) || '';
+      var lower = rawMsg.toLowerCase();
+      var netInfo = getNetDiagInfo();
+      var totalKB = Math.max(1, Math.round((totalBytes || 0) / 1024));
+
+      // Preserve explicit server/validation/file-read errors as-is
+      if (lastErr && lastErr.isDiagnosed) return lastErr;
+      if (lastErr && lastErr.httpStatus && lastErr.httpStatus >= 400 && lastErr.httpStatus < 500) {
+        lastErr.isDiagnosed = true;
+        return lastErr;
+      }
+      if (lastErr && lastErr.name === 'AbortError') {
+        var tErr = new Error('Upload timeout (3 min) — ' + totalKB + ' KB file bhejne ke liye internet speed (' + netInfo.connStr + ') bahut slow hai. Kripya dobara try karein.');
+        tErr.isDiagnosed = true;
+        return tErr;
+      }
+
+      var readChk = await verifyFormDataReadable(formData);
+      if (!readChk.ok) {
+        var fErr = new Error('File "' + readChk.badFile + '" device se read nahi ho pa rahi (' + readChk.reason + '). Kripya WhatsApp/Gallery se file dubara select karein.');
+        fErr.isDiagnosed = true;
+        return fErr;
+      }
+
+      var isTransportErr = lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network error') || lower.includes('load failed') || lower.includes('failed to load') || lower.includes('xhr network');
+      if (!isTransportErr && rawMsg) {
+        var sErr = new Error('Upload error: ' + rawMsg);
+        sErr.isDiagnosed = true;
+        return sErr;
+      }
+
+      if (!netInfo.online) {
+        var offErr = new Error('Phone offline hai (Mobile Data / Wi-Fi band hai). Internet ON karke dubara try karein.');
+        offErr.isDiagnosed = true;
+        return offErr;
+      }
+
+      var serverReachable = await probeServerReachable();
+      if (serverReachable) {
+        var dropErr = new Error('Server reachable hai, par ' + totalKB + ' KB file upload beech me disconnect/reset ho gaya (' + (rawMsg || 'connection reset') + ' | ' + netInfo.connStr + '). Kripya 1-1 file select karein ya page refresh karke try karein.');
+        dropErr.isDiagnosed = true;
+        return dropErr;
+      }
+      var netErr = new Error('Internet signal disconnect ho gaya (Server unreachable | ' + netInfo.connStr + '). Signal check karke dubara try karein.');
+      netErr.isDiagnosed = true;
+      return netErr;
+    }
+
     async function postOrderUpload(formData, onRetryStatus) {
       window._isOrderUploading = true;
       await acquireScreenWakeLock();
       try {
+        var preCheck = await verifyFormDataReadable(formData);
+        if (!preCheck.ok) {
+          console.warn('[Upload] Pre-check unreadable file:', preCheck.badFile, preCheck.reason, preCheck.fileSummary);
+          var preErr = new Error('File "' + preCheck.badFile + '" device se read nahi ho pa rahi (' + preCheck.reason + '). Kripya file dubara select karein.');
+          preErr.isDiagnosed = true;
+          throw preErr;
+        }
+
         var maxRetries = 5;
         var retryDelays = [1500, 2000, 2500, 3000, 3500];
         var lastErr = null;
 
         for (var attempt = 1; attempt <= maxRetries; attempt++) {
-          var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-          var timeoutId = null;
-          if (controller) {
-            // 180-second timeout (3 minutes) to support large files on weak 4G
-            timeoutId = setTimeout(function () {
-              controller.abort();
-            }, 180000);
-          }
+          var useXhr = (attempt >= 3);
+          var t0 = Date.now();
+          var controller = (!useXhr && typeof AbortController !== 'undefined') ? new AbortController() : null;
+          var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 180000) : null;
 
           try {
             if (attempt > 1 && onRetryStatus) {
               onRetryStatus(attempt, maxRetries);
             }
-            var opts = { method: 'POST', body: formData };
-            if (controller) opts.signal = controller.signal;
-            var r = await fetch('/api/upload', opts);
-            if (timeoutId) clearTimeout(timeoutId);
+            var data;
+            if (useXhr) {
+              data = await xhrUploadFormData('/api/upload', formData, 180000);
+            } else {
+              var opts = { method: 'POST', body: formData };
+              if (controller) opts.signal = controller.signal;
+              var r = await fetch('/api/upload', opts);
+              if (timeoutId) clearTimeout(timeoutId);
 
-            var data = null;
-            try { data = await r.json(); } catch (e) { }
+              data = null;
+              try { data = await r.json(); } catch (e) { }
 
-            if (!r.ok) {
-              var serverErrMsg = (data && data.error) ? data.error : ('Server returned HTTP ' + r.status);
-              // Client validation errors (4xx) should not retry
-              if (r.status >= 400 && r.status < 500) {
-                throw new Error(serverErrMsg);
+              if (!r.ok) {
+                var serverErrMsg = (data && data.error) ? data.error : ('Server returned HTTP ' + r.status);
+                var httpErr = new Error(serverErrMsg);
+                httpErr.httpStatus = r.status;
+                throw httpErr;
               }
-              throw new Error(serverErrMsg);
-            }
-            if (!data || data.error) {
-              throw new Error((data && data.error) || 'Upload returned an invalid response');
+              if (!data || data.error) {
+                throw new Error((data && data.error) || 'Upload returned an invalid response');
+              }
             }
             return data;
           } catch (err) {
             if (timeoutId) clearTimeout(timeoutId);
             lastErr = err;
             var msg = (err && err.message) || '';
-            // Don't retry validation errors
-            if (msg.includes('Missing required') || msg.includes('limit') || msg.includes('not supported') || msg.includes('No files')) {
+            var dtMs = Date.now() - t0;
+            var netInfo = getNetDiagInfo();
+            // Do not retry 4xx validation errors or pre-diagnosed file errors
+            if ((err && err.httpStatus && err.httpStatus >= 400 && err.httpStatus < 500) ||
+                msg.includes('Missing required') || msg.includes('limit') || msg.includes('not supported') || msg.includes('No files') || msg.includes('not a valid printable PDF')) {
+              err.isDiagnosed = true;
               throw err;
             }
-            // Retry on network drops / socket errors / timeouts
             if (attempt < maxRetries) {
               var delayMs = retryDelays[attempt - 1] || 2500;
-              console.warn('[Upload] Attempt ' + attempt + ' failed: ' + msg + '. Retrying in ' + (delayMs / 1000) + 's...');
+              var rChk = await verifyFormDataReadable(formData);
+              if (!rChk.ok) {
+                console.warn('[Upload] File became unreadable mid-retry:', rChk.badFile, rChk.reason, 'dt=' + dtMs + 'ms');
+                var midErr = new Error('File "' + rChk.badFile + '" device se read nahi ho pa rahi (' + rChk.reason + '). Kripya file dubara select karein.');
+                midErr.isDiagnosed = true;
+                throw midErr;
+              }
+              var probeOk = await probeServerReachable();
+              console.warn('[Upload] Attempt ' + attempt + ' (' + (useXhr ? 'XHR' : 'fetch') + ') failed: ' + msg + ' | dt=' + dtMs + 'ms | size=' + Math.round(preCheck.totalBytes / 1024) + 'KB | files=' + preCheck.fileSummary + ' | online=' + netInfo.online + ' | conn=' + netInfo.connStr + ' | probe=' + probeOk + '. Retrying in ' + (delayMs / 1000) + 's...');
               if (onRetryStatus) {
-                onRetryStatus(attempt + 1, maxRetries);
+                onRetryStatus(attempt + 1, maxRetries, probeOk ? 'Uploading via backup channel' : 'Network weak');
               }
               await new Promise(function (res) { setTimeout(res, delayMs); });
             }
           }
         }
 
-        if (lastErr && lastErr.name === 'AbortError') {
-          throw new Error('Upload timed out after 3 minutes. Your connection might be slow. Please try again.');
-        }
-        var friendlyMsg = (lastErr && lastErr.message) || '';
-        if (friendlyMsg.toLowerCase().includes('failed to fetch') || friendlyMsg.toLowerCase().includes('networkerror') || friendlyMsg.toLowerCase().includes('network error') || friendlyMsg.toLowerCase().includes('load failed') || friendlyMsg.toLowerCase().includes('failed to load')) {
-          throw new Error('Mobile network weak ya disconnect ho gaya. Kripya check karein aur dobara try karein.');
-        }
-        throw lastErr || new Error('Mobile network weak ya disconnect ho gaya. Kripya dobara try karein.');
+        throw await buildDiagnosedUploadError(lastErr, formData, preCheck.totalBytes);
       } finally {
         window._isOrderUploading = false;
         releaseScreenWakeLock();
@@ -4568,19 +4751,19 @@
       var data;
       try {
         var formData = await buildOrderFormData('razorpay', name);
-        data = await postOrderUpload(formData, function(attempt, max) {
+        data = await postOrderUpload(formData, function(attempt, max, reasonHint) {
           if (btn) btn.innerHTML = '<span class="rpc-spinner"></span> 📶 Reconnecting (' + attempt + '/' + max + ')...';
           var pErr = document.getElementById('paymentError');
           if (pErr) {
-            pErr.innerHTML = '<span style="color:#d97706;font-weight:600;">📶 Mobile network weak hai. Reconnecting (' + attempt + '/' + max + ')... Screen band na karein.</span>';
+            pErr.innerHTML = '<span style="color:#d97706;font-weight:600;">📶 ' + (reasonHint || 'Reconnecting') + ' (' + attempt + '/' + max + ')... Screen band na karein.</span>';
           }
         });
       } catch (err) {
         window._isOrderUploading = false;
         var pErr = document.getElementById('paymentError');
         if (pErr) {
-          var rawMsg = err.message || '';
-          pErr.textContent = rawMsg.includes('Mobile network') ? rawMsg : ('Upload failed: ' + (rawMsg || 'Network error. Try again.'));
+          var rawMsg = (err && err.message) || '';
+          pErr.textContent = (err && err.isDiagnosed) ? rawMsg : ('Upload failed: ' + (rawMsg || 'Unknown error. Try again.'));
         }
         if (btn) {
           btn.disabled = false;
@@ -4689,15 +4872,15 @@
       var data;
       try {
         var formData = await buildOrderFormData('cashfree', name);
-        data = await postOrderUpload(formData, function(attempt, max) {
+        data = await postOrderUpload(formData, function(attempt, max, reasonHint) {
           if (btn) btn.innerHTML = '<span class="rpc-spinner"></span> 📶 Reconnecting (' + attempt + '/' + max + ')...';
           if (errEl) {
-            errEl.innerHTML = '<span style="color:#d97706;font-weight:600;">📶 Mobile network weak hai. Reconnecting (' + attempt + '/' + max + ')... Screen band na karein.</span>';
+            errEl.innerHTML = '<span style="color:#d97706;font-weight:600;">📶 ' + (reasonHint || 'Reconnecting') + ' (' + attempt + '/' + max + ')... Screen band na karein.</span>';
           }
         });
       } catch (err) {
-        var rawMsg = err.message || '';
-        var finalMsg = rawMsg.includes('Mobile network') ? rawMsg : ('Upload failed: ' + (rawMsg || 'Network error. Try again.'));
+        var rawMsg = (err && err.message) || '';
+        var finalMsg = (err && err.isDiagnosed) ? rawMsg : ('Upload failed: ' + (rawMsg || 'Unknown error. Try again.'));
         if (errEl) errEl.textContent = finalMsg;
         if (btn) {
           btn.disabled = false;
@@ -4815,15 +4998,15 @@
       var data;
       try {
         var formData = await buildOrderFormData('cash', name);
-        data = await postOrderUpload(formData, function(attempt, max) {
+        data = await postOrderUpload(formData, function(attempt, max, reasonHint) {
           if (btn) btn.innerHTML = '<span class="rpc-spinner"></span> 📶 Reconnecting (' + attempt + '/' + max + ')...';
           if (errEl) {
-            errEl.innerHTML = '<span style="color:#d97706;font-weight:600;">📶 Mobile network weak hai. Reconnecting (' + attempt + '/' + max + ')... Screen band na karein.</span>';
+            errEl.innerHTML = '<span style="color:#d97706;font-weight:600;">📶 ' + (reasonHint || 'Reconnecting') + ' (' + attempt + '/' + max + ')... Screen band na karein.</span>';
           }
         });
       } catch (err) {
-        var rawMsg = err.message || '';
-        var finalMsg = rawMsg.includes('Mobile network') ? rawMsg : ('Upload failed: ' + (rawMsg || 'Network error. Try again.'));
+        var rawMsg = (err && err.message) || '';
+        var finalMsg = (err && err.isDiagnosed) ? rawMsg : ('Upload failed: ' + (rawMsg || 'Unknown error. Try again.'));
         if (errEl) errEl.textContent = finalMsg;
         if (btn) { btn.disabled = false; btn.innerHTML = '✅ Yes, I Paid'; }
         return;
@@ -4846,10 +5029,16 @@
     var selectedIdcFilter = 'magic';
 
     function startIdCopy() {
+      window._pendingStartIdCopy = false;
       idcMode = 'idcopy';
       idcClear();
       setIdModeDisplay();
       idcGoToStep(1);
+    }
+    window.startIdCopy = startIdCopy;
+    if (window._pendingStartIdCopy) {
+      window._pendingStartIdCopy = false;
+      setTimeout(function () { if (window.currentFlowStep === 1) startIdCopy(); }, 0);
     }
 
     function exitIdCopy() {
@@ -5756,24 +5945,32 @@
           var retryDelays = [1500, 2000, 2500, 3000, 3500];
           acquireScreenWakeLock();
           (async function attemptIdc(attempt) {
-            var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            var useXhr = (attempt >= 3);
+            var t0 = Date.now();
+            var controller = (!useXhr && typeof AbortController !== 'undefined') ? new AbortController() : null;
             var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 180000) : null;
             try {
               if (attempt > 1 && onRetryStatus) {
                 onRetryStatus(attempt, maxRetries);
               }
-              var opts = { method: 'POST', body: fd };
-              if (controller) opts.signal = controller.signal;
-              var r = await fetch('/api/upload-id-copy', opts);
-              if (timeoutId) clearTimeout(timeoutId);
-              var data = null;
-              try { data = await r.json(); } catch (e) { }
-              if (!r.ok) {
-                var sErr = (data && data.error) ? data.error : ('Upload failed with status ' + r.status);
-                if (r.status >= 400 && r.status < 500) throw new Error(sErr);
-                throw new Error(sErr);
+              var data;
+              if (useXhr) {
+                data = await xhrUploadFormData('/api/upload-id-copy', fd, 180000);
+              } else {
+                var opts = { method: 'POST', body: fd };
+                if (controller) opts.signal = controller.signal;
+                var r = await fetch('/api/upload-id-copy', opts);
+                if (timeoutId) clearTimeout(timeoutId);
+                data = null;
+                try { data = await r.json(); } catch (e) { }
+                if (!r.ok) {
+                  var sErr = (data && data.error) ? data.error : ('Upload failed with status ' + r.status);
+                  var httpErr = new Error(sErr);
+                  httpErr.httpStatus = r.status;
+                  throw httpErr;
+                }
+                if (!data || data.error) throw new Error((data && data.error) || 'Upload returned invalid response');
               }
-              if (!data || data.error) throw new Error((data && data.error) || 'Upload returned invalid response');
               releaseScreenWakeLock();
               currentOrderIds = [data.orderId];
               try { sessionStorage.setItem('last_order_ids', JSON.stringify(currentOrderIds)); } catch (e) { }
@@ -5783,20 +5980,22 @@
             } catch (err) {
               if (timeoutId) clearTimeout(timeoutId);
               var errMsg = (err && err.message) || '';
-              if (attempt < maxRetries && !errMsg.includes('Missing required')) {
+              var dtMs = Date.now() - t0;
+              var isClientErr = (err && err.httpStatus && err.httpStatus >= 400 && err.httpStatus < 500) || errMsg.includes('Missing required');
+              if (!isClientErr && attempt < maxRetries) {
                 var delayMs = retryDelays[attempt - 1] || 2500;
-                console.warn('[ID Copy Upload] Attempt ' + attempt + ' failed: ' + errMsg + '. Retrying in ' + (delayMs / 1000) + 's...');
+                var probeOk = await probeServerReachable();
+                var netInfo = getNetDiagInfo();
+                console.warn('[ID Copy Upload] Attempt ' + attempt + ' (' + (useXhr ? 'XHR' : 'fetch') + ') failed: ' + errMsg + ' | dt=' + dtMs + 'ms | online=' + netInfo.online + ' | conn=' + netInfo.connStr + ' | probe=' + probeOk + '. Retrying in ' + (delayMs / 1000) + 's...');
                 if (onRetryStatus) {
                   onRetryStatus(attempt + 1, maxRetries);
                 }
                 setTimeout(function () { attemptIdc(attempt + 1); }, delayMs);
               } else {
                 releaseScreenWakeLock();
-                if (errMsg.toLowerCase().includes('failed to fetch') || errMsg.toLowerCase().includes('networkerror') || errMsg.toLowerCase().includes('network error') || errMsg.toLowerCase().includes('load failed')) {
-                  reject(new Error('Mobile network weak ya disconnect ho gaya. Kripya check karein aur dobara try karein.'));
-                } else {
-                  reject(err);
-                }
+                var chk = await verifyFormDataReadable(fd);
+                var diagErr = await buildDiagnosedUploadError(err, fd, chk.totalBytes);
+                reject(diagErr);
               }
             }
           })(1);
