@@ -815,8 +815,8 @@ app.use((req, res, next) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
-  } else if (p.endsWith('.css') || p.endsWith('.js') || p.endsWith('.png') || p.endsWith('.jpg') || p.endsWith('.ico') || p.endsWith('.svg')) {
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+  } else if (p.startsWith('/uploads/') || p.endsWith('.css') || p.endsWith('.js') || p.endsWith('.png') || p.endsWith('.jpg') || p.endsWith('.jpeg') || p.endsWith('.webp') || p.endsWith('.pdf') || p.endsWith('.ico') || p.endsWith('.svg')) {
+    res.setHeader('Cache-Control', p.startsWith('/uploads/') ? 'public, max-age=86400, immutable' : 'public, max-age=86400');
   }
   next();
 });

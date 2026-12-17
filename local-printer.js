@@ -229,18 +229,126 @@ function fetchJson(url) {
 var activeDownloads = new Map();
 var failedOrderAttempts = new Map();
 
-function downloadFile(url, dest) {
-  try {
-    if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
-      return Promise.resolve(dest);
+function headFileMeta(url) {
+  return new Promise(function(resolve) {
+    try {
+      var mod = url.startsWith('https') ? https : http;
+      var parsed = new URL(url);
+      var req = mod.request({
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || undefined,
+        path: parsed.pathname + parsed.search,
+        method: 'HEAD',
+        timeout: 6000
+      }, function(res) {
+        res.resume();
+        var len = parseInt(res.headers['content-length'], 10);
+        var ranges = String(res.headers['accept-ranges'] || '').toLowerCase();
+        resolve({ statusCode: res.statusCode, length: isNaN(len) ? 0 : len, acceptRanges: ranges === 'bytes' });
+      });
+      req.on('timeout', function() { req.destroy(); resolve(null); });
+      req.on('error', function() { resolve(null); });
+      req.end();
+    } catch (e) {
+      resolve(null);
     }
-  } catch (e) {}
+  });
+}
 
-  if (activeDownloads.has(dest)) {
-    return activeDownloads.get(dest);
+function downloadRangeChunk(url, start, end, fd) {
+  return new Promise(function(resolve, reject) {
+    var mod = url.startsWith('https') ? https : http;
+    var parsed = new URL(url);
+    var settled = false;
+    var req = mod.request({
+      protocol: parsed.protocol,
+      hostname: parsed.hostname,
+      port: parsed.port || undefined,
+      path: parsed.pathname + parsed.search,
+      method: 'GET',
+      headers: { Range: 'bytes=' + start + '-' + end },
+      timeout: 45000
+    }, function(res) {
+      if (res.statusCode !== 206) {
+        res.resume();
+        return reject(new Error('Expected 206 Partial Content, got ' + res.statusCode));
+      }
+      var writeOffset = start;
+      var expectedBytes = (end - start) + 1;
+      var receivedBytes = 0;
+      res.on('data', function(chunk) {
+        try {
+          fs.writeSync(fd, chunk, 0, chunk.length, writeOffset);
+          writeOffset += chunk.length;
+          receivedBytes += chunk.length;
+        } catch (wErr) {
+          if (!settled) { settled = true; reject(wErr); }
+          res.destroy();
+        }
+      });
+      res.on('end', function() {
+        if (settled) return;
+        if (!res.complete || receivedBytes !== expectedBytes) {
+          settled = true;
+          return reject(new Error('Chunk mismatch (' + receivedBytes + '/' + expectedBytes + ')'));
+        }
+        settled = true;
+        resolve(receivedBytes);
+      });
+      res.on('error', function(err) {
+        if (!settled) { settled = true; reject(err); }
+      });
+    });
+    req.on('timeout', function() {
+      req.destroy(new Error('Chunk timeout'));
+    });
+    req.on('error', function(err) {
+      if (!settled) { settled = true; reject(err); }
+    });
+    req.end();
+  });
+}
+
+async function downloadFileParallel4(url, dest, totalLen) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  var partPath = dest + '.part4_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  var fd = fs.openSync(partPath, 'w+');
+  var closed = false;
+  try {
+    var chunkCount = 4;
+    var chunkSize = Math.ceil(totalLen / chunkCount);
+    var jobs = [];
+    for (var i = 0; i < chunkCount; i++) {
+      var s = i * chunkSize;
+      var e = Math.min(totalLen - 1, (i + 1) * chunkSize - 1);
+      if (s <= e) jobs.push(downloadRangeChunk(url, s, e, fd));
+    }
+    var counts = await Promise.all(jobs);
+    var gotTotal = counts.reduce(function(acc, n) { return acc + n; }, 0);
+    if (gotTotal !== totalLen) {
+      throw new Error('Parallel size mismatch (' + gotTotal + '/' + totalLen + ')');
+    }
+    fs.closeSync(fd);
+    closed = true;
+    try { fs.renameSync(partPath, dest); }
+    catch (rnErr) {
+      if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
+        if (fs.existsSync(partPath)) try { fs.unlinkSync(partPath); } catch(e){}
+      } else {
+        throw rnErr;
+      }
+    }
+    return dest;
+  } catch (err) {
+    if (!closed) { try { fs.closeSync(fd); } catch (e) {} }
+    if (fs.existsSync(partPath)) { try { fs.unlinkSync(partPath); } catch (e) {} }
+    throw err;
   }
+}
 
-  var p = new Promise(function(resolve, reject) {
+function downloadFileSingle(url, dest) {
+  return new Promise(function(resolve, reject) {
     try {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
     } catch(e){}
@@ -309,7 +417,43 @@ function downloadFile(url, dest) {
     });
     req.on('error', fail);
     file.on('error', fail);
-  }).finally(function() {
+  });
+}
+
+function downloadFile(url, dest) {
+  try {
+    if (fs.existsSync(dest) && fs.statSync(dest).size > 0) {
+      return Promise.resolve(dest);
+    }
+  } catch (e) {}
+
+  if (activeDownloads.has(dest)) {
+    return activeDownloads.get(dest);
+  }
+
+  var p = (async function() {
+    var t0 = Date.now();
+    var meta = await headFileMeta(url);
+    if (meta && meta.statusCode === 200 && meta.acceptRanges && meta.length >= 512 * 1024) {
+      try {
+        await downloadFileParallel4(url, dest, meta.length);
+        var dtMs = Math.max(1, Date.now() - t0);
+        console.log('[DL] 4xRange ' + path.basename(dest) + ' (' + Math.round(meta.length / 1024) + 'KB) in ' + dtMs + 'ms (' + Math.round(meta.length / dtMs) + ' KB/s)');
+        return dest;
+      } catch (pErr) {
+        console.warn('[DL] Parallel fallback to single stream for ' + path.basename(dest) + ':', pErr.message);
+      }
+    }
+    await downloadFileSingle(url, dest);
+    var dt2 = Math.max(1, Date.now() - t0);
+    try {
+      var sz = fs.statSync(dest).size;
+      if (sz >= 64 * 1024) {
+        console.log('[DL] Single ' + path.basename(dest) + ' (' + Math.round(sz / 1024) + 'KB) in ' + dt2 + 'ms (' + Math.round(sz / dt2) + ' KB/s)');
+      }
+    } catch (e) {}
+    return dest;
+  })().finally(function() {
     activeDownloads.delete(dest);
   });
 
