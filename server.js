@@ -1591,7 +1591,7 @@ app.post('/api/create-cashfree-order', async (req, res) => {
 
     const hostHeader = req.get('host') || 'localhost:3000';
     const isLocal = hostHeader.includes('localhost') || hostHeader.includes('127.0.0.1');
-    const proto = req.headers['x-forwarded-proto'] || (isLocal ? 'http' : 'https');
+    const proto = isLocal ? (req.headers['x-forwarded-proto'] || 'http') : 'https';
     const baseUrl = `${proto}://${hostHeader}`;
     const returnUrl = `${baseUrl}/api/verify-cashfree-payment?order_id={order_id}`;
 
@@ -3031,7 +3031,7 @@ app.get('/api/kiosk/status', async (req, res) => {
 
     const hostHeader = req.get('host') || 'localhost:3000';
     const isLocal = hostHeader.includes('localhost') || hostHeader.includes('127.0.0.1');
-    const proto = req.headers['x-forwarded-proto'] || (isLocal ? 'http' : 'https');
+    const proto = isLocal ? (req.headers['x-forwarded-proto'] || 'http') : 'https';
     const baseUrl = `${proto}://${hostHeader}`;
     let qrDataUrl = '';
     try {
