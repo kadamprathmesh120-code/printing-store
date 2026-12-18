@@ -1910,9 +1910,9 @@
         style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;">
         <i data-lucide="zap" style="width:18px;height:18px;"></i> Test Kyocera Alert
       </button>
-      <button class="ctrl-btn secondary" onclick="testNovaVoice()" id="testNovaBtn"
-        style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;">
-        <i data-lucide="mic" style="width:18px;height:18px;"></i> Test Voice Alert
+      <button class="ctrl-btn secondary" onclick="testCashAlert()" id="testCashBtn"
+        style="background:#f0fdf4;color:#15803d;border:1px solid #86efac;">
+        <i data-lucide="bell" style="width:18px;height:18px;"></i> Test Cash Bell
       </button>
       <button class="ctrl-btn danger" onclick="deleteAllOrders()" id="deleteAllBtn"
         style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;">
@@ -1954,33 +1954,6 @@
               style="display:block;width:20px;height:20px;background:#fff;border-radius:50%;position:absolute;top:2px;left:2px;transition:transform .25s cubic-bezier(.22,1,.36,1);box-shadow:0 1px 3px rgba(0,0,0,0.15);"></span>
           </span>
         </label>
-      </div>
-
-      <div
-        style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid #f3f4f6;">
-        <div style="display:flex;align-items:center;gap:8px;font-size:0.85em;font-weight:600;color:#374151;">
-          <i data-lucide="volume-2" style="width:16px;height:16px;color:#16a34a;"></i> Voice Alerts (Mute / Unmute)
-        </div>
-        <label class="toggle-switch active" id="voiceToggle" style="cursor:pointer;user-select:none;">
-          <span class="toggle-track"
-            style="display:block;width:44px;height:24px;background:#d1d5db;border-radius:12px;position:relative;transition:background .25s;">
-            <span class="toggle-thumb"
-              style="display:block;width:20px;height:20px;background:#fff;border-radius:50%;position:absolute;top:2px;left:2px;transition:transform .25s cubic-bezier(.22,1,.36,1);box-shadow:0 1px 3px rgba(0,0,0,0.15);"></span>
-          </span>
-        </label>
-      </div>
-
-      <div
-        style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #f3f4f6;">
-        <div style="display:flex;align-items:center;gap:8px;font-size:0.85em;font-weight:600;color:#374151;">
-          <i data-lucide="languages" style="width:16px;height:16px;color:#7c3aed;"></i> Voice Alert Language
-        </div>
-        <select id="novaLangSelect" onchange="changeNovaLanguage()"
-          style="padding:7px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:0.83em;font-weight:600;color:#1e293b;background:#fff;cursor:pointer;">
-          <option value="en">English (Natural Female)</option>
-          <option value="hi">Hindi (हिंदी)</option>
-          <option value="mr">Marathi (मराठी)</option>
-        </select>
       </div>
     </div>
 
@@ -2150,13 +2123,8 @@
     // -------------------------------------------------------
     var knownOrderIds = new Set();
     var knownPaidOrderIds = new Set();
-    var knownAcceptedBatchKeys = new Set();
     var knownPrintedBatchKeys = new Set();
-    var knownFailedBatchKeys = new Set();
-    var batchFirstSeenMap = new Map();
     var soundEnabled = localStorage.getItem('notifSound') !== 'off';
-    var voiceEnabled = localStorage.getItem('notifVoice') !== 'off';
-    var novaLang = localStorage.getItem('novaTtsLang') || 'en';
     var razorpayAutoPrintEnabled = localStorage.getItem('razorpayAutoPrint') !== 'off';
     var isFirstLoad = true;
     var isInitialLoad = true;
@@ -2279,37 +2247,103 @@
     // -------------------------------------------------------
     //  Sounds
     // -------------------------------------------------------
-    function playNotificationSound() {
-      if (!soundEnabled) return;
+    var _sharedAdminAudioCtx = null;
+    function getSharedAdminAudioCtx() {
       try {
-        var ctx = new (window.AudioContext || window.webkitAudioContext)();
-        var g = ctx.createGain();
-        g.connect(ctx.destination);
-        g.gain.setValueAtTime(0.25, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-        var o1 = ctx.createOscillator();
-        o1.frequency.setValueAtTime(830, ctx.currentTime);
-        o1.type = 'sine';
-        o1.connect(g);
-        o1.start(ctx.currentTime);
-        o1.stop(ctx.currentTime + 0.1);
-        var o2 = ctx.createOscillator();
-        o2.frequency.setValueAtTime(1100, ctx.currentTime + 0.1);
-        o2.type = 'sine';
-        o2.connect(g);
-        o2.start(ctx.currentTime + 0.1);
-        o2.stop(ctx.currentTime + 0.3);
-        setTimeout(function () { ctx.close(); }, 600);
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!_sharedAdminAudioCtx || _sharedAdminAudioCtx.state === 'closed') {
+          _sharedAdminAudioCtx = new Ctx();
+        }
+        if (_sharedAdminAudioCtx.state === 'suspended') {
+          _sharedAdminAudioCtx.resume();
+        }
+        return _sharedAdminAudioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function withUnlockedAdminAudioCtx(fn) {
+      try {
+        var ctx = getSharedAdminAudioCtx();
+        if (!ctx) return;
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          ctx.resume().then(function () { fn(ctx); }).catch(function () {
+            try { fn(ctx); } catch (e) { }
+          });
+        } else {
+          fn(ctx);
+        }
       } catch (e) { }
     }
 
+    function scheduleAdminDing(ctx, startAt) {
+      var g = ctx.createGain();
+      g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.25, startAt);
+      g.gain.exponentialRampToValueAtTime(0.001, startAt + 0.5);
+      var o1 = ctx.createOscillator();
+      o1.frequency.setValueAtTime(830, startAt);
+      o1.type = 'sine';
+      o1.connect(g);
+      o1.start(startAt);
+      o1.stop(startAt + 0.1);
+      var o2 = ctx.createOscillator();
+      o2.frequency.setValueAtTime(1100, startAt + 0.1);
+      o2.type = 'sine';
+      o2.connect(g);
+      o2.start(startAt + 0.1);
+      o2.stop(startAt + 0.3);
+    }
+
+    function scheduleAdminPaytmChime(ctx, startAt, isCash) {
+      var g = ctx.createGain();
+      g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.35, startAt);
+      g.gain.exponentialRampToValueAtTime(0.001, startAt + 0.8);
+      if (isCash) {
+        var o1 = ctx.createOscillator();
+        o1.type = 'sine';
+        o1.frequency.setValueAtTime(880, startAt);
+        o1.connect(g);
+        o1.start(startAt);
+        o1.stop(startAt + 0.18);
+        var o2 = ctx.createOscillator();
+        o2.type = 'sine';
+        o2.frequency.setValueAtTime(1760, startAt + 0.22);
+        o2.connect(g);
+        o2.start(startAt + 0.22);
+        o2.stop(startAt + 0.45);
+      } else {
+        [523, 659, 784].forEach(function (freq, i) {
+          var o = ctx.createOscillator();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq, startAt + i * 0.12);
+          o.connect(g);
+          o.start(startAt + i * 0.12);
+          o.stop(startAt + i * 0.12 + 0.15);
+        });
+      }
+    }
+
+    function playNotificationSound() {
+      if (!soundEnabled) return;
+      withUnlockedAdminAudioCtx(function (ctx) {
+        scheduleAdminDing(ctx, ctx.currentTime);
+      });
+    }
+
     var playedAlertOrders = new Set();
-    var announcedNovaStages = new Set();
-    var _novaQueue = [];
-    var _novaIsSpeaking = false;
+    var _adminAudioQueue = [];
+    var _adminIsPlaying = false;
+    var _adminQueueTimer = null;
     var _adminActiveAudio = null;
+    var _adminActiveBufferSource = null;
+    var _adminActiveGuardTimer = null;
+    var _adminAudioBuffers = {};
+    var _adminAudioFetches = {};
     var _pendingAudioToPlay = null;
-    var _pendingNovaItem = null;
 
     function getFallbackAudioFiles(printerName, printType) {
       var pLower = (printerName || '').toLowerCase();
@@ -2317,237 +2351,217 @@
       var isKonica = !isColor && (pLower.indexOf('konica') !== -1 || pLower.indexOf('bizhub') !== -1);
       var isKyocera = !isColor && (pLower.indexOf('kyocera') !== -1 || pLower.indexOf('ecosys') !== -1 || pLower.indexOf('taskalfa') !== -1);
 
-      if (isColor) return ['/HP.mp3', '/Hp smart Tank.mp3', '/hp.mp3'];
-      if (isKonica) return ['/KONICA.mp3', '/Konica.mp3', '/konica.mp3', '/sound.mp3'];
-      if (isKyocera) return ['/KYOCERA.mp3', '/Kyocera.mp3', '/kyocera.mp3'];
-      return ['/HP.mp3', '/KONICA.mp3', '/KYOCERA.mp3', '/sound.mp3'];
+      if (isColor) return ['/HP.mp3'];
+      if (isKonica) return ['/KONICA.mp3'];
+      if (isKyocera) return ['/KYOCERA.mp3'];
+      return ['/KYOCERA.mp3', '/KONICA.mp3', '/HP.mp3'];
+    }
+
+    function fetchAndDecodeAdminAudio(url) {
+      if (_adminAudioBuffers[url]) return Promise.resolve(_adminAudioBuffers[url]);
+      if (_adminAudioFetches[url]) return _adminAudioFetches[url];
+      var ctx = getSharedAdminAudioCtx();
+      if (!ctx || typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function') {
+        return Promise.resolve(null);
+      }
+      _adminAudioFetches[url] = fetch(url)
+        .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+        .then(function (buf) {
+          if (!buf) return null;
+          return new Promise(function (resolve) {
+            ctx.decodeAudioData(buf, function (decoded) {
+              _adminAudioBuffers[url] = decoded;
+              resolve(decoded);
+            }, function () { resolve(null); });
+          });
+        })
+        .catch(function () { return null; });
+      return _adminAudioFetches[url];
+    }
+
+    function preloadAdminPrinterAudio() {
+      ['/HP.mp3', '/KONICA.mp3', '/KYOCERA.mp3'].forEach(fetchAndDecodeAdminAudio);
+    }
+
+    function stopActiveAdminAudio() {
+      if (_adminQueueTimer) { clearTimeout(_adminQueueTimer); _adminQueueTimer = null; }
+      if (_adminActiveGuardTimer) { clearTimeout(_adminActiveGuardTimer); _adminActiveGuardTimer = null; }
+      if (_adminActiveBufferSource) {
+        try {
+          _adminActiveBufferSource.onended = null;
+          _adminActiveBufferSource.stop(0);
+          _adminActiveBufferSource.disconnect();
+        } catch (e) { }
+        _adminActiveBufferSource = null;
+      }
+      if (_adminActiveAudio) {
+        try {
+          _adminActiveAudio.onended = null;
+          _adminActiveAudio.onerror = null;
+          _adminActiveAudio.pause();
+          _adminActiveAudio.currentTime = 0;
+        } catch (e) { }
+        _adminActiveAudio = null;
+      }
     }
 
     function playPrinterAlert(printerName, customerName, fileName, copies, printType, orderId, forceTest) {
-      var fallbackFiles = getFallbackAudioFiles(printerName, printType);
-      var batchKey = orderId || (printerName + '_' + (customerName || '') + '_' + (fileName || ''));
-      enqueueNovaAnnouncement({
-        batchKey: batchKey,
-        stage: 'starting',
-        customerName: customerName || '',
-        fallbackFiles: fallbackFiles,
-        forceTest: !!forceTest
-      });
+      if (!forceTest && !soundEnabled) return;
+      var files = getFallbackAudioFiles(printerName, printType);
+      var alertKey = orderId || (printerName + '_' + (customerName || '') + '_' + (fileName || ''));
+      if (!forceTest) {
+        if (playedAlertOrders.has(alertKey)) return;
+        playedAlertOrders.add(alertKey);
+      } else {
+        _pendingAudioToPlay = null;
+        _adminAudioQueue = [];
+        _adminIsPlaying = false;
+        stopActiveAdminAudio();
+      }
+      _adminAudioQueue.push(files);
+      if (!_adminIsPlaying) processAdminAudioQueue();
     }
 
-    function enqueueNovaAnnouncement(opts) {
-      if (!voiceEnabled) return; // Muted by Voice Alerts toggle
-      if (!opts || !opts.stage) return;
-
-      var dedupeKey = (opts.batchKey || 'anon') + ':' + opts.stage;
-      if (!opts.forceTest) {
-        if (announcedNovaStages.has(dedupeKey)) return;
-        announcedNovaStages.add(dedupeKey);
-      }
-
-      _novaQueue.push({
-        batchKey: opts.batchKey || '',
-        stage: opts.stage,
-        customerName: opts.customerName || '',
-        lang: opts.lang || novaLang || 'en',
-        fallbackFiles: Array.isArray(opts.fallbackFiles) && opts.fallbackFiles.length > 0
-          ? opts.fallbackFiles
-          : ['/KYOCERA.mp3'],
-        forceTest: !!opts.forceTest
+    function processAdminAudioQueue() {
+      if (_adminIsPlaying || _adminAudioQueue.length === 0) return;
+      _adminIsPlaying = true;
+      var files = _adminAudioQueue.shift();
+      playAudioFile(files, function () {
+        _adminIsPlaying = false;
+        _adminQueueTimer = setTimeout(processAdminAudioQueue, 220);
       });
-
-      if (!_novaIsSpeaking) {
-        processNovaQueue();
-      }
     }
-
-    function processNovaQueue() {
-      if (_novaIsSpeaking || _novaQueue.length === 0) return;
-      if (!voiceEnabled) {
-        _novaQueue = [];
-        return;
-      }
-
-      var item = _novaQueue.shift();
-
-      // Skip stale "printing" announcement if the batch already finished printing while queued
-      if (!item.forceTest && item.stage === 'printing' && item.batchKey && knownPrintedBatchKeys.has(item.batchKey)) {
-        processNovaQueue();
-        return;
-      }
-
-      _novaIsSpeaking = true;
-
-      var finishAndNext = function (delayMs) {
-        _novaIsSpeaking = false;
-        setTimeout(processNovaQueue, typeof delayMs === 'number' ? delayMs : 250);
-      };
-
-      if (!adminToken) {
-        playAudioFile(item.fallbackFiles, function () { finishAndNext(250); });
-        return;
-      }
-
-      var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      var timerId = controller ? setTimeout(function () { controller.abort(); }, 11000) : null;
-
-      fetch('/api/admin/tts-voice', {
-        method: 'POST',
-        headers: adminHeaders(),
-        signal: controller ? controller.signal : undefined,
-        body: JSON.stringify({
-          stage: item.stage,
-          lang: item.lang,
-          customerName: item.customerName
-        })
-      })
-        .then(function (res) {
-          if (timerId) clearTimeout(timerId);
-          if (!res.ok) throw new Error('Voice HTTP ' + res.status);
-          return res.blob();
-        })
-        .then(function (blob) {
-          if (!blob || blob.size < 1000) throw new Error('Empty voice audio');
-          var blobUrl = URL.createObjectURL(blob);
-          playAudioFile([blobUrl].concat(item.fallbackFiles), function (queuedForUnlock) {
-            if (!queuedForUnlock) {
-              try { URL.revokeObjectURL(blobUrl); } catch (e) { }
-            } else {
-              finishAndNext(100);
-            }
-          });
-        }
 
     function playAudioFile(files, onFinish) {
-            if (_adminActiveAudio) {
-              try { _adminActiveAudio.pause(); _adminActiveAudio.currentTime = 0; } catch (e) { }
-              _adminActiveAudio = null;
+      stopActiveAdminAudio();
+      var settled = false;
+      function done() {
+        if (settled) return;
+        settled = true;
+        if (_adminActiveGuardTimer) { clearTimeout(_adminActiveGuardTimer); _adminActiveGuardTimer = null; }
+        if (onFinish) onFinish();
+      }
+      function tryNext(index) {
+        if (settled) return;
+        if (index >= files.length) { done(); return; }
+        var a = new Audio(files[index]);
+        _adminActiveAudio = a;
+        a.volume = 1.0;
+        _adminActiveGuardTimer = setTimeout(done, 12000);
+        a.onended = function () {
+          if (_adminActiveAudio === a) _adminActiveAudio = null;
+          done();
+        };
+        a.onerror = function () {
+          if (_adminActiveAudio === a) _adminActiveAudio = null;
+          if (_adminActiveGuardTimer) { clearTimeout(_adminActiveGuardTimer); _adminActiveGuardTimer = null; }
+          tryNext(index + 1);
+        };
+        var promise = a.play();
+        if (promise && promise.catch) {
+          promise.catch(function (err) {
+            if (_adminActiveGuardTimer) { clearTimeout(_adminActiveGuardTimer); _adminActiveGuardTimer = null; }
+            if (err && err.name === 'NotAllowedError') {
+              console.warn('Background announcement blocked by browser autoplay rules. Queued for user tap:', err);
+              _pendingAudioToPlay = files;
+              done();
+            } else {
+              tryNext(index + 1);
             }
-            var settled = false;
-            function done(queuedForUnlock) {
-              if (settled) return;
-              settled = true;
-              if (onFinish) onFinish(!!queuedForUnlock);
+          });
+        }
+      }
+
+      var primaryUrl = files[0];
+      var cachedBuf = _adminAudioBuffers[primaryUrl];
+      if (cachedBuf) {
+        var ctx = getSharedAdminAudioCtx();
+        if (ctx) {
+          var playBuf = function (c) {
+            if (settled) return;
+            try {
+              var src = c.createBufferSource();
+              src.buffer = cachedBuf;
+              src.connect(c.destination);
+              _adminActiveBufferSource = src;
+              _adminActiveGuardTimer = setTimeout(done, Math.ceil((cachedBuf.duration || 6) * 1000) + 1500);
+              src.onended = function () {
+                if (_adminActiveBufferSource === src) _adminActiveBufferSource = null;
+                done();
+              };
+              src.start(0);
+            } catch (e) {
+              tryNext(0);
             }
-            function tryNext(index) {
-              if (index >= files.length) {
-                done(false);
-                return;
-              }
-              var a = new Audio(files[index]);
-              _adminActiveAudio = a;
-              a.volume = 1.0;
-              var safetyTimer = setTimeout(function () { done(false); }, 15000);
-              a.addEventListener('ended', function () {
-                clearTimeout(safetyTimer);
-                done(false);
-              }, { once: true });
-              a.addEventListener('error', function () {
-                clearTimeout(safetyTimer);
-                tryNext(index + 1);
-              }, { once: true });
-              var promise = a.play();
-              if (promise && promise.catch) {
-                promise.catch(function (err) {
-                  clearTimeout(safetyTimer);
-                  console.warn('Background announcement blocked by browser autoplay rules. Queued for user tap:', err);
-                  _pendingAudioToPlay = files;
-                  if (index === 0) {
-                    done(true);
-                  } else {
-                    tryNext(index + 1);
-                  }
-                });
-              }
-            }
-            tryNext(0);
+          };
+          if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            ctx.resume().then(function () { playBuf(ctx); }).catch(function () { tryNext(0); });
+          } else {
+            playBuf(ctx);
           }
+          return;
+        }
+      }
+
+      fetchAndDecodeAdminAudio(primaryUrl);
+      tryNext(0);
+    }
 
     function playPaytmSoundboxChime(isCash) {
-            try {
-              var ctx = new (window.AudioContext || window.webkitAudioContext)();
-              var g = ctx.createGain();
-              g.connect(ctx.destination);
-              g.gain.setValueAtTime(0.35, ctx.currentTime);
-              g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+      withUnlockedAdminAudioCtx(function (ctx) {
+        scheduleAdminPaytmChime(ctx, ctx.currentTime, !!isCash);
+      });
+    }
 
-              if (isCash) {
-                // Cash Soundbox Bell: 2 crisp high-pitched Paytm-style bells (880Hz, 1760Hz)
-                var o1 = ctx.createOscillator();
-                o1.type = 'sine';
-                o1.frequency.setValueAtTime(880, ctx.currentTime);
-                o1.connect(g);
-                o1.start(ctx.currentTime);
-                o1.stop(ctx.currentTime + 0.18);
-
-                var o2 = ctx.createOscillator();
-                o2.type = 'sine';
-                o2.frequency.setValueAtTime(1760, ctx.currentTime + 0.22);
-                o2.connect(g);
-                o2.start(ctx.currentTime + 0.22);
-                o2.stop(ctx.currentTime + 0.45);
-              } else {
-                // Online Payment Success Chime: Upward 3-note harmonic chime (523Hz, 659Hz, 784Hz)
-                [523, 659, 784].forEach(function (freq, i) {
-                  var o = ctx.createOscillator();
-                  o.type = 'sine';
-                  o.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.12);
-                  o.connect(g);
-                  o.start(ctx.currentTime + i * 0.12);
-                  o.stop(ctx.currentTime + i * 0.12 + 0.15);
-                });
-              }
-
-              setTimeout(function () { try { ctx.close(); } catch (e) { } }, 1000);
-            } catch (e) { }
-          }
+    function playCashBellSequence() {
+      withUnlockedAdminAudioCtx(function (ctx) {
+        var now = ctx.currentTime;
+        scheduleAdminDing(ctx, now);
+        scheduleAdminPaytmChime(ctx, now + 0.24, true);
+      });
+    }
 
     var audioUnlocked = false;
-      function unlockAudio() {
-        try {
-          var ctx = new (window.AudioContext || window.webkitAudioContext)();
-          if (ctx.state === 'suspended') ctx.resume();
-        } catch (e) { }
-        if (_pendingAudioToPlay) {
-          var filesToPlay = _pendingAudioToPlay;
-          _pendingAudioToPlay = null;
-          playAudioFile(filesToPlay);
-        }
-        if (audioUnlocked) return;
-        audioUnlocked = true;
-        try { playNotificationSound(); } catch (e) { }
-        var banner = document.getElementById('soundUnlockBanner');
-        if (banner) banner.style.display = 'none';
-        console.log('🔊 Audio unlocked & background announcements active.');
+    function unlockAudio() {
+      getSharedAdminAudioCtx();
+      preloadAdminPrinterAudio();
+      if (_pendingAudioToPlay) {
+        var filesToPlay = _pendingAudioToPlay;
+        _pendingAudioToPlay = null;
+        _adminAudioQueue.push(filesToPlay);
+        if (!_adminIsPlaying) processAdminAudioQueue();
       }
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+      var banner = document.getElementById('soundUnlockBanner');
+      if (banner) banner.style.display = 'none';
+      console.log('🔊 Audio unlocked & background announcements active.');
+    }
 
-      document.addEventListener('click', unlockAudio, { passive: true });
-      document.addEventListener('touchstart', unlockAudio, { passive: true });
-      document.addEventListener('pointerdown', unlockAudio, { passive: true });
-      document.addEventListener('keydown', unlockAudio, { passive: true });
+    document.addEventListener('click', unlockAudio, { passive: true });
+    document.addEventListener('touchstart', unlockAudio, { passive: true });
+    document.addEventListener('pointerdown', unlockAudio, { passive: true });
+    document.addEventListener('keydown', unlockAudio, { passive: true });
 
-
-
-      function playCompletionSound() {
-        if (!soundEnabled) return;
-        try {
-          var ctx = new (window.AudioContext || window.webkitAudioContext)();
-          var g = ctx.createGain();
-          g.connect(ctx.destination);
-          g.gain.setValueAtTime(0.2, ctx.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-          var notes = [523, 659, 784];
-          notes.forEach(function (freq, i) {
-            var o = ctx.createOscillator();
-            o.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.12);
-            o.type = 'sine';
-            o.connect(g);
-            o.start(ctx.currentTime + i * 0.12);
-            o.stop(ctx.currentTime + i * 0.12 + 0.15);
-          });
-          setTimeout(function () { ctx.close(); }, 800);
-        } catch (e) { }
-      }
+    function playCompletionSound() {
+      if (!soundEnabled) return;
+      withUnlockedAdminAudioCtx(function (ctx) {
+        var now = ctx.currentTime;
+        var g = ctx.createGain();
+        g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.2, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        var notes = [523, 659, 784];
+        notes.forEach(function (freq, i) {
+          var o = ctx.createOscillator();
+          o.frequency.setValueAtTime(freq, now + i * 0.12);
+          o.type = 'sine';
+          o.connect(g);
+          o.start(now + i * 0.12);
+          o.stop(now + i * 0.12 + 0.15);
+        });
+      });
+    }
 
       // -------------------------------------------------------
       //  Toast Notifications
@@ -2660,24 +2674,6 @@
         }
       }
 
-      // -------------------------------------------------------
-      //  Voice Toggle
-      // -------------------------------------------------------
-      function toggleVoice() {
-        voiceEnabled = !voiceEnabled;
-        localStorage.setItem('notifVoice', voiceEnabled ? 'on' : 'off');
-        var toggle = document.getElementById('voiceToggle');
-        var track = toggle.querySelector('.toggle-track');
-        var thumb = toggle.querySelector('.toggle-thumb');
-        if (voiceEnabled) {
-          track.style.background = '#16a34a';
-          thumb.style.transform = 'translateX(20px)';
-        } else {
-          track.style.background = '#d1d5db';
-          thumb.style.transform = 'translateX(0)';
-        }
-      }
-
       function updateAutoPrintUI(enabled) {
         razorpayAutoPrintEnabled = enabled;
         localStorage.setItem('razorpayAutoPrint', enabled ? 'on' : 'off');
@@ -2737,56 +2733,33 @@
         }
       })();
 
-      // Init voice toggle visual
-      (function () {
-        var toggle = document.getElementById('voiceToggle');
-        var track = toggle.querySelector('.toggle-track');
-        var thumb = toggle.querySelector('.toggle-thumb');
-        if (voiceEnabled) {
-          track.style.background = '#16a34a';
-          thumb.style.transform = 'translateX(20px)';
-        }
-        var langSel = document.getElementById('novaLangSelect');
-        if (langSel) langSel.value = novaLang;
-      })();
-
-      function changeNovaLanguage() {
-        var langSel = document.getElementById('novaLangSelect');
-        if (!langSel) return;
-        novaLang = langSel.value || 'en';
-        localStorage.setItem('novaTtsLang', novaLang);
-        showToast('info', 'Voice Language Updated', langSel.options[langSel.selectedIndex].text);
-      }
-
       document.getElementById('soundToggle').addEventListener('click', toggleSound);
-      document.getElementById('voiceToggle').addEventListener('click', toggleVoice);
 
       // -------------------------------------------------------
-      //  Test Printer & Voice Receptionist Announcements
+      //  Test Printer & Cash Bell Announcements
       // -------------------------------------------------------
-      function testNovaVoice() {
-        if (!voiceEnabled) {
-          showToast('warning', 'Voice Alerts Muted', 'Turn ON "Voice Alerts" in Printer Settings first.');
-          return;
-        }
-        enqueueNovaAnnouncement({ batchKey: 'test-voice-' + Date.now(), stage: 'starting', customerName: 'Prathamesh', forceTest: true });
-        enqueueNovaAnnouncement({ batchKey: 'test-voice-' + Date.now(), stage: 'ready', customerName: 'Prathamesh', forceTest: true });
-        showToast('info', '🎙️ Testing Natural Voice Alert', 'Queued start & ready announcements (' + novaLang.toUpperCase() + ')...', new Date().toLocaleTimeString());
+      function testCashAlert() {
+        _pendingAudioToPlay = null;
+        _adminAudioQueue = [];
+        _adminIsPlaying = false;
+        stopActiveAdminAudio();
+        playCashBellSequence();
+        showToast('info', '🔔 Cash Bell Test', 'Playing Cash Counter Bell...', new Date().toLocaleTimeString());
       }
 
       function testHpAlert() {
         playPrinterAlert(HP_COLOR_PRINTER, 'Prathamesh', 'test.pdf', 1, 'color', null, true);
-        showToast('info', '🔊 Color Printer Alert Test', voiceEnabled ? 'Announcing Color order...' : 'Voice Alerts muted (enable in Printer Settings).', new Date().toLocaleTimeString());
+        showToast('info', '🔊 Color Printer Alert Test', 'Playing HP / Color announcement...', new Date().toLocaleTimeString());
       }
 
       function testKonicaAlert() {
         playPrinterAlert(KONICA_PRINTER, 'Prathamesh', 'test.pdf', 1, 'bw', null, true);
-        showToast('info', '🖨️ Konica Printer Alert Test', voiceEnabled ? 'Announcing Konica order...' : 'Voice Alerts muted (enable in Printer Settings).', new Date().toLocaleTimeString());
+        showToast('info', '🖨️ Konica Printer Alert Test', 'Playing Konica announcement...', new Date().toLocaleTimeString());
       }
 
       function testKyoceraAlert() {
         playPrinterAlert(KYOCERA_PRINTER, 'Prathamesh', 'test.pdf', 1, 'bw', null, true);
-        showToast('info', '⚡ Kyocera Printer Alert Test', voiceEnabled ? 'Announcing Kyocera order...' : 'Voice Alerts muted (enable in Printer Settings).', new Date().toLocaleTimeString());
+        showToast('info', '⚡ Kyocera Printer Alert Test', 'Playing Kyocera announcement...', new Date().toLocaleTimeString());
       }
 
       // -------------------------------------------------------
@@ -3546,62 +3519,25 @@
               return o.status === 'paid' || o.status === 'accepted';
             };
             var allBatches = groupOrdersByBatch(orders.filter(isPaidOrAccepted));
-            var failedBatches = groupOrdersByBatch(orders.filter(function (o) { return o.status === 'printer_error'; }));
             var newlyCompletedBatches = [];
-            var newlyFailedBatches = [];
-            var activePrintingCandidates = [];
-            var waitingUnprintedBatchKeys = new Set();
-
-            allBatches.forEach(function (batch) {
-              var bKey = batch[0].batch_id || batch[0].id;
-              var hasUnprinted = batch.some(function (item) { return item.is_printed !== 1; });
-              if (hasUnprinted) waitingUnprintedBatchKeys.add(bKey);
-            });
 
             if (isFirstLoad) {
               allBatches.forEach(function (batch) {
                 var bKey = batch[0].batch_id || batch[0].id;
-                if (batch.some(function (item) { return item.status === 'accepted'; })) {
-                  knownAcceptedBatchKeys.add(bKey);
-                }
                 if (batch.every(function (item) { return item.status === 'accepted' && item.is_printed === 1; })) {
                   knownPrintedBatchKeys.add(bKey);
                 }
-                announcedNovaStages.add(bKey + ':starting');
-                announcedNovaStages.add(bKey + ':queued');
-                announcedNovaStages.add(bKey + ':printing');
-                announcedNovaStages.add(bKey + ':ready');
-              });
-              failedBatches.forEach(function (batch) {
-                var bKey = batch[0].batch_id || batch[0].id;
-                knownFailedBatchKeys.add(bKey);
-                announcedNovaStages.add(bKey + ':failed');
               });
             } else {
               allBatches.forEach(function (batch) {
                 var head = batch[0];
                 var bKey = head.batch_id || head.id;
-                if (!batchFirstSeenMap.has(bKey)) batchFirstSeenMap.set(bKey, Date.now());
                 var allAccepted = batch.every(function (item) { return item.status === 'accepted'; });
                 var allPrinted = allAccepted && batch.every(function (item) { return item.is_printed === 1; });
 
                 if (allPrinted && !knownPrintedBatchKeys.has(bKey)) {
                   knownPrintedBatchKeys.add(bKey);
                   newlyCompletedBatches.push(batch);
-                } else if (allAccepted && !allPrinted) {
-                  if (!knownAcceptedBatchKeys.has(bKey)) {
-                    knownAcceptedBatchKeys.add(bKey);
-                    activePrintingCandidates.push(batch);
-                  } else if (!announcedNovaStages.has(bKey + ':printing')) {
-                    activePrintingCandidates.push(batch);
-                  }
-                }
-              });
-              failedBatches.forEach(function (batch) {
-                var bKey = batch[0].batch_id || batch[0].id;
-                if (!knownFailedBatchKeys.has(bKey)) {
-                  knownFailedBatchKeys.add(bKey);
-                  newlyFailedBatches.push(batch);
                 }
               });
             }
@@ -3624,92 +3560,23 @@
             if (newPaidOrders.length > 0) {
               pendingNewIds = newPaidOrders.map(function (o) { return o.id; });
               var newBatches = groupOrdersByBatch(newPaidOrders);
-              var newBatchKeySet = new Set(newBatches.map(function (b) { return b[0].batch_id || b[0].id; }));
-              var alreadyActiveAhead = Array.from(waitingUnprintedBatchKeys).some(function (k) { return !newBatchKeySet.has(k); });
-              newBatches.reverse().forEach(function (batch, idx) {
+              newBatches.reverse().forEach(function (batch) {
                 var o = batch[0];
                 var bKey = o.batch_id || o.id;
                 var countText = batch.length > 1 ? (' (' + batch.length + ' files = 1 order)') : '';
                 showNotification(o.customer_name, o.file_name + countText, new Date(o.paid_at || o.created_at).toLocaleTimeString());
-                // Stage 1 ("starting" or "queued"): play ONLY after payment is confirmed
                 if (o.payment_method !== 'cash' && isPaidOrAccepted(o)) {
                   var printType = o.print_type || 'bw';
                   var printer = o.printer_name || ((printType === 'color') ? getColorPrinter() : getBwPrinter());
-                  var isQueuedBehind = alreadyActiveAhead || idx > 0;
-                  if (isQueuedBehind) {
-                    enqueueNovaAnnouncement({
-                      batchKey: bKey,
-                      stage: 'queued',
-                      customerName: o.customer_name || '',
-                      fallbackFiles: getFallbackAudioFiles(printer, printType)
-                    });
-                  } else {
-                    playPrinterAlert(printer, o.customer_name, o.file_name, o.copies || 1, printType, bKey);
-                  }
+                  playPrinterAlert(printer, o.customer_name, o.file_name, o.copies || 1, printType, bKey);
                 }
               });
               unreadCount += newBatches.length;
               updateNotifBadge(unreadCount);
             }
 
-            // Stage 4 ("failed"): polite shop notification if physical printing hit an error
-            if (!isFirstLoad && newlyFailedBatches.length > 0) {
-              newlyFailedBatches.forEach(function (batch) {
-                var o = batch[0];
-                var bKey = o.batch_id || o.id;
-                var pType = o.print_type || 'bw';
-                var pr = o.printer_name || ((pType === 'color') ? getColorPrinter() : getBwPrinter());
-                enqueueNovaAnnouncement({
-                  batchKey: bKey,
-                  stage: 'failed',
-                  customerName: o.customer_name || '',
-                  fallbackFiles: getFallbackAudioFiles(pr, pType)
-                });
-              });
-            }
-
-            // Stage 2 ("printing"): announce when an active accepted batch begins printing
-            if (!isFirstLoad && activePrintingCandidates.length > 0) {
-              fetch('/api/kiosk/status')
-                .then(function (kr) { return kr.ok ? kr.json() : null; })
-                .then(function (kStatus) {
-                  var activeBatchId = (kStatus && kStatus.activeJob && kStatus.activeJob.batchId) ? kStatus.activeJob.batchId : null;
-                  var activeStarted = Boolean(kStatus && kStatus.activeJob && kStatus.activeJob.printingStarted);
-                  activePrintingCandidates.forEach(function (batch) {
-                    var o = batch[0];
-                    var bKey = o.batch_id || o.id;
-                    var ageMs = Date.now() - (batchFirstSeenMap.get(bKey) || Date.now());
-                    var isActiveHead = (activeBatchId && (activeBatchId === bKey || activeBatchId === o.id));
-                    if ((isActiveHead && activeStarted) || (isActiveHead && ageMs >= 6000) || (knownPaidOrderIds.has(o.id) && ageMs >= 6000)) {
-                      var pType = o.print_type || 'bw';
-                      var pr = o.printer_name || ((pType === 'color') ? getColorPrinter() : getBwPrinter());
-                      enqueueNovaAnnouncement({
-                        batchKey: bKey,
-                        stage: 'printing',
-                        customerName: o.customer_name || '',
-                        fallbackFiles: getFallbackAudioFiles(pr, pType)
-                      });
-                    }
-                  });
-                })
-                .catch(function () { });
-            }
-
-            // Stage 3 ("ready"): announce once all files in a batch finish printing (is_printed = 1)
             if (!isFirstLoad && newlyCompletedBatches.length > 0) {
-              newlyCompletedBatches.forEach(function (batch) {
-                var o = batch[0];
-                var bKey = o.batch_id || o.id;
-                var pType = o.print_type || 'bw';
-                var pr = o.printer_name || ((pType === 'color') ? getColorPrinter() : getBwPrinter());
-                if (soundEnabled) playCompletionSound();
-                enqueueNovaAnnouncement({
-                  batchKey: bKey,
-                  stage: 'ready',
-                  customerName: o.customer_name || '',
-                  fallbackFiles: getFallbackAudioFiles(pr, pType)
-                });
-              });
+              if (soundEnabled) playCompletionSound();
             }
 
             isFirstLoad = false;
