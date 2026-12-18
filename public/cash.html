@@ -832,7 +832,7 @@
               <button type="button" class="kbtn" onclick="pressDigit('7')">7</button>
               <button type="button" class="kbtn" onclick="pressDigit('8')">8</button>
               <button type="button" class="kbtn" onclick="pressDigit('9')">9</button>
-              <button type="button" class="kbtn kbtn-trash" onclick="clearDigits()" title="Clear">
+              <button type="button" class="kbtn kbtn-trash" onclick="clearDigits(true)" title="Clear">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
@@ -1125,6 +1125,75 @@
       }
     }
 
+    var _sharedKeyAudioCtx = null;
+    function getSharedKeyAudioCtx() {
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!_sharedKeyAudioCtx || _sharedKeyAudioCtx.state === 'closed') {
+          _sharedKeyAudioCtx = new Ctx();
+        }
+        if (_sharedKeyAudioCtx.state === 'suspended') {
+          _sharedKeyAudioCtx.resume();
+        }
+        return _sharedKeyAudioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    var DTMF_FREQS = {
+      '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
+      '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
+      '7': [852, 1209], '8': [852, 1336], '9': [852, 1477],
+      '0': [941, 1336]
+    };
+
+    function playDtmfKey(key) {
+      if (!soundOn) return;
+      try {
+        var ctx = getSharedKeyAudioCtx();
+        if (!ctx) return;
+        var freqs = DTMF_FREQS[String(key)];
+        var now = ctx.currentTime;
+        var g = ctx.createGain();
+        g.connect(ctx.destination);
+        if (freqs) {
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.14, now + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+          freqs.forEach(function(f) {
+            var osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, now);
+            osc.connect(g);
+            osc.start(now);
+            osc.stop(now + 0.09);
+          });
+        } else if (key === 'back') {
+          g.gain.setValueAtTime(0.12, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+          var ob = ctx.createOscillator();
+          ob.type = 'triangle';
+          ob.frequency.setValueAtTime(520, now);
+          ob.frequency.exponentialRampToValueAtTime(340, now + 0.06);
+          ob.connect(g);
+          ob.start(now);
+          ob.stop(now + 0.065);
+        } else if (key === 'clear') {
+          g.gain.setValueAtTime(0.13, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          var oc = ctx.createOscillator();
+          oc.type = 'triangle';
+          oc.frequency.setValueAtTime(420, now);
+          oc.frequency.setValueAtTime(310, now + 0.04);
+          oc.connect(g);
+          oc.start(now);
+          oc.stop(now + 0.09);
+        }
+      } catch (e) {}
+    }
+
     function playTone(freq, ms) {
       if (!soundOn) return;
       try {
@@ -1347,7 +1416,7 @@
     function pressDigit(d) {
       if (currentDigits.length >= 4) return;
       if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
-      playTone(620, 40);
+      playDtmfKey(d);
       currentDigits += d;
       renderDigits();
       if (currentDigits.length === 4) {
@@ -1356,6 +1425,8 @@
     }
 
     function backspaceDigit() {
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+      playDtmfKey('back');
       if (!currentDigits.length) return;
       currentDigits = currentDigits.slice(0, -1);
       if (currentDigits.length < 4 && activeOtpInfo) {
@@ -1365,7 +1436,11 @@
       renderDigits();
     }
 
-    function clearDigits() {
+    function clearDigits(withTone) {
+      if (withTone) {
+        if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {}
+        playDtmfKey('clear');
+      }
       currentDigits = '';
       resetActiveOrderCard();
       renderDigits();
