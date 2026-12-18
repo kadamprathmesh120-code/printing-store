@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>KADAM XEROX — Cash App</title>
   <link rel="manifest" href="/cash-manifest.json" />
-  <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
   <style>
     :root {
       --navy: #0a2463;
@@ -1105,6 +1105,23 @@
         b1.classList.toggle('muted', !soundOn);
       }
       if (b2) b2.textContent = soundOn ? 'ON' : 'OFF';
+      syncNativeBridge();
+    }
+
+    function syncNativeBridge() {
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.syncState === 'function') {
+          window.AndroidBridge.syncState(cashToken || '', !!soundOn);
+        }
+      } catch (e) {}
+    }
+
+    function markNativeBatch(batchKey) {
+      try {
+        if (batchKey && window.AndroidBridge && typeof window.AndroidBridge.markBatchAnnounced === 'function') {
+          window.AndroidBridge.markBatchAnnounced(String(batchKey));
+        }
+      } catch (e) {}
     }
 
     function toggleSound() {
@@ -1410,6 +1427,7 @@
       document.getElementById('loginCard').classList.add('hidden');
       document.getElementById('mainApp').classList.remove('hidden');
       isFirstAlertPoll = true;
+      syncNativeBridge();
       switchTab('home');
       clearDigits();
       loadPendingCash();
@@ -1449,6 +1467,7 @@
     function doCashLogout() {
       localStorage.removeItem('cashToken');
       cashToken = '';
+      syncNativeBridge();
       showLogin();
     }
 
@@ -1521,7 +1540,10 @@
           seenPendingAlertKeys.add(res.data.batchKey);
         }
         if (!res.data.batchKey || !seenStartedAlertKeys.has(res.data.batchKey)) {
-          if (res.data.batchKey) seenStartedAlertKeys.add(res.data.batchKey);
+          if (res.data.batchKey) {
+            seenStartedAlertKeys.add(res.data.batchKey);
+            markNativeBatch(res.data.batchKey);
+          }
           playPaytmSoundboxChime(true);
           (function(printerName, printType) {
             setTimeout(function() {
@@ -1565,7 +1587,10 @@
         if (isFirstAlertPoll) {
           alerts.forEach(function(a) {
             if (a.status === 'pending' && a.paymentMethod === 'cash') seenPendingAlertKeys.add(a.batchKey);
-            if (a.status === 'paid' || a.status === 'accepted') seenStartedAlertKeys.add(a.batchKey);
+            if (a.status === 'paid' || a.status === 'accepted') {
+              seenStartedAlertKeys.add(a.batchKey);
+              markNativeBatch(a.batchKey);
+            }
             if (a.isPrinted === 1) seenReadyAlertKeys.add(a.batchKey);
           });
           isFirstAlertPoll = false;
@@ -1575,6 +1600,7 @@
         alerts.forEach(function(a) {
           if (a.status === 'pending' && a.paymentMethod === 'cash' && !seenPendingAlertKeys.has(a.batchKey)) {
             seenPendingAlertKeys.add(a.batchKey);
+            markNativeBatch('pending:' + a.batchKey);
             playNotificationSound();
             setTimeout(function() { playPaytmSoundboxChime(true); }, 250);
             setFooter('🔔 ' + (a.customerName || 'Customer') + ' ₹' + a.totalPrice, 'busy');
@@ -1583,6 +1609,7 @@
 
           if ((a.status === 'paid' || a.status === 'accepted') && !seenStartedAlertKeys.has(a.batchKey)) {
             seenStartedAlertKeys.add(a.batchKey);
+            markNativeBatch(a.batchKey);
             if (a.paymentMethod !== 'cash') {
               playNotificationSound();
               setTimeout(function() { playPaytmSoundboxChime(false); }, 220);

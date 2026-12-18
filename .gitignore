@@ -26,6 +26,7 @@ downloads/
 test-data/
 *.mp3
 !public/*.mp3
+!android-cash-app/app/src/main/res/raw/*.mp3
 Desktop*/
 HP95224C*
 Kyocera*

@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.KadamCash" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:statusBarColor">#0B2459</item>
+        <item name="android:navigationBarColor">#061844</item>
+    </style>
+</resources>
