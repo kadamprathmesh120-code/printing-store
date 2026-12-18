@@ -1020,8 +1020,11 @@
               🔒 Pay ₹<span id="btnCashfreeAmount">5</span> Online
             </button>
           </div>
+          <button type="button" id="btnGoToCash" onclick="payWithCash()" style="width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:800;font-size:0.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 2px 6px rgba(245,158,11,0.12);">
+            💵 Pay Cash at Counter <span style="font-size:0.78rem;font-weight:700;background:#fef3c7;padding:2px 8px;border-radius:999px;border:1px solid #fcd34d;">Get 4-Digit Code</span>
+          </button>
           <div style="text-align:center;font-size:0.75rem;color:#64748b;margin-top:8px;">
-            Instant Auto-Print via UPI (GPay, PhonePe, Paytm, BHIM) • Cards • Net Banking
+            Instant Auto-Print via UPI (GPay, PhonePe, Paytm, BHIM) or Pay Cash with Counter Code
           </div>
         </div>
       </div>
@@ -1050,28 +1053,24 @@
           <div style="text-align:center;font-size:0.75rem;color:#64748b;margin-top:-6px;">UPI (Google Pay, PhonePe,
             Paytm, BHIM, CRED) • Cards • Net Banking</div>
 
-          <!-- LOCALHOST TEST ONLY: Cash button — hidden on production (Render) -->
-          <div id="localCashTestBtn" style="display:none;">
+          <!-- Cash at Counter Option (4-Digit OTP verified by shopkeeper) -->
+          <div id="localCashTestBtn" style="display:block;">
             <div style="display:flex;align-items:center;gap:8px;margin:4px 0;">
               <div style="flex:1;height:1px;background:#e2e8f0;"></div>
-              <span style="font-size:0.7rem;color:#94a3b8;font-weight:700;">LOCAL TEST ONLY</span>
+              <span style="font-size:0.7rem;color:#94a3b8;font-weight:700;">OR PAY AT COUNTER</span>
               <div style="flex:1;height:1px;background:#e2e8f0;"></div>
             </div>
             <button type="button" onclick="payWithCashLocalTest()" id="btnCashLocal"
-              style="width:100%;padding:14px;border-radius:14px;font-size:1rem;font-weight:800;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:2px dashed #4ade80;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
-              💵 Cash / Test (Localhost)
+              style="width:100%;padding:14px;border-radius:14px;font-size:1rem;font-weight:800;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(245,158,11,0.28);">
+              💵 Pay Cash (Get 4-Digit Code)
             </button>
-            <div style="text-align:center;font-size:0.7rem;color:#94a3b8;margin-top:4px;">Only visible on localhost — for kiosk testing</div>
+            <div style="text-align:center;font-size:0.72rem;color:#64748b;margin-top:4px;">Pay cash at counter &amp; tell the 4-digit code to start printing</div>
           </div>
         </div>
         <script>
-          // Show cash test button only on localhost
           (function() {
-            var host = window.location.hostname;
-            if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.')) {
-              var el = document.getElementById('localCashTestBtn');
-              if (el) el.style.display = 'block';
-            }
+            var el = document.getElementById('localCashTestBtn');
+            if (el) el.style.display = 'block';
           })();
 
           function payWithCashLocalTest() {
@@ -1222,6 +1221,14 @@
               📋 Copy Token
             </button>
           </div>
+        </div>
+
+        <!-- 1b. Huge 4-Digit Cash OTP Card (Visible while waiting for counter cash verification) -->
+        <div id="cashOtpBanner" style="display:none;background:linear-gradient(135deg,#FFFBEB,#FEF3C7);border:2.5px solid #F59E0B;border-radius:20px;padding:18px 16px;margin-bottom:14px;text-align:center;box-shadow:0 10px 24px rgba(245,158,11,0.18);">
+          <div style="font-size:0.78rem;font-weight:900;color:#B45309;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">💵 SHOW THIS CODE AT COUNTER</div>
+          <div id="cashOtpDigits" style="font-size:clamp(2.2rem,9vw,3rem);font-weight:900;color:#0F172A;letter-spacing:10px;font-family:monospace,sans-serif;background:#FFFFFF;border:2px dashed #D97706;border-radius:14px;padding:10px 14px;display:inline-block;margin:4px 0 8px;">----</div>
+          <div id="cashOtpDueAmount" style="font-size:1.05rem;font-weight:900;color:#92400E;margin-bottom:4px;">Pay ₹0 Cash at Counter</div>
+          <div style="font-size:0.8rem;font-weight:700;color:#78350F;line-height:1.4;">Pay cash to the shopkeeper and show this 4-digit code. Printing starts automatically as soon as entered!</div>
         </div>
 
         <!-- 2. Status Stepper Card (Light Mint / Emerald) -->
@@ -1619,7 +1626,10 @@
                   <button class="kiosk-cta-btn" id="btnIdcOnline" onclick="idcPayOnline()">
                     🔒 Pay ₹<span id="idcPayBtnAmount2">5</span> Online
                   </button>
-                  <div class="kiosk-cta-subtext">Instant Auto-Print via UPI / Cards</div>
+                  <button type="button" class="rpc-cash-btn" id="btnIdcCash" onclick="idcPayCash()" style="width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:800;font-size:0.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+                    💵 Pay Cash at Counter (Get Code)
+                  </button>
+                  <div class="kiosk-cta-subtext">Instant Auto-Print via UPI / Cards or Counter Code</div>
                 </div>
               </div>
             </div>
@@ -5013,12 +5023,29 @@
       }
 
       if (errEl) errEl.textContent = '';
+      if (btn) { btn.disabled = false; btn.innerHTML = '✅ Confirm &amp; Get Token'; }
       currentOrderIds = data.orders.map(function (o) { return o.orderId; });
       try { sessionStorage.setItem('last_order_ids', JSON.stringify(currentOrderIds)); } catch (e) { }
       document.getElementById('orderIdsSpan').textContent = currentOrderIds.join(', ');
       closePaymentSelectionModal();
       showStep('stepStatus');
-      updateStatusDisplay('paid', data.orders);
+      var cashOrdersForUi = (data.orders || []).map(function (o) {
+        return {
+          id: o.orderId,
+          customer_name: name,
+          file_name: o.fileName,
+          page_count: o.pageCount,
+          effective_pages: o.effectivePages,
+          copies: o.copies,
+          price: o.price,
+          payment_method: 'cash',
+          status: 'pending',
+          cash_otp: o.cashOtp || data.cashOtp || null,
+          cash_otp_used: 0
+        };
+      });
+      updateStatusDisplay('pending', cashOrdersForUi);
+      startAutoStatusPolling();
     }
 
 
@@ -6079,23 +6106,33 @@
         if (btn) btn.textContent = '📶 Reconnecting (' + attempt + '/' + max + ')...';
       })
         .then(function (data) {
-          return fetch('/api/orders/' + encodeURIComponent(data.orderId) + '/pay-cash', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
-          })
-            .then(function (r) { return r.json(); })
-            .then(function (cData) {
-              if (cData.error) throw new Error(cData.error);
-              showStep('stepStatus');
-              updateStatusDisplay('paid', [{ id: data.orderId, status: 'paid' }]);
-            });
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '💵 Pay Cash at Counter (Get Code)';
+          }
+          currentOrderIds = [data.orderId];
+          try { sessionStorage.setItem('last_order_ids', JSON.stringify(currentOrderIds)); } catch (e) { }
+          var spanEl = document.getElementById('orderIdsSpan');
+          if (spanEl) spanEl.textContent = data.orderId;
+          showStep('stepStatus');
+          updateStatusDisplay('pending', [{
+            id: data.orderId,
+            file_name: 'ID Card Print',
+            page_count: 1,
+            price: data.price,
+            status: 'pending',
+            payment_method: 'cash',
+            cash_otp: data.cashOtp || null,
+            cash_otp_used: 0
+          }]);
+          startAutoStatusPolling();
         })
         .catch(function (err) {
           if (btn) {
             btn.disabled = false;
-            btn.textContent = '💵 Pay Cash at Counter';
+            btn.textContent = '💵 Pay Cash at Counter (Get Code)';
           }
-          alert('Cash payment failed: ' + (err.message || 'Server error. Please try again.'));
+          alert('Cash order failed: ' + (err.message || 'Server error. Please try again.'));
         });
     }
 
@@ -7003,6 +7040,22 @@
       var allPrinted = orders.length > 0 && orders.every(function (o) { return o.is_printed === 1; });
       var anyAccepted = orders.some(function (o) { return o.status === 'accepted'; });
       var anyRejected = orders.some(function (o) { return o.status === 'rejected'; });
+      var firstCashOtp = '';
+      for (var ci = 0; ci < orders.length; ci++) {
+        if (orders[ci].cash_otp) { firstCashOtp = String(orders[ci].cash_otp); break; }
+      }
+      var cashOtpBanner = document.getElementById('cashOtpBanner');
+      if (cashOtpBanner) {
+        if (isCash && !anyAccepted && !allPrinted && !anyRejected && firstCashOtp) {
+          cashOtpBanner.style.display = 'block';
+          var otpDigitsEl = document.getElementById('cashOtpDigits');
+          if (otpDigitsEl) otpDigitsEl.textContent = firstCashOtp;
+          var otpDueEl = document.getElementById('cashOtpDueAmount');
+          if (otpDueEl) otpDueEl.textContent = 'Pay ₹' + Math.round(totalPrice) + ' Cash at Counter';
+        } else {
+          cashOtpBanner.style.display = 'none';
+        }
+      }
 
       // Calculate batch aggregates
       var totalPdfPages = 0;
@@ -7170,21 +7223,25 @@
         if (s3IconDef) s3IconDef.textContent = '🖨️';
         // Paid / Pending
         if (isCash) {
-          if (tokenNoticeEl) tokenNoticeEl.innerHTML = 'Show your <strong>Token Number</strong> at the shop counter or send 1-Tap WhatsApp to pay cash & start printing!';
+          if (tokenNoticeEl) tokenNoticeEl.innerHTML = firstCashOtp
+            ? ('Show Cash Code <strong>' + escapeHtml(firstCashOtp) + '</strong> at the counter and pay ₹' + Math.round(totalPrice) + ' to start printing automatically!')
+            : 'Show your <strong>Token Number</strong> at the counter to pay cash &amp; start printing!';
           if (line) line.style.width = '33%';
           if (s1) s1.className = 'step-item completed';
           if (s2) s2.className = 'step-item active';
           if (s3) s3.className = 'step-item';
           if (s4) s4.className = 'step-item';
 
-          if (badge) badge.textContent = 'Cash Order - Pay at Counter';
-          if (msg) msg.textContent = 'Please visit Counter 1 to pay cash and start printing.';
+          if (badge) badge.textContent = 'Cash Order - Show Code at Counter';
+          if (msg) msg.textContent = firstCashOtp ? ('Cash Code: ' + firstCashOtp + ' — Pay ₹' + Math.round(totalPrice) + ' at counter.') : 'Please visit counter to pay cash and start printing.';
 
           if (noticeBox) {
             noticeBox.className = 'notice-box cash';
             if (nIcon) nIcon.textContent = '💵';
-            if (nTitle) nTitle.textContent = 'Pay Cash at Store Counter';
-            if (nBody) nBody.textContent = 'Show your Token ID at Counter 1 and pay cash. Store staff will accept and print immediately.';
+            if (nTitle) nTitle.textContent = firstCashOtp ? ('Cash Code: ' + firstCashOtp) : 'Pay Cash at Store Counter';
+            if (nBody) nBody.textContent = firstCashOtp
+              ? ('Tell Cash Code ' + firstCashOtp + ' and pay ₹' + Math.round(totalPrice) + ' at the counter. Printing starts immediately!')
+              : 'Show your Token ID at counter and pay cash. Store staff will accept and print immediately.';
             if (nPill) {
               nPill.style.display = 'inline-block';
               nPill.textContent = 'Amount Due: ₹' + totalPrice.toFixed(2);
@@ -7249,7 +7306,8 @@
         if (anyRejected) { updateStatusDisplay('rejected', orders); return; }
         var anyAccepted = orders.some(function (o) { return o.status === 'accepted'; });
         if (anyAccepted) { updateStatusDisplay('accepted', orders); return; }
-        updateStatusDisplay('paid', orders);
+        var anyPaid = orders.some(function (o) { return o.status === 'paid'; });
+        updateStatusDisplay(anyPaid ? 'paid' : 'pending', orders);
       });
     }
 

@@ -68,6 +68,9 @@ try { db.exec(`ALTER TABLE orders ADD COLUMN used_magic INTEGER NOT NULL DEFAULT
 try { db.exec(`ALTER TABLE orders ADD COLUMN was_cropped INTEGER NOT NULL DEFAULT 0`); } catch (e) {}
 try { db.exec(`ALTER TABLE orders ADD COLUMN paid_at DATETIME`); } catch (e) {}
 try { db.exec(`ALTER TABLE orders ADD COLUMN reprint_count INTEGER NOT NULL DEFAULT 0`); } catch (e) {}
+try { db.exec(`ALTER TABLE orders ADD COLUMN cash_otp TEXT`); } catch (e) {}
+try { db.exec(`ALTER TABLE orders ADD COLUMN cash_otp_used INTEGER NOT NULL DEFAULT 0`); } catch (e) {}
+try { db.exec(`ALTER TABLE orders ADD COLUMN cash_otp_created_at DATETIME`); } catch (e) {}
 
 module.exports = db;
 

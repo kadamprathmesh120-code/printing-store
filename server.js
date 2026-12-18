@@ -515,6 +515,11 @@ let serverQueueProcessing = false;
 async function processServerPrintQueue() {
   if (serverQueueProcessing) return;
   serverQueueProcessing = true;
+  if (process.env.DISABLE_PHYSICAL_PRINT === '1') {
+    serverQueueProcessing = false;
+    return;
+  }
+
   try {
     const printers = await getPrintersHidden();
     if (!printers || printers.length === 0) {
@@ -844,6 +849,83 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 const activeAdminTokens = new Set();
 
+// Persistent HMAC secret for Father's Cash OTP mobile app (30-day session across restarts)
+function getCashHmacSecret() {
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('cash_hmac_secret');
+    if (row && row.value) return row.value;
+    const secret = crypto.randomBytes(32).toString('hex');
+    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run('cash_hmac_secret', secret);
+    return secret;
+  } catch (e) {
+    return crypto.createHash('sha256').update(String(ADMIN_PASSWORD) + '_cash_secret').digest('hex');
+  }
+}
+
+function issueCashToken() {
+  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + (30 * 24 * 60 * 60 * 1000), nonce: crypto.randomBytes(8).toString('hex') })).toString('base64url');
+  const sig = crypto.createHmac('sha256', getCashHmacSecret()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyCashToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', getCashHmacSecret()).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return false;
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Boolean(decoded && decoded.exp && decoded.exp > Date.now());
+  } catch (e) {
+    return false;
+  }
+}
+
+function generateUniqueCashOtp() {
+  const activeRows = db.prepare(`
+    SELECT DISTINCT cash_otp FROM orders
+    WHERE cash_otp IS NOT NULL
+      AND cash_otp_used = 0
+      AND status IN ('pending', 'paid')
+      AND COALESCE(cash_otp_created_at, created_at) >= datetime('now', '-6 hours')
+  `).all();
+  const usedSet = new Set(activeRows.map(r => String(r.cash_otp)));
+  for (let i = 0; i < 60; i++) {
+    const code = String(crypto.randomInt(1000, 10000));
+    if (!usedSet.has(code)) return code;
+  }
+  return String(crypto.randomInt(1000, 10000));
+}
+
+app.post('/api/cash/login', (req, res) => {
+  const pin = req.body && (req.body.pin || req.body.password);
+  if (!pin) return res.status(400).json({ error: 'PIN is required' });
+  const cashPin = process.env.CASH_PIN || ADMIN_PASSWORD;
+  if (String(pin).trim() !== String(cashPin) && String(pin).trim() !== String(ADMIN_PASSWORD)) {
+    return res.status(401).json({ error: 'Wrong PIN' });
+  }
+  return res.json({ success: true, token: issueCashToken() });
+});
+
+app.post('/api/cash/verify', (req, res) => {
+  const token = req.headers['x-cash-token'] || (req.body && req.body.token);
+  if (verifyCashToken(token)) return res.json({ valid: true });
+  return res.status(401).json({ valid: false, error: 'Session expired' });
+});
+
+app.use('/api/cash', (req, res, next) => {
+  if (req.path === '/login' || req.path === '/verify') return next();
+  const token = req.headers['x-cash-token'];
+  if (!verifyCashToken(token)) {
+    return res.status(401).json({ error: 'Please log in with Shop PIN' });
+  }
+  next();
+});
+
 // ---------------------------------------------------------------------------
 // Admin Login API — verify password and issue a session token
 // ---------------------------------------------------------------------------
@@ -1004,11 +1086,12 @@ app.post('/api/upload', (req, res) => {
 
       const copyCount = parseInt(copies) || 1;
       const batchId = 'batch_' + uuidv4();
-      // All uploaded orders start as 'pending' until paid (online) or accepted (cash)
+      const cashOtp = (paymentMethod === 'cash') ? generateUniqueCashOtp() : null;
+      // All uploaded orders start as 'pending' until paid (online) or OTP-verified (cash)
       const initialStatus = 'pending';
       const stmt = db.prepare(`
-        INSERT INTO orders (id, customer_name, file_name, file_path, page_count, print_type, print_side, price, payment_method, status, mobile_number, order_notes, orientation, copies, page_range, effective_pages, total_sheets, price_before_discount, discount_amount, pricing_type, pages_per_sheet, batch_id, used_magic, was_cropped)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO orders (id, customer_name, file_name, file_path, page_count, print_type, print_side, price, payment_method, status, mobile_number, order_notes, orientation, copies, page_range, effective_pages, total_sheets, price_before_discount, discount_amount, pricing_type, pages_per_sheet, batch_id, used_magic, was_cropped, cash_otp, cash_otp_used, cash_otp_created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP ELSE NULL END)
       `);
 
       const orders = [];
@@ -1173,7 +1256,7 @@ app.post('/api/upload', (req, res) => {
         const fileUsedMagic = isPdfFile ? 0 : ((req.body['usedMagic_' + file.originalname] !== undefined) ? parseInt(req.body['usedMagic_' + file.originalname]) : (req.body.usedMagic === '1' || req.body.usedMagic === 'true' || req.body.usedMagic === 1 ? 1 : 0));
         const fileWasCropped = isPdfFile ? 0 : ((req.body['wasCropped_' + file.originalname] !== undefined) ? parseInt(req.body['wasCropped_' + file.originalname]) : (req.body.wasCropped === '1' || req.body.wasCropped === 'true' || req.body.wasCropped === 1 ? 1 : 0));
 
-        stmt.run(id, customerName, file.originalname, file.filename, pages, printType, printSide, price, paymentMethod, initialStatus, mobileNumber || null, orderNotes || null, orientation || 'portrait', copyCount, pageRange || 'all', effectivePages, sheets, filePriceBeforeDiscount, fileDiscountAmount, (!isColor && totalSheetsWithCopies > 20) ? 'bulk' : 'standard', pagesPerSheet, batchId, fileUsedMagic, fileWasCropped);
+        stmt.run(id, customerName, file.originalname, file.filename, pages, printType, printSide, price, paymentMethod, initialStatus, mobileNumber || null, orderNotes || null, orientation || 'portrait', copyCount, pageRange || 'all', effectivePages, sheets, filePriceBeforeDiscount, fileDiscountAmount, (!isColor && totalSheetsWithCopies > 20) ? 'bulk' : 'standard', pagesPerSheet, batchId, fileUsedMagic, fileWasCropped, cashOtp, 0, cashOtp);
 
 
         orders.push({
@@ -1187,6 +1270,7 @@ app.post('/api/upload', (req, res) => {
           priceBeforeDiscount: filePriceBeforeDiscount,
           discountAmount: fileDiscountAmount,
           pricingType: (!isColor && totalSheetsWithCopies > 20) ? 'bulk' : 'standard',
+          cashOtp: cashOtp || null,
           signatureInfo: signatureInfo || null
         });
         totalPrice += price;
@@ -1205,7 +1289,8 @@ app.post('/api/upload', (req, res) => {
         pageRange,
         printType: printType === 'bw' ? 'Black & White' : 'Color',
         printSide: printSide === 'both' ? 'Both Sides' : 'Single Side',
-        paymentMethod
+        paymentMethod,
+        cashOtp: cashOtp || null
       });
     } catch (err) {
       console.error('Upload error:', err);
@@ -1433,21 +1518,40 @@ app.post('/api/orders/:id/confirm-payment', (req, res) => {
   }
 });
 
-// Cash payment for ID copy (and regular orders) — marks order as paid (awaiting admin approval to print)
+// Cash payment OTP generation — keeps order pending until Father verifies OTP at counter
 app.post('/api/orders/:id/pay-cash', (req, res) => {
   try {
     const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    // Set status to 'paid' (Cash Confirmed - Awaiting Admin Approval to Print)
+    const batchOrders = order.batch_id
+      ? db.prepare('SELECT * FROM orders WHERE batch_id = ?').all(order.batch_id)
+      : [order];
+    const cashOtp = batchOrders.find(o => o.cash_otp && o.cash_otp_used === 0)?.cash_otp || generateUniqueCashOtp();
+    const totalPrice = batchOrders.reduce((s, o) => s + (o.price || 0), 0);
+
     if (order.batch_id) {
-      db.prepare('UPDATE orders SET status = ?, payment_method = ?, paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE batch_id = ?').run('paid', 'cash', order.batch_id);
+      db.prepare(`
+        UPDATE orders
+        SET payment_method = 'cash',
+            cash_otp = COALESCE(cash_otp, ?),
+            cash_otp_used = COALESCE(cash_otp_used, 0),
+            cash_otp_created_at = COALESCE(cash_otp_created_at, CURRENT_TIMESTAMP)
+        WHERE batch_id = ? AND status = 'pending'
+      `).run(cashOtp, order.batch_id);
     } else {
-      db.prepare('UPDATE orders SET status = ?, payment_method = ?, paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE id = ?').run('paid', 'cash', req.params.id);
+      db.prepare(`
+        UPDATE orders
+        SET payment_method = 'cash',
+            cash_otp = COALESCE(cash_otp, ?),
+            cash_otp_used = COALESCE(cash_otp_used, 0),
+            cash_otp_created_at = COALESCE(cash_otp_created_at, CURRENT_TIMESTAMP)
+        WHERE id = ? AND status = 'pending'
+      `).run(cashOtp, req.params.id);
     }
-    console.log(`Cash payment recorded for order ${req.params.id}. Awaiting admin approval.`);
-    res.json({ success: true, message: 'Cash payment recorded. Waiting for admin approval.' });
+    console.log(`Cash OTP ${cashOtp} issued for order ${req.params.id}. Awaiting counter verification.`);
+    res.json({ success: true, status: order.status, cashOtp, price: totalPrice, message: 'Show code at counter & pay cash to start printing.' });
   } catch (err) {
     console.error('pay-cash error:', err);
     res.status(500).json({ error: 'Server error: ' + err.message });
@@ -2052,6 +2156,116 @@ async function printFile(filePath, fileName, printer, printType, printSide, page
   }
 }
 
+async function acceptAndPrintBatchOrders(batchOrders, payMethod, explicitPrinter) {
+  let count = 0;
+  const acceptedList = [];
+  for (const bOrder of batchOrders) {
+    if (['paid', 'payment_failed', 'pending', 'created'].includes(bOrder.status)) {
+      tracker.unmarkOrderPrinted(bOrder.id);
+      const finalPayMethod = (['payment_failed', 'pending', 'created'].includes(bOrder.status)) ? payMethod : (bOrder.payment_method || payMethod);
+      db.prepare("UPDATE orders SET status = 'accepted', payment_method = ?, cash_otp_used = 1, is_printed = 0, paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE id = ?").run(finalPayMethod, bOrder.id);
+
+      const printer = await resolvePrinterName(explicitPrinter || bOrder.printer_name, bOrder.print_type === 'color');
+      db.prepare('UPDATE orders SET printer_name = ? WHERE id = ?').run(printer, bOrder.id);
+      bOrder.resolvedPrinter = printer;
+      acceptedList.push(bOrder);
+      count++;
+    }
+  }
+
+  if (process.env.DISABLE_PHYSICAL_PRINT === '1') {
+    return count;
+  }
+
+  try {
+    const printers = await getPrintersHidden();
+    const printerGroups = new Map();
+    for (const bOrder of acceptedList) {
+      const hasPrinter = printers.some(p => matchPrinter(p.name, bOrder.resolvedPrinter));
+      if (hasPrinter) {
+        if (!printerGroups.has(bOrder.resolvedPrinter)) {
+          printerGroups.set(bOrder.resolvedPrinter, []);
+        }
+        printerGroups.get(bOrder.resolvedPrinter).push(bOrder);
+      }
+    }
+
+    for (const [printer, groupOrders] of printerGroups.entries()) {
+      if (groupOrders.length === 1) {
+        const bOrder = groupOrders[0];
+        tracker.markOrderPrinted(bOrder.id);
+        if (bOrder.is_id_copy) {
+          const frontPath = path.join(__dirname, 'uploads', bOrder.file_path);
+          const backPath = bOrder.back_file_path ? path.join(__dirname, 'uploads', bOrder.back_file_path) : '';
+          const combinedPath = path.join(__dirname, 'uploads', 'combined_' + bOrder.file_path);
+          await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath, backPath, outputPath: combinedPath });
+          await printFile(combinedPath, 'combined_' + bOrder.file_name, printer, bOrder.print_type, bOrder.print_side, bOrder.page_range, bOrder.copies, bOrder.orientation);
+        } else {
+          await printFile(path.join(__dirname, 'uploads', bOrder.file_path), bOrder.file_name, printer, bOrder.print_type, bOrder.print_side, bOrder.page_range, bOrder.copies, bOrder.orientation);
+        }
+      } else if (groupOrders.length > 1) {
+        // COMBINE MULTI-FILE ORDER INTO A SINGLE CONTINUOUS PRINT JOB!
+        groupOrders.forEach(o => tracker.markOrderPrinted(o.id));
+        const itemsToCombine = [];
+        const tempVerifiedFiles = [];
+        for (const bOrder of groupOrders) {
+          let itemPath = path.join(__dirname, 'uploads', bOrder.file_path);
+          let backPath = bOrder.back_file_path ? path.join(__dirname, 'uploads', bOrder.back_file_path) : '';
+          const itemExt = path.extname(bOrder.file_name).toLowerCase();
+          if (itemExt === '.pdf') {
+            const sPrep = await prepareVerifiedPdfPathServer(itemPath, bOrder.id);
+            if (sPrep.tempVerifiedPath) {
+              itemPath = sPrep.path;
+              tempVerifiedFiles.push(sPrep.tempVerifiedPath);
+            }
+          }
+          itemsToCombine.push({
+            filePath: itemPath,
+            fileName: bOrder.file_name,
+            ext: itemExt,
+            isIdCopy: !!bOrder.is_id_copy,
+            runIdCombine: !!bOrder.is_id_copy,
+            backFilePath: backPath,
+            pageRange: bOrder.page_range,
+            orientation: (bOrder.orientation || 'portrait').toLowerCase()
+          });
+        }
+
+        const firstOrder = groupOrders[0];
+        const isDuplex = groupOrders.some(o => o.print_side === 'both');
+        const mergedPdfPath = path.join(__dirname, 'uploads', `merged_batch_${Date.now()}_${uuidv4().substring(0, 8)}.pdf`);
+
+        await combiner.combineBatchFilesToPdf(itemsToCombine, mergedPdfPath, { isDuplex });
+        for (const tvf of tempVerifiedFiles) {
+          if (fs.existsSync(tvf)) {
+            try { fs.unlinkSync(tvf); } catch (e) {}
+          }
+        }
+        const copyNum = Math.max(1, parseInt(firstOrder.copies) || 1);
+        const orient = (firstOrder.orientation || 'portrait').toLowerCase();
+
+        const opts = {
+          printer,
+          monochrome: firstOrder.print_type === 'bw',
+          side: isDuplex ? 'duplex' : 'simplex',
+          copies: copyNum,
+          orientation: orient,
+          paperSize: 'A4',
+          pagesPerSheet: firstOrder.pages_per_sheet || 1
+        };
+        console.log(`[SERVER BATCH PRINT] Printing merged customer batch (${groupOrders.length} files) to ${printer}`);
+        await printPdfSilent(mergedPdfPath, opts);
+        if (fs.existsSync(mergedPdfPath)) {
+          try { fs.unlinkSync(mergedPdfPath); } catch (e) { }
+        }
+      }
+    }
+  } catch (e) {
+    console.error('Accept direct print error:', e.message);
+  }
+  return count;
+}
+
 app.post('/api/admin/orders/:id/accept', async (req, res) => {
   try {
     const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(req.params.id);
@@ -2069,113 +2283,152 @@ app.post('/api/admin/orders/:id/accept', async (req, res) => {
     }
 
     const payMethod = (req.body && req.body.paymentMethod) || 'cash';
-    let count = 0;
-
-    const acceptedList = [];
-    for (const bOrder of batchOrders) {
-      if (['paid', 'payment_failed', 'pending', 'created'].includes(bOrder.status)) {
-        tracker.unmarkOrderPrinted(bOrder.id);
-        const finalPayMethod = (['payment_failed', 'pending', 'created'].includes(bOrder.status)) ? payMethod : (bOrder.payment_method || payMethod);
-        db.prepare("UPDATE orders SET status = 'accepted', payment_method = ?, is_printed = 0, paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE id = ?").run(finalPayMethod, bOrder.id);
-
-        const printer = await resolvePrinterName(req.body && req.body.printer, bOrder.print_type === 'color');
-        db.prepare('UPDATE orders SET printer_name = ? WHERE id = ?').run(printer, bOrder.id);
-        bOrder.resolvedPrinter = printer;
-        acceptedList.push(bOrder);
-        count++;
-      }
-    }
-
-    try {
-      const printers = await getPrintersHidden();
-      const printerGroups = new Map();
-      for (const bOrder of acceptedList) {
-        const hasPrinter = printers.some(p => matchPrinter(p.name, bOrder.resolvedPrinter));
-        if (hasPrinter) {
-          if (!printerGroups.has(bOrder.resolvedPrinter)) {
-            printerGroups.set(bOrder.resolvedPrinter, []);
-          }
-          printerGroups.get(bOrder.resolvedPrinter).push(bOrder);
-        }
-      }
-
-      for (const [printer, groupOrders] of printerGroups.entries()) {
-        if (groupOrders.length === 1) {
-          const bOrder = groupOrders[0];
-          tracker.markOrderPrinted(bOrder.id);
-          if (bOrder.is_id_copy) {
-            const frontPath = path.join(__dirname, 'uploads', bOrder.file_path);
-            const backPath = bOrder.back_file_path ? path.join(__dirname, 'uploads', bOrder.back_file_path) : '';
-            const combinedPath = path.join(__dirname, 'uploads', 'combined_' + bOrder.file_path);
-            await runPsScript(path.join(__dirname, 'combine-idcopy.ps1'), { frontPath, backPath, outputPath: combinedPath });
-            await printFile(combinedPath, 'combined_' + bOrder.file_name, printer, bOrder.print_type, bOrder.print_side, bOrder.page_range, bOrder.copies, bOrder.orientation);
-          } else {
-            await printFile(path.join(__dirname, 'uploads', bOrder.file_path), bOrder.file_name, printer, bOrder.print_type, bOrder.print_side, bOrder.page_range, bOrder.copies, bOrder.orientation);
-          }
-        } else if (groupOrders.length > 1) {
-          // COMBINE MULTI-FILE ORDER INTO A SINGLE CONTINUOUS PRINT JOB!
-          groupOrders.forEach(o => tracker.markOrderPrinted(o.id));
-          const itemsToCombine = [];
-          const tempVerifiedFiles = [];
-          for (const bOrder of groupOrders) {
-            let itemPath = path.join(__dirname, 'uploads', bOrder.file_path);
-            let backPath = bOrder.back_file_path ? path.join(__dirname, 'uploads', bOrder.back_file_path) : '';
-            const itemExt = path.extname(bOrder.file_name).toLowerCase();
-            if (itemExt === '.pdf') {
-              const sPrep = await prepareVerifiedPdfPathServer(itemPath, bOrder.id);
-              if (sPrep.tempVerifiedPath) {
-                itemPath = sPrep.path;
-                tempVerifiedFiles.push(sPrep.tempVerifiedPath);
-              }
-            }
-            itemsToCombine.push({
-              filePath: itemPath,
-              fileName: bOrder.file_name,
-              ext: itemExt,
-              isIdCopy: !!bOrder.is_id_copy,
-              runIdCombine: !!bOrder.is_id_copy,
-              backFilePath: backPath,
-              pageRange: bOrder.page_range,
-              orientation: (bOrder.orientation || 'portrait').toLowerCase()
-            });
-          }
-
-          const firstOrder = groupOrders[0];
-          const isDuplex = groupOrders.some(o => o.print_side === 'both');
-          const mergedPdfPath = path.join(__dirname, 'uploads', `merged_batch_${Date.now()}_${uuidv4().substring(0, 8)}.pdf`);
-
-          await combiner.combineBatchFilesToPdf(itemsToCombine, mergedPdfPath, { isDuplex });
-          for (const tvf of tempVerifiedFiles) {
-            if (fs.existsSync(tvf)) {
-              try { fs.unlinkSync(tvf); } catch (e) {}
-            }
-          }
-          const copyNum = Math.max(1, parseInt(firstOrder.copies) || 1);
-          const orient = (firstOrder.orientation || 'portrait').toLowerCase();
-
-          const opts = {
-            printer,
-            monochrome: firstOrder.print_type === 'bw',
-            side: isDuplex ? 'duplex' : 'simplex',
-            copies: copyNum,
-            orientation: orient,
-            paperSize: 'A4',
-            pagesPerSheet: firstOrder.pages_per_sheet || 1
-          };
-          console.log(`[SERVER BATCH PRINT] Printing merged customer batch (${groupOrders.length} files) to ${printer}`);
-          await printPdfSilent(mergedPdfPath, opts);
-          if (fs.existsSync(mergedPdfPath)) {
-            try { fs.unlinkSync(mergedPdfPath); } catch (e) { }
-          }
-        }
-      }
-    } catch (e) {
-      console.error('Accept direct print error:', e.message);
-    }
+    const explicitPrinter = req.body && req.body.printer;
+    const count = await acceptAndPrintBatchOrders(batchOrders, payMethod, explicitPrinter);
 
     res.json({ success: true, message: `Accepted ${count} order file(s)` });
   } catch (err) {
     console.error('Accept batch error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Father's Cash OTP Verification APIs
+// ---------------------------------------------------------------------------
+function findCashBatchByOtp(rawOtp) {
+  const otp = String(rawOtp || '').replace(/\D/g, '').trim();
+  if (otp.length !== 4) return { error: 'Enter 4-digit code', status: 400 };
+  const rows = db.prepare(`
+    SELECT * FROM orders
+    WHERE cash_otp = ?
+    ORDER BY created_at DESC, rowid DESC
+  `).all(otp);
+  if (!rows || rows.length === 0) {
+    return { error: 'Wrong Code! Please check customer phone.', status: 404 };
+  }
+  const latest = rows[0];
+  const latestKey = latest.batch_id || latest.id;
+  const batchOrders = rows.filter(r => (r.batch_id || r.id) === latestKey);
+
+  if (batchOrders.every(o => o.cash_otp_used === 1 || o.status === 'accepted')) {
+    return { error: 'Already Printed! This code was already used.', alreadyUsed: true, status: 409, batchOrders };
+  }
+  if (batchOrders.some(o => o.status === 'rejected')) {
+    return { error: 'This order was cancelled.', status: 410 };
+  }
+  // Expire unused OTP after 4 hours
+  const createdMs = new Date((latest.cash_otp_created_at || latest.created_at || '') + 'Z').getTime();
+  if (Number.isFinite(createdMs) && (Date.now() - createdMs) > 4 * 60 * 60 * 1000) {
+    return { error: 'Code expired. Ask customer to re-upload.', status: 410 };
+  }
+  return { otp, batchOrders };
+}
+
+app.post('/api/cash/lookup-otp', (req, res) => {
+  try {
+    const found = findCashBatchByOtp(req.body && req.body.otp);
+    if (found.error) {
+      return res.status(found.status || 400).json({ error: found.error, alreadyUsed: !!found.alreadyUsed });
+    }
+    const { otp, batchOrders } = found;
+    const first = batchOrders[0];
+    const totalPrice = Math.round(batchOrders.reduce((s, o) => s + (o.price || 0), 0));
+    const totalPages = batchOrders.reduce((s, o) => s + (Math.max(1, parseInt(o.effective_pages || o.page_count, 10) || 1) * Math.max(1, parseInt(o.copies, 10) || 1)), 0);
+    return res.json({
+      found: true,
+      otp,
+      customerName: first.customer_name || 'Customer',
+      totalPrice,
+      fileCount: batchOrders.length,
+      totalPages,
+      printType: batchOrders.some(o => o.print_type === 'color') ? 'Color' : 'B&W',
+      createdAt: first.created_at
+    });
+  } catch (err) {
+    console.error('Cash lookup error:', err);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/cash/confirm-otp', async (req, res) => {
+  try {
+    const found = findCashBatchByOtp(req.body && req.body.otp);
+    if (found.error) {
+      return res.status(found.status || 400).json({ error: found.error, alreadyUsed: !!found.alreadyUsed });
+    }
+    const { otp, batchOrders } = found;
+    const first = batchOrders[0];
+    const totalPrice = Math.round(batchOrders.reduce((s, o) => s + (o.price || 0), 0));
+    const count = await acceptAndPrintBatchOrders(batchOrders, 'cash', null);
+    console.log(`[CASH OTP] Verified #${otp} for "${first.customer_name}" (₹${totalPrice}, ${count} files) -> Accepted & Sent to Auto-Print`);
+    return res.json({
+      success: true,
+      otp,
+      customerName: first.customer_name || 'Customer',
+      totalPrice,
+      fileCount: batchOrders.length,
+      acceptedCount: count
+    });
+  } catch (err) {
+    console.error('Cash confirm error:', err);
+    return res.status(500).json({ error: 'Server error: ' + err.message });
+  }
+});
+
+function groupCashOrderBatches(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const k = r.batch_id || r.id;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const list = [];
+  for (const batch of groups.values()) {
+    const first = batch[0];
+    list.push({
+      otp: first.cash_otp || '',
+      customerName: first.customer_name || 'Customer',
+      totalPrice: Math.round(batch.reduce((s, o) => s + (o.price || 0), 0)),
+      fileCount: batch.length,
+      paidAt: first.paid_at || first.created_at,
+      createdAt: first.created_at
+    });
+  }
+  return list;
+}
+
+app.get('/api/cash/pending', (req, res) => {
+  try {
+    const rows = db.prepare(`
+      SELECT * FROM orders
+      WHERE payment_method = 'cash'
+        AND status IN ('pending', 'paid')
+        AND cash_otp IS NOT NULL
+        AND cash_otp_used = 0
+        AND COALESCE(cash_otp_created_at, created_at) >= datetime('now', '-4 hours')
+      ORDER BY created_at DESC, rowid DESC
+    `).all();
+    res.json(groupCashOrderBatches(rows));
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/cash/transactions', (req, res) => {
+  try {
+    const rows = db.prepare(`
+      SELECT * FROM orders
+      WHERE payment_method = 'cash'
+        AND status = 'accepted'
+        AND date(COALESCE(paid_at, created_at), 'localtime') = date('now', 'localtime')
+      ORDER BY COALESCE(paid_at, created_at) DESC, rowid DESC
+      LIMIT 120
+    `).all();
+    const list = groupCashOrderBatches(rows);
+    const totalCollected = list.reduce((s, item) => s + (item.totalPrice || 0), 0);
+    res.json({ totalCollected, count: list.length, items: list });
+  } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -3114,18 +3367,19 @@ app.post('/api/upload-id-copy', (req, res) => {
       const price = (printType === 'bw' ? 5 : (printSide === 'both' ? 15 : 10)) * numCopies;
 
       const id = uuidv4();
+      const cashOtp = (paymentMethod === 'cash') ? generateUniqueCashOtp() : null;
       const stmt = db.prepare(`
-        INSERT INTO orders (id, customer_name, file_name, file_path, back_file_name, back_file_path, back_enabled, page_count, print_type, print_side, price, payment_method, status, is_id_copy, copies, used_magic, was_cropped)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 0, 1)
+        INSERT INTO orders (id, customer_name, file_name, file_path, back_file_name, back_file_path, back_enabled, page_count, print_type, print_side, price, payment_method, status, is_id_copy, copies, used_magic, was_cropped, cash_otp, cash_otp_used, cash_otp_created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 0, 1, ?, ?, CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP ELSE NULL END)
       `);
       stmt.run(id, customerName, frontFile.originalname, frontFile.filename,
         backFile ? backFile.originalname : null,
         backFile ? backFile.filename : null,
         isBack ? 1 : 0,
-        pages, printType, printSide || 'single', price, paymentMethod, initialStatus, numCopies);
+        pages, printType, printSide || 'single', price, paymentMethod, initialStatus, numCopies, cashOtp, 0, cashOtp);
 
 
-      res.json({ orderId: id, price, message: `ID Copy uploaded (${isBack ? 'Front+Back' : 'Front only'})` });
+      res.json({ orderId: id, price, cashOtp: cashOtp || null, message: `ID Copy uploaded (${isBack ? 'Front+Back' : 'Front only'})` });
     } catch (err) {
       console.error('ID Copy upload error:', err);
       res.status(500).json({ error: 'Server error: ' + err.message });

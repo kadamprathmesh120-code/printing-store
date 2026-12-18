@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b2459" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>KADAM XEROX — Cash App</title>
+  <link rel="manifest" href="/cash-manifest.json" />
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <style>
+    :root {
+      --navy: #0a2463;
+      --navy-deep: #061844;
+      --navy-bright: #1947a8;
+      --gold: #facc15;
+      --gold-warm: #fde047;
+      --green: #16a34a;
+      --green-dark: #15803d;
+      --bg: #f3f6fc;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      background: #dce5f5;
+      color: var(--navy-deep);
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 450px;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ================= HERO HEADER (Exact Match to Mockup) ================= */
+    .hero-wrap {
+      flex-shrink: 0;
+      position: relative;
+      height: clamp(148px, 20.5dvh, 178px);
+      background: #f3f6fc;
+      overflow: hidden;
+    }
+    .hero-bg-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+    .hero-mascot {
+      position: absolute;
+      left: -4px;
+      bottom: 6px;
+      height: 94%;
+      width: auto;
+      z-index: 3;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+    }
+    .hero-content {
+      position: relative;
+      z-index: 4;
+      height: 100%;
+      padding: max(8px, env(safe-area-inset-top)) 10px 6px 106px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .hero-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .kadam-ribbon {
+      background: linear-gradient(180deg, #fde047 0%, #facc15 100%);
+      padding: 4px 10px 5px;
+      border-radius: 12px;
+      transform: rotate(-3.5deg);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      text-align: center;
+      color: var(--navy-deep);
+      margin-top: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+    }
+    .kr-top { font-size: 0.78rem; font-weight: 950; letter-spacing: 0.8px; line-height: 1; }
+    .kr-mid { font-size: clamp(1.22rem, 5vw, 1.48rem); font-weight: 950; letter-spacing: 0.4px; line-height: 1.02; }
+    .kr-sub { font-size: 0.56rem; font-weight: 800; color: #0f172a; white-space: nowrap; margin-top: 1px; }
+
+    .hero-slogan {
+      text-align: right;
+      padding-top: 6px;
+      padding-right: 2px;
+      flex-shrink: 0;
+    }
+    .hs-line1 {
+      font-size: clamp(0.76rem, 3.2vw, 0.9rem);
+      font-weight: 900;
+      font-style: italic;
+      color: #fff;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.35);
+      line-height: 1.08;
+    }
+    .hs-line2 {
+      font-size: clamp(0.84rem, 3.6vw, 1rem);
+      font-weight: 950;
+      font-style: italic;
+      color: #fde047;
+      text-shadow: 0 2px 5px rgba(0,0,0,0.35);
+      line-height: 1.1;
+    }
+
+    .hero-bottom-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-left: 6px;
+      padding-bottom: 2px;
+    }
+    .lang-capsule {
+      background: #ffffff;
+      border-radius: 999px;
+      padding: 3px;
+      display: inline-flex;
+      align-items: center;
+      box-shadow: 0 4px 12px rgba(10, 36, 99, 0.18);
+      border: 1px solid #e2e8f0;
+    }
+    .lang-pill {
+      border: none;
+      background: transparent;
+      color: var(--navy-deep);
+      font-weight: 900;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      position: relative;
+    }
+    .lang-pill + .lang-pill::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 22%;
+      height: 56%;
+      width: 1px;
+      background: #cbd5e1;
+    }
+    .lang-pill.active {
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      color: var(--navy-deep);
+      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
+    }
+    .lang-pill.active::before,
+    .lang-pill.active + .lang-pill::before { display: none; }
+
+    .hdr-circles {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hdr-circle-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid #e2e8f0;
+      background: #ffffff;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(10, 36, 99, 0.18);
+      padding: 0;
+    }
+    .hdr-circle-btn.muted {
+      background: #fee2e2;
+      border-color: #ef4444;
+      color: #b91c1c;
+    }
+
+    /* ================= LOGIN VIEW ================= */
+    .login-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .login-card {
+      width: 100%;
+      background: #fff;
+      border-radius: 22px;
+      padding: 22px 18px;
+      border: 2px solid #dbe3ef;
+      box-shadow: 0 10px 28px rgba(10, 36, 99, 0.12);
+      text-align: center;
+    }
+    .pin-input {
+      width: 100%;
+      height: 56px;
+      font-size: 1.5rem;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 8px;
+      border: 2px solid #94a3b8;
+      border-radius: 14px;
+      margin: 12px 0;
+      outline: none;
+    }
+
+    /* ================= MAIN 2-COLUMN WORKSPACE ================= */
+    .tab-pane {
+      flex: 1;
+      min-height: 0;
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+    }
+    .split-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 9px;
+    }
+
+    /* Left Card: Enter Code */
+    .keypad-card {
+      background: #ffffff;
+      border-radius: 18px;
+      border: 1.5px solid #dbe4f3;
+      box-shadow: 0 6px 18px rgba(10, 36, 99, 0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .enter-code-hdr {
+      background: linear-gradient(180deg, #1b4bb0 0%, #092159 100%);
+      color: #fff;
+      padding: 8px 10px 6px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      border-radius: 0 0 14px 14px / 0 0 6px 6px;
+    }
+    .ec-title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 900;
+      font-size: clamp(0.95rem, 4vw, 1.12rem);
+      letter-spacing: 0.2px;
+    }
+    .ec-swoosh {
+      width: 112px;
+      height: 5px;
+      margin-top: 2px;
+    }
+    /* Compact 4-Digit Display Bar directly below header */
+    .otp-mini-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      padding: 6px 10px 3px;
+      flex-shrink: 0;
+    }
+    .otp-slot {
+      height: 28px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      background: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      font-weight: 950;
+      font-family: monospace, sans-serif;
+      color: var(--navy-deep);
+    }
+    .otp-slot.active { border-color: #2563eb; background: #eff6ff; }
+    .otp-slot.filled { border-color: #16a34a; background: #dcfce7; color: #14532d; }
+
+    .keypad-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 7px;
+      padding: 5px 8px 8px;
+    }
+    .kbtn {
+      border-radius: 13px;
+      border: 1px solid #e2e8f0;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      color: var(--navy-deep);
+      font-size: clamp(1.5rem, 6.2vw, 1.95rem);
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 3px 6px rgba(10, 36, 99, 0.1), 0 2px 0 #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      transition: transform 0.06s;
+    }
+    .kbtn:active { transform: translateY(2px); box-shadow: 0 1px 2px rgba(10,36,99,0.1); }
+    .kbtn-trash {
+      background: linear-gradient(180deg, #ff3b3b 0%, #dc2626 100%);
+      border-color: #b91c1c;
+      box-shadow: 0 3px 8px rgba(220, 38, 38, 0.35), 0 2px 0 #991b1b;
+      color: #fff;
+    }
+    .kbtn-back {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: var(--navy-deep);
+    }
+
+    /* Right Column */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-height: 0;
+    }
+
+    /* Top Option B Confirm Card */
+    .confirm-box {
+      background: #ffffff;
+      border-radius: 18px;
+      border: 1.5px solid #dbe4f3;
+      box-shadow: 0 6px 18px rgba(10, 36, 99, 0.09);
+      padding: 9px 8px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex: 0.92;
+      min-height: 0;
+    }
+    .cust-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 2px;
+    }
+    .cust-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #e0e7ff;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .cust-name {
+      font-size: clamp(0.92rem, 3.8vw, 1.1rem);
+      font-weight: 900;
+      color: var(--navy-deep);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .amount-pill {
+      width: 100%;
+      flex: 1;
+      min-height: 54px;
+      background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+    }
+    .amount-val {
+      font-size: clamp(1.95rem, 8.5vw, 2.55rem);
+      font-weight: 950;
+      color: var(--navy-deep);
+      line-height: 1;
+      letter-spacing: -0.5px;
+    }
+    .amount-meta {
+      font-size: 0.66rem;
+      font-weight: 800;
+      color: #78350f;
+      margin-top: 2px;
+    }
+
+    .print-btn-stage {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+    .spark-svg {
+      width: 11px;
+      height: 24px;
+      flex-shrink: 0;
+      opacity: 0.9;
+    }
+    .btn-print-main {
+      flex: 1;
+      min-height: 46px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      color: #fff;
+      font-size: clamp(0.74rem, 3.1vw, 0.88rem);
+      font-weight: 900;
+      line-height: 1.15;
+      padding: 5px 8px;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(22, 163, 74, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+    }
+    .btn-print-main span { white-space: pre-line; }
+    .btn-print-main:disabled {
+      background: #cbd5e1;
+      color: #475569;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    .btn-print-main:disabled + .spark-svg,
+    .print-btn-stage.idle .spark-svg { opacity: 0.15; }
+
+    /* Bottom Pending Customers Lavender Card */
+    .pending-card {
+      flex: 1.08;
+      min-height: 0;
+      background: linear-gradient(180deg, #ede9fe 0%, #e4dcfe 100%);
+      border-radius: 18px;
+      border: 1.5px solid #d4c6fb;
+      box-shadow: 0 6px 16px rgba(10, 36, 99, 0.08);
+      padding: 8px 7px;
+      display: flex;
+      flex-direction: column;
+    }
+    .pending-hdr {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(0.75rem, 3.1vw, 0.86rem);
+      font-weight: 900;
+      color: var(--navy-deep);
+      margin-bottom: 6px;
+      flex-shrink: 0;
+      padding: 0 2px;
+    }
+    .pending-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pending-row {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(10, 36, 99, 0.07);
+      border: 1.5px solid transparent;
+      flex-shrink: 0;
+    }
+    .pending-row.selected { border-color: var(--green); background: #f0fdf4; }
+    .pending-row-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .pending-row-name {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--navy-deep);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pending-row-price {
+      font-size: 0.84rem;
+      font-weight: 900;
+      color: var(--navy-deep);
+      flex-shrink: 0;
+    }
+    .tap-select-pill {
+      margin-top: 6px;
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--navy-deep);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      flex-shrink: 0;
+      border: 1px solid rgba(10, 36, 99, 0.08);
+    }
+
+    /* Secondary Tabs */
+    .sub-card {
+      flex: 1;
+      min-height: 0;
+      background: #fff;
+      border-radius: 18px;
+      border: 1.5px solid #dbe4f3;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .tx-summary {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .tx-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .tx-row {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ================= BOTTOM 4-TILE NAVIGATION ================= */
+    .bottom-nav {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      padding: 5px 9px 6px;
+      background: var(--bg);
+    }
+    .nav-tile {
+      border: none;
+      border-radius: 14px;
+      padding: 7px 4px 6px;
+      background: linear-gradient(180deg, #1644a4 0%, #092054 100%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(9, 32, 84, 0.25);
+    }
+    .nav-tile.active {
+      background: linear-gradient(180deg, #fde047 0%, #facc15 100%);
+      color: var(--navy-deep);
+      box-shadow: 0 4px 10px rgba(250, 204, 21, 0.35);
+      border-bottom: 3.5px solid #f59e0b;
+    }
+    .nav-lbl { font-size: 0.72rem; font-weight: 900; line-height: 1; }
+
+    /* ================= FOOTER BAR WITH GOLD WAVE ================= */
+    .footer-gold-rim {
+      flex-shrink: 0;
+      height: 5px;
+      background: linear-gradient(90deg, #facc15 0%, #fde047 55%, #f59e0b 100%);
+    }
+    .footer-bar {
+      flex-shrink: 0;
+      background: var(--navy-deep);
+      color: #fff;
+      padding: 6px 12px max(7px, env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .footer-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #22c55e;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .footer-dot.err { background: #ef4444; }
+    .footer-dot.busy { background: #f59e0b; }
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      padding-left: 8px;
+      border-left: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    /* Full-Screen Success */
+    .success-splash {
+      position: fixed;
+      inset: 0;
+      background: var(--green-dark);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 200;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- TOP CURVED HERO BANNER -->
+    <div class="hero-wrap">
+      <!-- Curved Yellow / Navy / White SVG Swooshes matching Mockup -->
+      <svg class="hero-bg-svg" viewBox="0 0 400 175" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="navySweep" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1d56cc"/>
+            <stop offset="100%" stop-color="#071f56"/>
+          </linearGradient>
+          <linearGradient id="goldSweep" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </linearGradient>
+        </defs>
+        <rect width="400" height="175" fill="#ffffff"/>
+        <!-- Soft top-left yellow wash behind mascot -->
+        <path d="M0,0 L165,0 Q135,95 0,140 Z" fill="#fef08a"/>
+        <path d="M0,45 Q75,60 110,130 L0,148 Z" fill="#facc15"/>
+        <!-- Dynamic Blue/Navy swoosh right & top-center -->
+        <path d="M135,0 L400,0 L400,122 Q285,152 175,112 Q105,85 135,0 Z" fill="url(#navySweep)"/>
+        <!-- Bright Gold underline swoosh on right -->
+        <path d="M145,118 Q285,148 400,104 L400,126 Q280,164 140,130 Z" fill="url(#goldSweep)"/>
+        <!-- Crisp White curved bottom edge -->
+        <path d="M0,142 Q120,115 240,140 Q330,158 400,128 L400,175 L0,175 Z" fill="#f3f6fc"/>
+      </svg>
+
+      <!-- Girl Mascot Illustration -->
+      <img src="/cash-mascot.png" alt="Kadam Xerox" class="hero-mascot" />
+
+      <div class="hero-content">
+        <div class="hero-top-row">
+          <div class="kadam-ribbon">
+            <div class="kr-top">KADAM</div>
+            <div class="kr-mid">XEROX</div>
+            <div class="kr-sub">Xerox • Print • Copy • More...</div>
+          </div>
+          <div class="hero-slogan">
+            <div class="hs-line1">Fast Print...</div>
+            <div class="hs-line2">Happy You!</div>
+            <svg width="78" height="14" viewBox="0 0 80 16" style="display:block;margin-left:auto;">
+              <path d="M6,5 Q40,14 74,4" fill="none" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
+              <path d="M48,11 Q56,16 63,11" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="hero-bottom-row">
+          <div class="lang-capsule">
+            <button type="button" class="lang-pill active" onclick="setLang('mr')" id="langMr">मराठी</button>
+            <button type="button" class="lang-pill" onclick="setLang('hi')" id="langHi">हिंदी</button>
+            <button type="button" class="lang-pill" onclick="setLang('en')" id="langEn">EN</button>
+          </div>
+          <div class="hdr-circles">
+            <button type="button" class="hdr-circle-btn" onclick="loadPendingCash()" title="Refresh">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+            </button>
+            <button type="button" class="hdr-circle-btn" id="soundToggleBtn" onclick="toggleSound()" title="Mute/Unmute">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGIN SCREEN (1-time Shop PIN) -->
+    <div id="loginCard" class="login-wrap hidden">
+      <div class="login-card">
+        <div style="font-size:1.2rem;font-weight:900;color:var(--navy);" id="loginTitle">🔐 दुकान PIN टाका</div>
+        <div style="font-size:0.84rem;font-weight:700;color:#64748b;margin-top:4px;" id="loginSub">एकदा लॉगिन केल्यावर 30 दिवस चालू राहील</div>
+        <input type="password" inputmode="numeric" id="pinInput" class="pin-input" placeholder="••••••" onkeydown="if(event.key==='Enter') doCashLogin()" />
+        <div id="loginErr" style="color:#dc2626;font-weight:800;font-size:0.88rem;min-height:20px;margin-bottom:8px;"></div>
+        <button type="button" class="btn-print-main" onclick="doCashLogin()" id="loginBtn" style="min-height:52px;font-size:1.08rem;">🔓 लॉगिन करा</button>
+      </div>
+    </div>
+
+    <!-- MAIN APP BODY -->
+    <div id="mainApp" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+      <!-- HOME TAB: 2-COLUMN SPLIT -->
+      <div id="tabHome" class="tab-pane">
+        <div class="split-grid">
+          <!-- LEFT COLUMN: ENTER CODE KEYPAD -->
+          <div class="keypad-card">
+            <div class="enter-code-hdr">
+              <div class="ec-title-row">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="2" width="16" height="20" rx="3"></rect>
+                  <rect x="7.5" y="5.5" width="9" height="3.5" rx="1" fill="#ffffff"></rect>
+                  <circle cx="8" cy="13" r="1" fill="#ffffff"></circle><circle cx="12" cy="13" r="1" fill="#ffffff"></circle><circle cx="16" cy="13" r="1" fill="#ffffff"></circle>
+                  <circle cx="8" cy="17" r="1" fill="#ffffff"></circle><circle cx="12" cy="17" r="1" fill="#ffffff"></circle><circle cx="16" cy="17" r="1" fill="#ffffff"></circle>
+                </svg>
+                <span id="enterCodeTitle">कोड टाका</span>
+              </div>
+              <svg class="ec-swoosh" viewBox="0 0 120 7">
+                <path d="M4,5 Q60,1 116,4" fill="none" stroke="#facc15" stroke-width="2.8" stroke-linecap="round"/>
+              </svg>
+            </div>
+
+            <div class="otp-mini-bar">
+              <div class="otp-slot active" id="slot0"></div>
+              <div class="otp-slot" id="slot1"></div>
+              <div class="otp-slot" id="slot2"></div>
+              <div class="otp-slot" id="slot3"></div>
+            </div>
+
+            <div class="keypad-grid">
+              <button type="button" class="kbtn" onclick="pressDigit('1')">1</button>
+              <button type="button" class="kbtn" onclick="pressDigit('2')">2</button>
+              <button type="button" class="kbtn" onclick="pressDigit('3')">3</button>
+              <button type="button" class="kbtn" onclick="pressDigit('4')">4</button>
+              <button type="button" class="kbtn" onclick="pressDigit('5')">5</button>
+              <button type="button" class="kbtn" onclick="pressDigit('6')">6</button>
+              <button type="button" class="kbtn" onclick="pressDigit('7')">7</button>
+              <button type="button" class="kbtn" onclick="pressDigit('8')">8</button>
+              <button type="button" class="kbtn" onclick="pressDigit('9')">9</button>
+              <button type="button" class="kbtn kbtn-trash" onclick="clearDigits()" title="Clear">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6"></path><path d="M14 11v6"></path>
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                </svg>
+              </button>
+              <button type="button" class="kbtn" onclick="pressDigit('0')">0</button>
+              <button type="button" class="kbtn kbtn-back" onclick="backspaceDigit()" title="Backspace">
+                <svg width="26" height="22" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 4H24a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H10l-7-8 7-8z"></path>
+                  <line x1="14" y1="9" x2="20" y2="15"></line>
+                  <line x1="20" y1="9" x2="14" y2="15"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: CONFIRM CARD + PENDING CUSTOMERS -->
+          <div class="right-col">
+            <div class="confirm-box">
+              <div class="cust-row">
+                <div class="cust-avatar">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="12" cy="8" r="4"></circle>
+                    <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"></path>
+                  </svg>
+                </div>
+                <div class="cust-name" id="activeCustName">कोड टाका</div>
+              </div>
+
+              <div class="amount-pill">
+                <div class="amount-val" id="activeAmount">₹--</div>
+                <div class="amount-meta" id="activeMeta">4 अंकी कोड टाका</div>
+              </div>
+
+              <div class="print-btn-stage idle" id="printBtnStage">
+                <svg class="spark-svg" viewBox="0 0 12 24">
+                  <line x1="9" y1="5" x2="2" y2="2" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="9" y1="12" x2="1" y2="12" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="9" y1="19" x2="2" y2="22" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+                <button type="button" class="btn-print-main" id="btnConfirmPrint" onclick="confirmCashPrint()" disabled>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="#ffffff" style="flex-shrink:0;">
+                    <circle cx="12" cy="12" r="10" fill="#ffffff"/>
+                    <path d="M8 12.5l2.8 2.8 5.4-5.8" fill="none" stroke="#15803d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span id="printBtnLabel">पैसे घेतले — PRINT करा</span>
+                </button>
+                <svg class="spark-svg" viewBox="0 0 12 24">
+                  <line x1="3" y1="5" x2="10" y2="2" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="3" y1="12" x2="11" y2="12" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="3" y1="19" x2="10" y2="22" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="pending-card">
+              <div class="pending-hdr">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="9" cy="7" r="3"></circle>
+                  <path d="M3 19c0-3.2 2.7-5 6-5s6 1.8 6 5"></path>
+                  <circle cx="16.5" cy="8.5" r="2.3"></circle>
+                  <path d="M16.5 13c2.5 0 4.5 1.3 4.5 4.2"></path>
+                </svg>
+                <span id="pendingTitle">Pending Customers</span>
+              </div>
+              <div class="pending-list" id="pendingList">
+                <div style="text-align:center;color:#64748b;font-size:0.75rem;font-weight:700;padding:12px 4px;">...</div>
+              </div>
+              <div class="tap-select-pill">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                  <rect x="4" y="3" width="16" height="18" rx="2"></rect>
+                  <line x1="8" y1="8" x2="16" y2="8"></line>
+                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                  <line x1="8" y1="16" x2="13" y2="16"></line>
+                </svg>
+                <span id="tapSelectLbl">Tap to Select</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TRANSACTIONS TAB -->
+      <div id="tabTransactions" class="tab-pane hidden">
+        <div class="sub-card">
+          <div class="tx-summary">
+            <div>
+              <div style="font-size:0.78rem;font-weight:800;opacity:0.92;" id="txTodayLabel">आजचे रोख जमा (Today's Cash)</div>
+              <div style="font-size:1.8rem;font-weight:950;" id="txTotalCash">₹0</div>
+            </div>
+            <button type="button" onclick="loadTransactions()" style="border:none;background:rgba(255,255,255,0.24);color:#fff;font-weight:800;padding:8px 12px;border-radius:10px;cursor:pointer;">↻ Refresh</button>
+          </div>
+          <div class="tx-scroll" id="txList"></div>
+        </div>
+      </div>
+
+      <!-- SETTINGS TAB -->
+      <div id="tabSettings" class="tab-pane hidden">
+        <div class="sub-card" style="gap:12px;overflow-y:auto;">
+          <div style="font-size:1.05rem;font-weight:900;color:var(--navy);">⚙️ Settings</div>
+          <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-weight:800;font-size:0.9rem;">🔊 Sound Beep</span>
+            <button type="button" id="settingsSoundBtn" onclick="toggleSound()" style="border:none;background:var(--navy);color:#fff;font-weight:800;padding:7px 14px;border-radius:10px;cursor:pointer;">ON</button>
+          </div>
+          <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:12px;font-size:0.84rem;font-weight:700;color:#78350f;line-height:1.45;">
+            📱 <strong>Home Screen App:</strong> Chrome मेन्यू (⋮) → <em>Add to Home screen</em> दाबल्यास हे अ‍ॅप आयकॉन म्हणून सेव्ह होईल.
+          </div>
+          <button type="button" onclick="doCashLogout()" style="border:none;background:#fee2e2;color:#b91c1c;font-weight:900;padding:13px;border-radius:14px;font-size:0.95rem;cursor:pointer;margin-top:auto;">🚪 Logout (Change PIN)</button>
+        </div>
+      </div>
+
+      <!-- SUPPORT TAB -->
+      <div id="tabSupport" class="tab-pane hidden">
+        <div class="sub-card" style="gap:12px;">
+          <div style="font-size:1.05rem;font-weight:900;color:var(--navy);">🎧 Support</div>
+          <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px;padding:12px;font-weight:800;color:#166534;font-size:0.9rem;">
+            ✅ Cash Counter Connected to Auto Print Server
+          </div>
+          <a href="/admin.html" style="text-decoration:none;background:var(--navy);color:#fff;font-weight:900;padding:13px;border-radius:14px;text-align:center;font-size:0.95rem;">Open Admin Dashboard</a>
+          <button type="button" onclick="switchTab('home')" style="border:none;background:#facc15;color:var(--navy-deep);font-weight:900;padding:13px;border-radius:14px;font-size:0.95rem;cursor:pointer;">Back to Home</button>
+        </div>
+      </div>
+
+      <!-- 4-TILE BOTTOM NAVIGATION (Exact Vector SVGs) -->
+      <div class="bottom-nav">
+        <button type="button" class="nav-tile active" id="navHome" onclick="switchTab('home')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5L12 3z"/>
+          </svg>
+          <span class="nav-lbl" id="lblHome">Home</span>
+        </button>
+        <button type="button" class="nav-tile" id="navTransactions" onclick="switchTab('transactions')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 2h12a1 1 0 0 1 1 1v19l-3-2-2.5 2L12 20l-1.5 2L8 20l-3 2V3a1 1 0 0 1 1-1zm2.5 6h7v2h-7V8zm0 4h7v2h-7v-2z"/>
+          </svg>
+          <span class="nav-lbl" id="lblTx">Transactions</span>
+        </button>
+        <button type="button" class="nav-tile" id="navSettings" onclick="switchTab('settings')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19.4 13a7.9 7.9 0 0 0 .1-1 7.9 7.9 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.9 7.9 0 0 0-.1 1 7.9 7.9 0 0 0 .1 1L2.5 14.6a.5.5 0 0 0-.1.6l2 3.5a.5.5 0 0 0 .6.2l2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6a.5.5 0 0 0 .5.5h4a.5.5 0 0 0 .5-.5l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/>
+          </svg>
+          <span class="nav-lbl" id="lblSettings">Settings</span>
+        </button>
+        <button type="button" class="nav-tile" id="navSupport" onclick="switchTab('support')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 13v-1a8 8 0 0 1 16 0v1"></path>
+            <rect x="2" y="13" width="4" height="6" rx="2" fill="currentColor"></rect>
+            <rect x="18" y="13" width="4" height="6" rx="2" fill="currentColor"></rect>
+            <path d="M18 19a3 3 0 0 1-3 3h-3"></path>
+          </svg>
+          <span class="nav-lbl" id="lblSupport">Support</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FOOTER WITH GOLD ACCENT CURVE + STATUS + CLOCK -->
+    <div class="footer-gold-rim"></div>
+    <div class="footer-bar">
+      <div class="footer-left">
+        <span class="footer-dot" id="footerDot">✓</span>
+        <span id="footerStatus">Ready for Next Customer...</span>
+      </div>
+      <div class="footer-right">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="9.5"></circle>
+          <polyline points="12 6.5 12 12 15.5 14"></polyline>
+        </svg>
+        <span id="footerClock">--:--</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Splash -->
+  <div id="successSplash" class="success-splash hidden">
+    <div style="font-size:4.6rem;margin-bottom:10px;">✅</div>
+    <div style="font-size:1.95rem;font-weight:950;margin-bottom:6px;" id="successTitle">प्रिंट सुरू झाली!</div>
+    <div style="font-size:1.25rem;font-weight:800;opacity:0.95;" id="successDetail">Prathamesh · ₹45</div>
+  </div>
+
+  <script>
+    var TEXT = {
+      mr: {
+        loginTitle: '🔐 दुकान PIN टाका',
+        loginSub: 'एकदा लॉगिन केल्यावर 30 दिवस चालू राहील',
+        loginBtn: '🔓 लॉगिन करा',
+        enterCode: 'कोड टाका',
+        idleName: 'कोड टाका',
+        idleMeta: '4 अंकी कोड टाका',
+        printBtn: 'पैसे घेतले —\nPRINT करा',
+        printingBtn: 'प्रिंट होत आहे...',
+        pendingTitle: 'पैसे बाकी ग्राहक',
+        tapSelect: 'नाव निवडा (Tap)',
+        noPending: 'कोणीही बाकी नाही',
+        checking: 'कोड तपासत आहे...',
+        ready: 'पुढच्या ग्राहकासाठी तयार...',
+        readyOrder: 'पैसे घ्या आणि PRINT दाबा',
+        printedOk: 'प्रिंट सुरू झाली!',
+        navHome: 'Home',
+        navTx: 'हिशोब',
+        navSettings: 'सेटिंग्ज',
+        navSupport: 'मदत',
+        txToday: 'आजचे रोख जमा'
+      },
+      hi: {
+        loginTitle: '🔐 शॉप PIN डालें',
+        loginSub: 'एक बार लॉगिन करने पर 30 दिन चालू रहेगा',
+        loginBtn: '🔓 लॉगिन करें',
+        enterCode: 'कोड डालें',
+        idleName: 'कोड डालें',
+        idleMeta: '4 अंकों का कोड डालें',
+        printBtn: 'पैसे मिले —\nPRINT करें',
+        printingBtn: 'प्रिंट हो रहा है...',
+        pendingTitle: 'नकद बाकी ग्राहक',
+        tapSelect: 'नाम चुनें (Tap)',
+        noPending: 'कोई बाकी नहीं',
+        checking: 'कोड जांच हो रहा है...',
+        ready: 'अगले ग्राहक के लिए तैयार...',
+        readyOrder: 'पैसे लें और PRINT दबाएं',
+        printedOk: 'प्रिंट शुरू हो गया!',
+        navHome: 'Home',
+        navTx: 'हिसाब',
+        navSettings: 'सेटिंग्स',
+        navSupport: 'सपोर्ट',
+        txToday: 'आज की नकद कमाई'
+      },
+      en: {
+        loginTitle: '🔐 Enter Shop PIN',
+        loginSub: 'Stays logged in for 30 days',
+        loginBtn: '🔓 Login',
+        enterCode: 'Enter Code',
+        idleName: 'Enter Code',
+        idleMeta: '4-Digit Cash Code',
+        printBtn: 'Cash Received\nPRINT NOW',
+        printingBtn: 'Printing...',
+        pendingTitle: 'Pending Customers',
+        tapSelect: 'Tap to Select',
+        noPending: 'No pending cash orders',
+        checking: 'Checking code...',
+        ready: 'Ready for Next Customer...',
+        readyOrder: 'Collect Cash & Tap PRINT',
+        printedOk: 'Print Started!',
+        navHome: 'Home',
+        navTx: 'Transactions',
+        navSettings: 'Settings',
+        navSupport: 'Support',
+        txToday: "Today's Cash Collected"
+      }
+    };
+
+    var SPEAKER_ON_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>';
+    var SPEAKER_OFF_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><line x1="22" y1="9" x2="16" y2="15" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"></line><line x1="16" y1="9" x2="22" y2="15" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"></line></svg>';
+
+    var curLang = localStorage.getItem('cashAppLang') || 'mr';
+    var soundOn = localStorage.getItem('cashSoundOn') !== 'off';
+    var cashToken = localStorage.getItem('cashToken') || '';
+    var currentDigits = '';
+    var activeOtpInfo = null;
+    var pendingTimer = null;
+
+    function updateClock() {
+      var el = document.getElementById('footerClock');
+      if (el) el.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function setFooter(text, state) {
+      var st = document.getElementById('footerStatus');
+      var dot = document.getElementById('footerDot');
+      if (st) st.textContent = text;
+      if (dot) {
+        dot.className = 'footer-dot' + (state === 'err' ? ' err' : (state === 'busy' ? ' busy' : ''));
+        dot.textContent = state === 'err' ? '!' : (state === 'busy' ? '…' : '✓');
+      }
+    }
+
+    function updateSoundUi() {
+      var b1 = document.getElementById('soundToggleBtn');
+      var b2 = document.getElementById('settingsSoundBtn');
+      if (b1) {
+        b1.innerHTML = soundOn ? SPEAKER_ON_SVG : SPEAKER_OFF_SVG;
+        b1.classList.toggle('muted', !soundOn);
+      }
+      if (b2) b2.textContent = soundOn ? 'ON' : 'OFF';
+    }
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      localStorage.setItem('cashSoundOn', soundOn ? 'on' : 'off');
+      updateSoundUi();
+      if (soundOn) playTone(740, 80);
+    }
+
+    function setLang(l) {
+      curLang = TEXT[l] ? l : 'mr';
+      localStorage.setItem('cashAppLang', curLang);
+      document.getElementById('langMr').classList.toggle('active', curLang === 'mr');
+      document.getElementById('langHi').classList.toggle('active', curLang === 'hi');
+      document.getElementById('langEn').classList.toggle('active', curLang === 'en');
+      var t = TEXT[curLang];
+      document.getElementById('loginTitle').textContent = t.loginTitle;
+      document.getElementById('loginSub').textContent = t.loginSub;
+      document.getElementById('loginBtn').textContent = t.loginBtn;
+      document.getElementById('enterCodeTitle').textContent = t.enterCode;
+      document.getElementById('pendingTitle').textContent = t.pendingTitle;
+      document.getElementById('tapSelectLbl').textContent = t.tapSelect;
+      document.getElementById('successTitle').textContent = t.printedOk;
+      document.getElementById('lblHome').textContent = t.navHome;
+      document.getElementById('lblTx').textContent = t.navTx;
+      document.getElementById('lblSettings').textContent = t.navSettings;
+      document.getElementById('lblSupport').textContent = t.navSupport;
+      document.getElementById('txTodayLabel').textContent = t.txToday;
+      document.getElementById('printBtnLabel').textContent = t.printBtn;
+      if (!activeOtpInfo) {
+        document.getElementById('activeCustName').textContent = t.idleName;
+        document.getElementById('activeMeta').textContent = t.idleMeta;
+        setFooter(t.ready, 'ok');
+      }
+      if (cashToken) loadPendingCash();
+    }
+
+    function playTone(freq, ms) {
+      if (!soundOn) return;
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.18, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (ms / 1000));
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start();
+        o.stop(ctx.currentTime + (ms / 1000));
+        setTimeout(function() { try { ctx.close(); } catch(e) {} }, ms + 120);
+      } catch (e) {}
+    }
+
+    function renderDigits() {
+      for (var i = 0; i < 4; i++) {
+        var slot = document.getElementById('slot' + i);
+        var ch = currentDigits[i] || '';
+        slot.textContent = ch;
+        slot.className = 'otp-slot' + (ch ? ' filled' : (i === currentDigits.length ? ' active' : ''));
+      }
+    }
+
+    function resetActiveOrderCard() {
+      activeOtpInfo = null;
+      var t = TEXT[curLang];
+      document.getElementById('activeCustName').textContent = t.idleName;
+      document.getElementById('activeAmount').textContent = '₹--';
+      document.getElementById('activeMeta').textContent = t.idleMeta;
+      document.getElementById('btnConfirmPrint').disabled = true;
+      document.getElementById('printBtnStage').classList.add('idle');
+      document.getElementById('printBtnLabel').textContent = t.printBtn;
+    }
+
+    function pressDigit(d) {
+      if (currentDigits.length >= 4) return;
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
+      playTone(620, 40);
+      currentDigits += d;
+      renderDigits();
+      if (currentDigits.length === 4) {
+        lookupCode(currentDigits);
+      }
+    }
+
+    function backspaceDigit() {
+      if (!currentDigits.length) return;
+      currentDigits = currentDigits.slice(0, -1);
+      if (currentDigits.length < 4 && activeOtpInfo) {
+        resetActiveOrderCard();
+        setFooter(TEXT[curLang].ready, 'ok');
+      }
+      renderDigits();
+    }
+
+    function clearDigits() {
+      currentDigits = '';
+      resetActiveOrderCard();
+      renderDigits();
+      setFooter(TEXT[curLang].ready, 'ok');
+    }
+
+    function switchTab(name) {
+      ['home', 'transactions', 'settings', 'support'].forEach(function(k) {
+        document.getElementById('tab' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== name);
+        var navEl = document.getElementById('nav' + k.charAt(0).toUpperCase() + k.slice(1));
+        if (navEl) navEl.classList.toggle('active', k === name);
+      });
+      if (name === 'transactions') loadTransactions();
+      if (name === 'home') loadPendingCash();
+    }
+
+    function showLogin() {
+      document.getElementById('loginCard').classList.remove('hidden');
+      document.getElementById('mainApp').classList.add('hidden');
+      if (pendingTimer) { clearInterval(pendingTimer); pendingTimer = null; }
+    }
+
+    function showMainApp() {
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      switchTab('home');
+      clearDigits();
+      loadPendingCash();
+      if (pendingTimer) clearInterval(pendingTimer);
+      pendingTimer = setInterval(loadPendingCash, 5000);
+    }
+
+    function doCashLogin() {
+      var pin = document.getElementById('pinInput').value.trim();
+      var errEl = document.getElementById('loginErr');
+      errEl.textContent = '';
+      if (!pin) { errEl.textContent = 'Enter PIN'; return; }
+      fetch('/api/cash/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pin })
+      })
+      .then(function(r) { return r.json().then(function(d) { return { status: r.status, data: d }; }); })
+      .then(function(res) {
+        if (res.status !== 200 || !res.data.token) {
+          errEl.textContent = res.data.error || 'Wrong PIN';
+          playTone(220, 220);
+          return;
+        }
+        cashToken = res.data.token;
+        localStorage.setItem('cashToken', cashToken);
+        document.getElementById('pinInput').value = '';
+        playTone(880, 120);
+        showMainApp();
+      })
+      .catch(function() { errEl.textContent = 'Network error. Retry.'; });
+    }
+
+    function doCashLogout() {
+      localStorage.removeItem('cashToken');
+      cashToken = '';
+      showLogin();
+    }
+
+    function lookupCode(code) {
+      setFooter(TEXT[curLang].checking, 'busy');
+      fetch('/api/cash/lookup-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
+        body: JSON.stringify({ otp: code })
+      })
+      .then(function(r) {
+        if (r.status === 401) { doCashLogout(); throw new Error('Session expired'); }
+        return r.json().then(function(d) { return { status: r.status, data: d }; });
+      })
+      .then(function(res) {
+        if (res.status !== 200 || !res.data.found) {
+          playTone(200, 250);
+          if (navigator.vibrate) try { navigator.vibrate([80, 50, 80]); } catch (e) {}
+          resetActiveOrderCard();
+          setFooter(res.data.error || 'Wrong Code', 'err');
+          setTimeout(function() { currentDigits = ''; renderDigits(); }, 850);
+          return;
+        }
+        playTone(760, 110);
+        activeOtpInfo = res.data;
+        document.getElementById('activeCustName').textContent = res.data.customerName || 'Customer';
+        document.getElementById('activeAmount').textContent = '₹' + res.data.totalPrice;
+        document.getElementById('activeMeta').textContent =
+          res.data.fileCount + (res.data.fileCount === 1 ? ' File' : ' Files') + ' · ' +
+          res.data.totalPages + 'p · ' + res.data.printType;
+        document.getElementById('btnConfirmPrint').disabled = false;
+        document.getElementById('printBtnStage').classList.remove('idle');
+        document.getElementById('printBtnLabel').textContent = TEXT[curLang].printBtn;
+        setFooter(TEXT[curLang].readyOrder, 'ok');
+      })
+      .catch(function(err) {
+        if (err && err.message === 'Session expired') return;
+        setFooter('Network error', 'err');
+      });
+    }
+
+    function confirmCashPrint() {
+      if (!activeOtpInfo || !activeOtpInfo.otp) return;
+      var btn = document.getElementById('btnConfirmPrint');
+      btn.disabled = true;
+      document.getElementById('printBtnLabel').textContent = TEXT[curLang].printingBtn;
+      setFooter(TEXT[curLang].printingBtn, 'busy');
+
+      fetch('/api/cash/confirm-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
+        body: JSON.stringify({ otp: activeOtpInfo.otp })
+      })
+      .then(function(r) {
+        if (r.status === 401) { doCashLogout(); throw new Error('Session expired'); }
+        return r.json().then(function(d) { return { status: r.status, data: d }; });
+      })
+      .then(function(res) {
+        if (res.status !== 200 || !res.data.success) {
+          playTone(220, 220);
+          resetActiveOrderCard();
+          setFooter(res.data.error || 'Failed', 'err');
+          clearDigits();
+          return;
+        }
+        document.getElementById('successDetail').textContent =
+          (res.data.customerName || 'Customer') + ' · ₹' + res.data.totalPrice;
+        document.getElementById('successSplash').classList.remove('hidden');
+        playTone(587, 110);
+        setTimeout(function() { playTone(880, 220); }, 110);
+        if (navigator.vibrate) try { navigator.vibrate(90); } catch (e) {}
+
+        clearDigits();
+        loadPendingCash();
+        setFooter(TEXT[curLang].printedOk, 'ok');
+        setTimeout(function() {
+          document.getElementById('successSplash').classList.add('hidden');
+          setFooter(TEXT[curLang].ready, 'ok');
+        }, 1900);
+      })
+      .catch(function(err) {
+        if (err && err.message === 'Session expired') return;
+        btn.disabled = false;
+        document.getElementById('printBtnLabel').textContent = TEXT[curLang].printBtn;
+        setFooter('Network error', 'err');
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function loadPendingCash() {
+      if (!cashToken) return;
+      fetch('/api/cash/pending', { headers: { 'X-Cash-Token': cashToken } })
+      .then(function(r) {
+        if (r.status === 401) { doCashLogout(); return null; }
+        return r.json();
+      })
+      .then(function(list) {
+        if (!Array.isArray(list)) return;
+        var el = document.getElementById('pendingList');
+        if (list.length === 0) {
+          el.innerHTML = '<div style="text-align:center;color:#64748b;font-size:0.75rem;font-weight:700;padding:14px 4px;">' + escapeHtml(TEXT[curLang].noPending) + '</div>';
+          return;
+        }
+        el.innerHTML = list.map(function(item) {
+          var sel = activeOtpInfo && activeOtpInfo.otp === item.otp ? ' selected' : '';
+          return '<div class="pending-row' + sel + '" onclick="tapPendingOtp(\'' + escapeHtml(item.otp) + '\')">' +
+            '<div class="pending-row-left">' +
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="#0a2463" style="flex-shrink:0;"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>' +
+              '<span class="pending-row-name">' + escapeHtml(item.customerName) + '</span>' +
+            '</div>' +
+            '<div class="pending-row-price">₹' + item.totalPrice + ' &rsaquo;</div>' +
+          '</div>';
+        }).join('');
+      })
+      .catch(function() {});
+    }
+
+    function tapPendingOtp(otp) {
+      currentDigits = String(otp || '').slice(0, 4);
+      renderDigits();
+      if (currentDigits.length === 4) lookupCode(currentDigits);
+    }
+
+    function loadTransactions() {
+      if (!cashToken) return;
+      fetch('/api/cash/transactions', { headers: { 'X-Cash-Token': cashToken } })
+      .then(function(r) {
+        if (r.status === 401) { doCashLogout(); return null; }
+        return r.json();
+      })
+      .then(function(data) {
+        if (!data) return;
+        document.getElementById('txTotalCash').textContent = '₹' + (data.totalCollected || 0);
+        var el = document.getElementById('txList');
+        if (!data.items || data.items.length === 0) {
+          el.innerHTML = '<div style="text-align:center;color:#64748b;font-weight:700;padding:24px;">No cash prints yet today</div>';
+          return;
+        }
+        el.innerHTML = data.items.map(function(it) {
+          return '<div class="tx-row">' +
+            '<div>' +
+              '<div style="font-weight:900;font-size:0.95rem;">👤 ' + escapeHtml(it.customerName) + '</div>' +
+              '<div style="font-size:0.75rem;color:#64748b;font-weight:700;">' + it.fileCount + (it.fileCount === 1 ? ' File' : ' Files') + (it.otp ? (' · Code ' + escapeHtml(it.otp)) : '') + '</div>' +
+            '</div>' +
+            '<div style="font-weight:950;font-size:1.1rem;color:var(--green-dark);">₹' + it.totalPrice + '</div>' +
+          '</div>';
+        }).join('');
+      })
+      .catch(function() {});
+    }
+
+    updateSoundUi();
+    setLang(curLang);
+    if (cashToken) {
+      fetch('/api/cash/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken }
+      })
+      .then(function(r) {
+        if (r.status === 200) showMainApp();
+        else doCashLogout();
+      })
+      .catch(function() { showLogin(); });
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>
