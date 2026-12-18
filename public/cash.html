@@ -903,8 +903,17 @@
         <div class="sub-card" style="gap:12px;overflow-y:auto;">
           <div style="font-size:1.05rem;font-weight:900;color:var(--navy);">⚙️ Settings</div>
           <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;">
-            <span style="font-weight:800;font-size:0.9rem;">🔊 Sound Beep</span>
+            <span style="font-weight:800;font-size:0.9rem;">🔊 Sound &amp; Printer Voice Alerts</span>
             <button type="button" id="settingsSoundBtn" onclick="toggleSound()" style="border:none;background:var(--navy);color:#fff;font-weight:800;padding:7px 14px;border-radius:10px;cursor:pointer;">ON</button>
+          </div>
+          <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px;">
+            <div style="font-weight:800;font-size:0.86rem;margin-bottom:8px;color:var(--navy);">🎵 Test Admin Announcements</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button type="button" onclick="testPrinterSound('kyocera')" style="border:1.5px solid #fde68a;background:#fffbeb;color:#b45309;font-weight:800;padding:9px;border-radius:10px;cursor:pointer;font-size:0.8rem;">⚡ Kyocera MP3</button>
+              <button type="button" onclick="testPrinterSound('konica')" style="border:1.5px solid #cbd5e1;background:#f1f5f9;color:#334155;font-weight:800;padding:9px;border-radius:10px;cursor:pointer;font-size:0.8rem;">🖨️ Konica MP3</button>
+              <button type="button" onclick="testPrinterSound('color')" style="border:1.5px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:800;padding:9px;border-radius:10px;cursor:pointer;font-size:0.8rem;">🎨 Color / HP MP3</button>
+              <button type="button" onclick="testPrinterSound('cash')" style="border:1.5px solid #86efac;background:#f0fdf4;color:#15803d;font-weight:800;padding:9px;border-radius:10px;cursor:pointer;font-size:0.8rem;">🔔 Cash Bell</button>
+            </div>
           </div>
           <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:12px;font-size:0.84rem;font-weight:700;color:#78350f;line-height:1.45;">
             📱 <strong>Home Screen App:</strong> Chrome मेन्यू (⋮) → <em>Add to Home screen</em> दाबल्यास हे अ‍ॅप आयकॉन म्हणून सेव्ह होईल.
@@ -1060,6 +1069,16 @@
     var currentDigits = '';
     var activeOtpInfo = null;
     var pendingTimer = null;
+    var alertTimer = null;
+    var isFirstAlertPoll = true;
+    var seenPendingAlertKeys = new Set();
+    var seenStartedAlertKeys = new Set();
+    var seenReadyAlertKeys = new Set();
+    var _audioQueue = [];
+    var _isPlayingAudio = false;
+    var _activeCashAudio = null;
+    var _pendingBlockedFiles = null;
+    var audioUnlocked = false;
 
     function updateClock() {
       var el = document.getElementById('footerClock');
@@ -1141,6 +1160,187 @@
       } catch (e) {}
     }
 
+    function playNotificationSound() {
+      if (!soundOn) return;
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var g = ctx.createGain();
+        g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.28, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+        var o1 = ctx.createOscillator();
+        o1.frequency.setValueAtTime(830, ctx.currentTime);
+        o1.type = 'sine';
+        o1.connect(g);
+        o1.start(ctx.currentTime);
+        o1.stop(ctx.currentTime + 0.1);
+        var o2 = ctx.createOscillator();
+        o2.frequency.setValueAtTime(1100, ctx.currentTime + 0.1);
+        o2.type = 'sine';
+        o2.connect(g);
+        o2.start(ctx.currentTime + 0.1);
+        o2.stop(ctx.currentTime + 0.3);
+        setTimeout(function() { try { ctx.close(); } catch(e) {} }, 600);
+      } catch (e) {}
+    }
+
+    function playPaytmSoundboxChime(isCash) {
+      if (!soundOn) return;
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var g = ctx.createGain();
+        g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.36, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.85);
+        if (isCash) {
+          var o1 = ctx.createOscillator();
+          o1.type = 'sine';
+          o1.frequency.setValueAtTime(880, ctx.currentTime);
+          o1.connect(g);
+          o1.start(ctx.currentTime);
+          o1.stop(ctx.currentTime + 0.18);
+          var o2 = ctx.createOscillator();
+          o2.type = 'sine';
+          o2.frequency.setValueAtTime(1760, ctx.currentTime + 0.22);
+          o2.connect(g);
+          o2.start(ctx.currentTime + 0.22);
+          o2.stop(ctx.currentTime + 0.48);
+        } else {
+          [523, 659, 784].forEach(function(freq, i) {
+            var o = ctx.createOscillator();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.12);
+            o.connect(g);
+            o.start(ctx.currentTime + i * 0.12);
+            o.stop(ctx.currentTime + i * 0.12 + 0.16);
+          });
+        }
+        setTimeout(function() { try { ctx.close(); } catch(e) {} }, 1000);
+      } catch (e) {}
+    }
+
+    function playCompletionSound() {
+      if (!soundOn) return;
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var g = ctx.createGain();
+        g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.24, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.65);
+        [523, 659, 784].forEach(function(freq, i) {
+          var o = ctx.createOscillator();
+          o.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.12);
+          o.type = 'sine';
+          o.connect(g);
+          o.start(ctx.currentTime + i * 0.12);
+          o.stop(ctx.currentTime + i * 0.12 + 0.15);
+        });
+        setTimeout(function() { try { ctx.close(); } catch(e) {} }, 850);
+      } catch (e) {}
+    }
+
+    function getPrinterAudioFiles(printerName, printType) {
+      var pLower = (printerName || '').toLowerCase();
+      var isColor = (printType === 'color') || pLower.indexOf('epson') !== -1 || pLower.indexOf('l6370') !== -1 || pLower.indexOf('hp') !== -1 || pLower.indexOf('smart tank') !== -1 || pLower.indexOf('deskjet') !== -1 || pLower.indexOf('laserjet') !== -1;
+      var isKonica = !isColor && (pLower.indexOf('konica') !== -1 || pLower.indexOf('bizhub') !== -1);
+      var isKyocera = !isColor && (pLower.indexOf('kyocera') !== -1 || pLower.indexOf('ecosys') !== -1 || pLower.indexOf('taskalfa') !== -1);
+      if (isColor) return ['/HP.mp3', '/Hp smart Tank.mp3', '/hp.mp3'];
+      if (isKonica) return ['/KONICA.mp3', '/Konica.mp3', '/konica.mp3', '/sound.mp3'];
+      if (isKyocera) return ['/KYOCERA.mp3', '/Kyocera.mp3', '/kyocera.mp3'];
+      return ['/KYOCERA.mp3', '/KONICA.mp3', '/HP.mp3', '/sound.mp3'];
+    }
+
+    function enqueuePrinterAudio(files, dedupeKey, forcePlay) {
+      if (!soundOn || !Array.isArray(files) || files.length === 0) return;
+      if (!forcePlay && dedupeKey) {
+        if (seenStartedAlertKeys.has(dedupeKey)) return;
+        seenStartedAlertKeys.add(dedupeKey);
+      }
+      _audioQueue.push(files);
+      if (!_isPlayingAudio) processPrinterAudioQueue();
+    }
+
+    function processPrinterAudioQueue() {
+      if (_isPlayingAudio || _audioQueue.length === 0) return;
+      if (!soundOn) { _audioQueue = []; return; }
+      _isPlayingAudio = true;
+      var files = _audioQueue.shift();
+      playAudioFilesSequential(files, function() {
+        _isPlayingAudio = false;
+        setTimeout(processPrinterAudioQueue, 250);
+      });
+    }
+
+    function playAudioFilesSequential(files, onDone) {
+      if (_activeCashAudio) {
+        try { _activeCashAudio.pause(); _activeCashAudio.currentTime = 0; } catch(e) {}
+        _activeCashAudio = null;
+      }
+      var settled = false;
+      function finish() {
+        if (settled) return;
+        settled = true;
+        if (onDone) onDone();
+      }
+      function tryNext(index) {
+        if (index >= files.length) { finish(); return; }
+        var a = new Audio(files[index]);
+        _activeCashAudio = a;
+        a.volume = 1.0;
+        var guard = setTimeout(finish, 12000);
+        a.addEventListener('ended', function() { clearTimeout(guard); finish(); }, { once: true });
+        a.addEventListener('error', function() { clearTimeout(guard); tryNext(index + 1); }, { once: true });
+        var p = a.play();
+        if (p && p.catch) {
+          p.catch(function(err) {
+            clearTimeout(guard);
+            if (err && err.name === 'NotAllowedError') {
+              _pendingBlockedFiles = files;
+              finish();
+            } else {
+              tryNext(index + 1);
+            }
+          });
+        }
+      }
+      tryNext(0);
+    }
+
+    function unlockAudio() {
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+      } catch(e) {}
+      if (_pendingBlockedFiles) {
+        var pending = _pendingBlockedFiles;
+        _pendingBlockedFiles = null;
+        enqueuePrinterAudio(pending, null, true);
+      }
+      if (audioUnlocked) return;
+      audioUnlocked = true;
+    }
+    document.addEventListener('click', unlockAudio, { passive: true });
+    document.addEventListener('touchstart', unlockAudio, { passive: true });
+    document.addEventListener('pointerdown', unlockAudio, { passive: true });
+
+    function testPrinterSound(kind) {
+      if (!soundOn) toggleSound();
+      if (kind === 'cash') {
+        playNotificationSound();
+        setTimeout(function() { playPaytmSoundboxChime(true); }, 220);
+        setFooter('🔊 Testing Cash Bell...', 'ok');
+      } else if (kind === 'color') {
+        enqueuePrinterAudio(['/HP.mp3', '/Hp smart Tank.mp3', '/hp.mp3'], null, true);
+        setFooter('🔊 Testing HP Color Alert...', 'ok');
+      } else if (kind === 'konica') {
+        enqueuePrinterAudio(['/KONICA.mp3', '/Konica.mp3', '/konica.mp3', '/sound.mp3'], null, true);
+        setFooter('🔊 Testing Konica Alert...', 'ok');
+      } else {
+        enqueuePrinterAudio(['/KYOCERA.mp3', '/Kyocera.mp3', '/kyocera.mp3'], null, true);
+        setFooter('🔊 Testing Kyocera Alert...', 'ok');
+      }
+    }
+
     function renderDigits() {
       for (var i = 0; i < 4; i++) {
         var slot = document.getElementById('slot' + i);
@@ -1203,16 +1403,21 @@
       document.getElementById('loginCard').classList.remove('hidden');
       document.getElementById('mainApp').classList.add('hidden');
       if (pendingTimer) { clearInterval(pendingTimer); pendingTimer = null; }
+      if (alertTimer) { clearInterval(alertTimer); alertTimer = null; }
     }
 
     function showMainApp() {
       document.getElementById('loginCard').classList.add('hidden');
       document.getElementById('mainApp').classList.remove('hidden');
+      isFirstAlertPoll = true;
       switchTab('home');
       clearDigits();
       loadPendingCash();
+      pollShopAlerts();
       if (pendingTimer) clearInterval(pendingTimer);
-      pendingTimer = setInterval(loadPendingCash, 5000);
+      if (alertTimer) clearInterval(alertTimer);
+      pendingTimer = setInterval(loadPendingCash, 4000);
+      alertTimer = setInterval(pollShopAlerts, 3000);
     }
 
     function doCashLogin() {
@@ -1312,8 +1517,18 @@
         document.getElementById('successDetail').textContent =
           (res.data.customerName || 'Customer') + ' · ₹' + res.data.totalPrice;
         document.getElementById('successSplash').classList.remove('hidden');
-        playTone(587, 110);
-        setTimeout(function() { playTone(880, 220); }, 110);
+        if (res.data.batchKey) {
+          seenPendingAlertKeys.add(res.data.batchKey);
+        }
+        if (!res.data.batchKey || !seenStartedAlertKeys.has(res.data.batchKey)) {
+          if (res.data.batchKey) seenStartedAlertKeys.add(res.data.batchKey);
+          playPaytmSoundboxChime(true);
+          (function(printerName, printType) {
+            setTimeout(function() {
+              enqueuePrinterAudio(getPrinterAudioFiles(printerName, printType), null, true);
+            }, 520);
+          })(res.data.printerName, res.data.printType);
+        }
         if (navigator.vibrate) try { navigator.vibrate(90); } catch (e) {}
 
         clearDigits();
@@ -1334,6 +1549,61 @@
 
     function escapeHtml(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    var _alertsPollInFlight = false;
+    function pollShopAlerts() {
+      if (!cashToken || _alertsPollInFlight) return;
+      _alertsPollInFlight = true;
+      fetch('/api/cash/alerts', { headers: { 'X-Cash-Token': cashToken } })
+      .then(function(r) {
+        if (r.status === 401) { doCashLogout(); return null; }
+        return r.json();
+      })
+      .then(function(alerts) {
+        if (!Array.isArray(alerts)) return;
+        if (isFirstAlertPoll) {
+          alerts.forEach(function(a) {
+            if (a.status === 'pending' && a.paymentMethod === 'cash') seenPendingAlertKeys.add(a.batchKey);
+            if (a.status === 'paid' || a.status === 'accepted') seenStartedAlertKeys.add(a.batchKey);
+            if (a.isPrinted === 1) seenReadyAlertKeys.add(a.batchKey);
+          });
+          isFirstAlertPoll = false;
+          return;
+        }
+
+        alerts.forEach(function(a) {
+          if (a.status === 'pending' && a.paymentMethod === 'cash' && !seenPendingAlertKeys.has(a.batchKey)) {
+            seenPendingAlertKeys.add(a.batchKey);
+            playNotificationSound();
+            setTimeout(function() { playPaytmSoundboxChime(true); }, 250);
+            setFooter('🔔 ' + (a.customerName || 'Customer') + ' ₹' + a.totalPrice, 'busy');
+            loadPendingCash();
+          }
+
+          if ((a.status === 'paid' || a.status === 'accepted') && !seenStartedAlertKeys.has(a.batchKey)) {
+            seenStartedAlertKeys.add(a.batchKey);
+            if (a.paymentMethod !== 'cash') {
+              playNotificationSound();
+              setTimeout(function() { playPaytmSoundboxChime(false); }, 220);
+              (function(printerName, printType) {
+                setTimeout(function() {
+                  enqueuePrinterAudio(getPrinterAudioFiles(printerName, printType), null, true);
+                }, 650);
+              })(a.printerName, a.printType);
+            } else {
+              enqueuePrinterAudio(getPrinterAudioFiles(a.printerName, a.printType), null, true);
+            }
+          }
+
+          if (a.isPrinted === 1 && !seenReadyAlertKeys.has(a.batchKey)) {
+            seenReadyAlertKeys.add(a.batchKey);
+            playCompletionSound();
+          }
+        });
+      })
+      .catch(function() {})
+      .finally(function() { _alertsPollInFlight = false; });
     }
 
     function loadPendingCash() {

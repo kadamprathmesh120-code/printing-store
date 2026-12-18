@@ -2361,14 +2361,19 @@ app.post('/api/cash/confirm-otp', async (req, res) => {
     const first = batchOrders[0];
     const totalPrice = Math.round(batchOrders.reduce((s, o) => s + (o.price || 0), 0));
     const count = await acceptAndPrintBatchOrders(batchOrders, 'cash', null);
+    const hasColor = batchOrders.some(o => o.print_type === 'color');
+    const resolvedPrinter = first.resolvedPrinter || first.printer_name || (hasColor ? getActiveColorPrinterName() : getActiveBwPrinterName());
     console.log(`[CASH OTP] Verified #${otp} for "${first.customer_name}" (₹${totalPrice}, ${count} files) -> Accepted & Sent to Auto-Print`);
     return res.json({
       success: true,
+      batchKey: first.batch_id || first.id,
       otp,
       customerName: first.customer_name || 'Customer',
       totalPrice,
       fileCount: batchOrders.length,
-      acceptedCount: count
+      acceptedCount: count,
+      printType: hasColor ? 'color' : 'bw',
+      printerName: resolvedPrinter
     });
   } catch (err) {
     console.error('Cash confirm error:', err);
@@ -2428,6 +2433,54 @@ app.get('/api/cash/transactions', (req, res) => {
     const list = groupCashOrderBatches(rows);
     const totalCollected = list.reduce((s, item) => s + (item.totalPrice || 0), 0);
     res.json({ totalCollected, count: list.length, items: list });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Lightweight shop alert feed for Cash UI (so phone chimes & announces printer alerts just like Admin)
+app.get('/api/cash/alerts', (req, res) => {
+  try {
+    const bwPrinter = getActiveBwPrinterName();
+    const colorPrinter = getActiveColorPrinterName();
+    const rows = db.prepare(`
+      SELECT id, batch_id, customer_name, status, payment_method, print_type, printer_name, is_printed, price, cash_otp, created_at, paid_at
+      FROM orders
+      WHERE (
+        status IN ('paid', 'accepted')
+        OR (payment_method = 'cash' AND status = 'pending' AND cash_otp IS NOT NULL AND cash_otp_used = 0)
+      )
+      AND COALESCE(paid_at, created_at) >= datetime('now', '-20 minutes')
+      ORDER BY COALESCE(paid_at, created_at) DESC, rowid DESC
+      LIMIT 60
+    `).all();
+
+    const groups = new Map();
+    for (const r of rows) {
+      const k = r.batch_id || r.id;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    }
+
+    const alerts = [];
+    for (const [batchKey, batch] of groups.entries()) {
+      const first = batch[0];
+      const hasColor = batch.some(o => o.print_type === 'color');
+      const allAccepted = batch.every(o => o.status === 'accepted');
+      const allPrinted = allAccepted && batch.every(o => o.is_printed === 1);
+      const anyPaid = batch.some(o => o.status === 'paid' || o.status === 'accepted');
+      alerts.push({
+        batchKey,
+        customerName: first.customer_name || 'Customer',
+        status: allAccepted ? 'accepted' : (anyPaid ? 'paid' : 'pending'),
+        paymentMethod: first.payment_method || 'cashfree',
+        printType: hasColor ? 'color' : 'bw',
+        printerName: first.printer_name || (hasColor ? colorPrinter : bwPrinter),
+        isPrinted: allPrinted ? 1 : 0,
+        totalPrice: Math.round(batch.reduce((s, o) => s + (o.price || 0), 0))
+      });
+    }
+    res.json(alerts);
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
