@@ -54,7 +54,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=38_step3_mobile_fit">
+  <link rel="stylesheet" href="style.css?v=39_pay_buttons_v1">
   <script src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"
     onload="if(typeof lucide!=='undefined')lucide.createIcons()"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -1029,17 +1029,17 @@
             <div id="reviewContactError" style="color:#ef4444;font-size:0.8rem;font-weight:600;margin-top:4px;"></div>
           </div>
 
-          <div class="dual-button-row">
-            <button type="button" class="btn-action-white" onclick="goToStep(3)">← Back</button>
-            <button type="button" class="btn-action-green" id="btnGoToPayment" onclick="payWithCashfree()">
-              🔒 Pay ₹<span id="btnCashfreeAmount">5</span> Online
+          <div class="pay-actions-stack">
+            <button type="button" class="btn-pay-online-hero" id="btnGoToPayment" onclick="payWithCashfree()">
+              <span>🔒</span><span>Pay ₹<span id="btnCashfreeAmount">5</span> Online</span>
             </button>
-          </div>
-          <button type="button" id="btnGoToCash" onclick="payWithCash()" style="width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:800;font-size:0.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 2px 6px rgba(245,158,11,0.12);">
-            💵 Pay Cash at Counter <span style="font-size:0.78rem;font-weight:700;background:#fef3c7;padding:2px 8px;border-radius:999px;border:1px solid #fcd34d;">Get 4-Digit Code</span>
-          </button>
-          <div style="text-align:center;font-size:0.75rem;color:#64748b;margin-top:8px;">
-            Instant Auto-Print via UPI (GPay, PhonePe, Paytm, BHIM) or Pay Cash with Counter Code
+            <div class="pay-upi-note">
+              UPI (GPay, PhonePe, Paytm, BHIM) • Instant Print
+            </div>
+            <div class="pay-secondary-row">
+              <button type="button" class="btn-pay-back-pill" onclick="goToStep(3)">← Back</button>
+              <button type="button" class="btn-pay-cash-clean" id="btnGoToCash" onclick="payWithCash()">💵 Cash</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1059,27 +1059,23 @@
           <div style="font-size:0.82rem;color:#475569;margin-top:2px;">Online Payment</div>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;flex-direction:column;gap:10px;">
           <!-- Online Payment Button (Cashfree with UPI / GPay / PhonePe / Paytm / Cards) -->
-          <button type="button" onclick="payWithCashfree()" class="kiosk-cta-btn" id="btnCashfreeReview"
-            style="width:100%;padding:14px;border-radius:14px;font-size:1rem;font-weight:800;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(37,99,235,0.3);">
+          <button type="button" onclick="payWithCashfree()" class="btn-pay-online-hero" id="btnCashfreeReview">
             <span>🔒 Pay Online</span>
           </button>
-          <div style="text-align:center;font-size:0.75rem;color:#64748b;margin-top:-6px;">UPI (Google Pay, PhonePe,
-            Paytm, BHIM, CRED) • Cards • Net Banking</div>
+          <div class="pay-upi-note">UPI (Google Pay, PhonePe, Paytm, BHIM) • Cards • Net Banking</div>
 
-          <!-- Cash at Counter Option (4-Digit OTP verified by shopkeeper) -->
+          <!-- Cash Option -->
           <div id="localCashTestBtn" style="display:block;">
-            <div style="display:flex;align-items:center;gap:8px;margin:4px 0;">
+            <div style="display:flex;align-items:center;gap:8px;margin:4px 0 8px;">
               <div style="flex:1;height:1px;background:#e2e8f0;"></div>
-              <span style="font-size:0.7rem;color:#94a3b8;font-weight:700;">OR PAY AT COUNTER</span>
+              <span style="font-size:0.7rem;color:#94a3b8;font-weight:700;">OR</span>
               <div style="flex:1;height:1px;background:#e2e8f0;"></div>
             </div>
-            <button type="button" onclick="payWithCashLocalTest()" id="btnCashLocal"
-              style="width:100%;padding:14px;border-radius:14px;font-size:1rem;font-weight:800;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(245,158,11,0.28);">
-              💵 Pay Cash (Get 4-Digit Code)
+            <button type="button" onclick="payWithCashLocalTest()" id="btnCashLocal" class="btn-pay-cash-clean">
+              💵 Cash
             </button>
-            <div style="text-align:center;font-size:0.72rem;color:#64748b;margin-top:4px;">Pay cash at counter &amp; tell the 4-digit code to start printing</div>
           </div>
         </div>
         <script>
@@ -1638,13 +1634,13 @@
                 </div>
 
                 <div class="rpc-btn-wrapper kiosk-btn-wrapper">
-                  <button class="kiosk-cta-btn" id="btnIdcOnline" onclick="idcPayOnline()">
-                    🔒 Pay ₹<span id="idcPayBtnAmount2">5</span> Online
+                  <button class="btn-pay-online-hero" id="btnIdcOnline" onclick="idcPayOnline()">
+                    <span>🔒</span><span>Pay ₹<span id="idcPayBtnAmount2">5</span> Online</span>
                   </button>
-                  <button type="button" class="rpc-cash-btn" id="btnIdcCash" onclick="idcPayCash()" style="width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:800;font-size:0.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
-                    💵 Pay Cash at Counter (Get Code)
+                  <div class="kiosk-cta-subtext">Instant Auto-Print via UPI / Cards</div>
+                  <button type="button" class="rpc-cash-btn btn-pay-cash-clean" id="btnIdcCash" onclick="idcPayCash()" style="margin-top:10px;">
+                    💵 Cash
                   </button>
-                  <div class="kiosk-cta-subtext">Instant Auto-Print via UPI / Cards or Counter Code</div>
                 </div>
               </div>
             </div>
@@ -4988,16 +4984,21 @@
     }
 
     function payWithCash() {
-      var name = document.getElementById('reviewName').value.trim();
+      var nameEl = document.getElementById('reviewName');
+      var name = nameEl ? nameEl.value.trim() : '';
+      var errEl = document.getElementById('reviewContactError') || document.getElementById('paymentError');
       if (!name) {
-        document.getElementById('reviewName').style.borderColor = '#ef4444';
-        document.getElementById('reviewName').focus();
-        document.getElementById('paymentError').textContent = 'Please enter Your Name.';
+        if (nameEl) {
+          nameEl.style.borderColor = '#ef4444';
+          nameEl.focus();
+        }
+        if (errEl) errEl.textContent = 'Please enter Your Name.';
         return;
       }
-      document.getElementById('reviewName').style.borderColor = '';
+      if (nameEl) nameEl.style.borderColor = '';
+      if (errEl) errEl.textContent = '';
       if (selectedFiles.length === 0) {
-        document.getElementById('paymentError').textContent = 'No files selected.';
+        if (errEl) errEl.textContent = 'No files selected.';
         return;
       }
 
@@ -5016,8 +5017,10 @@
       var name = pendingCashName;
       if (window._isOrderUploading) return;
       var btn = document.getElementById('btnCashYes');
-      var errEl = document.getElementById('cashConfirmError');
+      var goCashBtn = document.getElementById('btnGoToCash');
+      var errEl = document.getElementById('reviewContactError') || document.getElementById('cashConfirmError');
       if (btn) { btn.disabled = true; btn.innerHTML = '<span class="rpc-spinner"></span> Placing order...'; }
+      if (goCashBtn) { goCashBtn.disabled = true; goCashBtn.textContent = 'Placing order...'; }
       if (errEl) errEl.textContent = '';
 
       var data;
@@ -5025,6 +5028,7 @@
         var formData = await buildOrderFormData('cash', name);
         data = await postOrderUpload(formData, function(attempt, max, reasonHint) {
           if (btn) btn.innerHTML = '<span class="rpc-spinner"></span> 📶 Reconnecting (' + attempt + '/' + max + ')...';
+          if (goCashBtn) goCashBtn.textContent = '📶 Reconnecting (' + attempt + '/' + max + ')...';
           if (errEl) {
             errEl.innerHTML = '<span style="color:#d97706;font-weight:600;">📶 ' + (reasonHint || 'Reconnecting') + ' (' + attempt + '/' + max + ')... Screen band na karein.</span>';
           }
@@ -5034,11 +5038,13 @@
         var finalMsg = (err && err.isDiagnosed) ? rawMsg : ('Upload failed: ' + (rawMsg || 'Unknown error. Try again.'));
         if (errEl) errEl.textContent = finalMsg;
         if (btn) { btn.disabled = false; btn.innerHTML = '✅ Yes, I Paid'; }
+        if (goCashBtn) { goCashBtn.disabled = false; goCashBtn.textContent = '💵 Cash'; }
         return;
       }
 
       if (errEl) errEl.textContent = '';
       if (btn) { btn.disabled = false; btn.innerHTML = '✅ Confirm &amp; Get Token'; }
+      if (goCashBtn) { goCashBtn.disabled = false; goCashBtn.textContent = '💵 Cash'; }
       currentOrderIds = data.orders.map(function (o) { return o.orderId; });
       try { sessionStorage.setItem('last_order_ids', JSON.stringify(currentOrderIds)); } catch (e) { }
       document.getElementById('orderIdsSpan').textContent = currentOrderIds.join(', ');
@@ -6123,7 +6129,7 @@
         .then(function (data) {
           if (btn) {
             btn.disabled = false;
-            btn.textContent = '💵 Pay Cash at Counter (Get Code)';
+            btn.textContent = '💵 Cash';
           }
           currentOrderIds = [data.orderId];
           try { sessionStorage.setItem('last_order_ids', JSON.stringify(currentOrderIds)); } catch (e) { }
@@ -6145,7 +6151,7 @@
         .catch(function (err) {
           if (btn) {
             btn.disabled = false;
-            btn.textContent = '💵 Pay Cash at Counter (Get Code)';
+            btn.textContent = '💵 Cash';
           }
           alert('Cash order failed: ' + (err.message || 'Server error. Please try again.'));
         });
