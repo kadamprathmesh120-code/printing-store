@@ -46,11 +46,11 @@
 
     .hidden { display: none !important; }
 
-    /* ================= HERO HEADER (Exact Match to Mockup) ================= */
+    /* ================= HERO HEADER (Clean Full-Width Kiosk Header) ================= */
     .hero-wrap {
       flex-shrink: 0;
       position: relative;
-      height: clamp(148px, 20.5dvh, 178px);
+      height: clamp(124px, 17.5dvh, 148px);
       background: #f3f6fc;
       overflow: hidden;
     }
@@ -62,21 +62,11 @@
       display: block;
       z-index: 1;
     }
-    .hero-mascot {
-      position: absolute;
-      left: -4px;
-      bottom: 6px;
-      height: 94%;
-      width: auto;
-      z-index: 3;
-      pointer-events: none;
-      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
-    }
     .hero-content {
       position: relative;
       z-index: 4;
       height: 100%;
-      padding: max(8px, env(safe-area-inset-top)) 10px 6px 106px;
+      padding: max(8px, env(safe-area-inset-top)) 12px 6px 12px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -130,7 +120,6 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding-left: 6px;
       padding-bottom: 2px;
     }
     .lang-capsule {
@@ -771,8 +760,8 @@
   <div class="app-shell">
     <!-- TOP CURVED HERO BANNER -->
     <div class="hero-wrap">
-      <!-- Curved Yellow / Navy / White SVG Swooshes matching Mockup -->
-      <svg class="hero-bg-svg" viewBox="0 0 400 175" preserveAspectRatio="none">
+      <!-- Clean Curved Navy / Gold / White SVG Banner -->
+      <svg class="hero-bg-svg" viewBox="0 0 400 155" preserveAspectRatio="none">
         <defs>
           <linearGradient id="navySweep" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#1d56cc"/>
@@ -783,20 +772,10 @@
             <stop offset="100%" stop-color="#f59e0b"/>
           </linearGradient>
         </defs>
-        <rect width="400" height="175" fill="#ffffff"/>
-        <!-- Soft top-left yellow wash behind mascot -->
-        <path d="M0,0 L165,0 Q135,95 0,140 Z" fill="#fef08a"/>
-        <path d="M0,45 Q75,60 110,130 L0,148 Z" fill="#facc15"/>
-        <!-- Dynamic Blue/Navy swoosh right & top-center -->
-        <path d="M135,0 L400,0 L400,122 Q285,152 175,112 Q105,85 135,0 Z" fill="url(#navySweep)"/>
-        <!-- Bright Gold underline swoosh on right -->
-        <path d="M145,118 Q285,148 400,104 L400,126 Q280,164 140,130 Z" fill="url(#goldSweep)"/>
-        <!-- Crisp White curved bottom edge -->
-        <path d="M0,142 Q120,115 240,140 Q330,158 400,128 L400,175 L0,175 Z" fill="#f3f6fc"/>
+        <rect width="400" height="155" fill="#f3f6fc"/>
+        <path d="M0,0 L400,0 L400,104 Q240,138 0,104 Z" fill="url(#navySweep)"/>
+        <path d="M0,98 Q220,134 400,96 L400,112 Q220,148 0,114 Z" fill="url(#goldSweep)"/>
       </svg>
-
-      <!-- Girl Mascot Illustration -->
-      <img src="/cash-mascot.png" alt="Kadam Xerox" class="hero-mascot" />
 
       <div class="hero-content">
         <div class="hero-top-row">
