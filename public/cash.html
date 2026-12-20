@@ -548,12 +548,110 @@
       background: linear-gradient(135deg, #16a34a, #15803d);
       color: #fff;
       border-radius: 14px;
-      padding: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .tx-split-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .tx-stat-box {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 10px;
+      padding: 6px 7px;
+      text-align: center;
+    }
+    .tx-stat-lbl { font-size: 0.68rem; font-weight: 800; opacity: 0.92; }
+    .tx-stat-val { font-size: 1.05rem; font-weight: 950; line-height: 1.15; }
+    .pay-pill {
+      display: inline-block;
+      font-size: 0.66rem;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 999px;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+    .pay-pill.cash { background: #dcfce7; color: #166534; }
+    .pay-pill.online { background: #dbeafe; color: #1d4ed8; }
+    .kiosk-banner {
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 0.82rem;
+      font-weight: 900;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 10px;
+      gap: 8px;
       flex-shrink: 0;
+    }
+    .kiosk-banner.ok { background: #f0fdf4; border: 1.5px solid #86efac; color: #166534; }
+    .kiosk-banner.err { background: #fef2f2; border: 1.5px solid #fca5a5; color: #b91c1c; }
+    .kiosk-ctrl-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .kiosk-btn {
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--navy-deep);
+      font-weight: 900;
+      font-size: 0.8rem;
+      padding: 10px 8px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .kiosk-btn.active {
+      background: linear-gradient(180deg, #1644a4 0%, #092054 100%);
+      color: #fff;
+      border-color: #092054;
+    }
+    .kiosk-btn.paused {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #b91c1c;
+    }
+    .kiosk-btn.running {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #15803d;
+    }
+    .kiosk-section-lbl {
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #475569;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+    .mini-action-btn {
+      border: 1.5px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 900;
+      font-size: 0.74rem;
+      padding: 6px 9px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mini-action-btn.warn {
+      border-color: #fca5a5;
+      background: #fee2e2;
+      color: #b91c1c;
     }
     .tx-scroll {
       flex: 1;
@@ -853,30 +951,74 @@
         </div>
       </div>
 
-      <!-- TRANSACTIONS TAB -->
+      <!-- TRANSACTIONS TAB (CASH + ONLINE HISAB) -->
       <div id="tabTransactions" class="tab-pane hidden">
         <div class="sub-card">
           <div class="tx-summary">
-            <div>
-              <div style="font-size:0.78rem;font-weight:800;opacity:0.92;" id="txTodayLabel">आजचे रोख जमा (Today's Cash)</div>
-              <div style="font-size:1.8rem;font-weight:950;" id="txTotalCash">₹0</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <div style="font-size:0.76rem;font-weight:800;opacity:0.92;" id="txTodayLabel">आजचा हिशोब (Cash + Online)</div>
+                <div style="font-size:1.55rem;font-weight:950;line-height:1.1;" id="txTotalCombined">₹0</div>
+              </div>
+              <button type="button" onclick="loadTransactions()" style="border:none;background:rgba(255,255,255,0.24);color:#fff;font-weight:800;padding:8px 12px;border-radius:10px;cursor:pointer;">↻ Refresh</button>
             </div>
-            <button type="button" onclick="loadTransactions()" style="border:none;background:rgba(255,255,255,0.24);color:#fff;font-weight:800;padding:8px 12px;border-radius:10px;cursor:pointer;">↻ Refresh</button>
+            <div class="tx-split-grid">
+              <div class="tx-stat-box">
+                <div class="tx-stat-lbl">💵 Cash (<span id="txCashCount">0</span>)</div>
+                <div class="tx-stat-val" id="txTotalCash">₹0</div>
+              </div>
+              <div class="tx-stat-box">
+                <div class="tx-stat-lbl">💳 Online (<span id="txOnlineCount">0</span>)</div>
+                <div class="tx-stat-val" id="txTotalOnline">₹0</div>
+              </div>
+              <div class="tx-stat-box">
+                <div class="tx-stat-lbl">🖨️ Orders</div>
+                <div class="tx-stat-val" id="txTotalOrders">0</div>
+              </div>
+            </div>
           </div>
           <div class="tx-scroll" id="txList"></div>
         </div>
       </div>
 
+      <!-- KIOSK / PRINT OPERATOR TAB -->
+      <div id="tabKiosk" class="tab-pane hidden">
+        <div class="sub-card" style="gap:8px;">
+          <div id="kioskAgentBanner" class="kiosk-banner ok">
+            <span id="kioskAgentText">🟢 Print Agent Connected</span>
+            <button type="button" onclick="pollKioskStatus(true)" style="border:none;background:rgba(0,0,0,0.08);color:inherit;font-weight:900;padding:5px 9px;border-radius:8px;cursor:pointer;font-size:0.75rem;">↻</button>
+          </div>
+
+          <div class="kiosk-section-lbl">B&amp;W Machine &amp; Auto-Print Control</div>
+          <div class="kiosk-ctrl-grid">
+            <button type="button" id="btnBwKyocera" class="kiosk-btn active" onclick="switchKioskBwPrinter('kyocera')">⚡ Kyocera</button>
+            <button type="button" id="btnBwKonica" class="kiosk-btn" onclick="switchKioskBwPrinter('konica')">🖨️ Konica</button>
+          </div>
+          <button type="button" id="btnKioskPause" class="kiosk-btn running" onclick="toggleKioskPause()" style="width:100%;padding:11px;font-size:0.86rem;">
+            ⏸️ Auto-Print ON (Tap to Pause)
+          </button>
+
+          <div id="kioskErrorWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;"></div>
+
+          <div class="kiosk-section-lbl">Live Queue &amp; Recent Prints (1-Tap Reprint)</div>
+          <div class="tx-scroll" id="kioskQueueList"></div>
+        </div>
+      </div>
+
       <!-- SETTINGS TAB -->
       <div id="tabSettings" class="tab-pane hidden">
-        <div class="sub-card" style="gap:12px;overflow-y:auto;">
+        <div class="sub-card" style="gap:10px;overflow-y:auto;">
           <div style="font-size:1.05rem;font-weight:900;color:var(--navy);">⚙️ Settings</div>
-          <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;">
-            <span style="font-weight:800;font-size:0.9rem;">🔊 Sound &amp; Printer Voice Alerts</span>
+          <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:11px;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-weight:800;font-size:0.88rem;">🔊 Sound &amp; Printer Voice Alerts</span>
             <button type="button" id="settingsSoundBtn" onclick="toggleSound()" style="border:none;background:var(--navy);color:#fff;font-weight:800;padding:7px 14px;border-radius:10px;cursor:pointer;">ON</button>
           </div>
-          <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px;">
-            <div style="font-weight:800;font-size:0.86rem;margin-bottom:8px;color:var(--navy);">🎵 Test Admin Announcements</div>
+          <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:11px;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-weight:800;font-size:0.88rem;">📱 Keep Screen Awake</span>
+            <button type="button" id="settingsWakeBtn" onclick="toggleWakeLock()" style="border:none;background:var(--navy);color:#fff;font-weight:800;padding:7px 14px;border-radius:10px;cursor:pointer;">ON</button>
+          </div>
+          <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:11px;">
+            <div style="font-weight:800;font-size:0.85rem;margin-bottom:8px;color:var(--navy);">🎵 Test Admin Announcements</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <button type="button" onclick="testPrinterSound('kyocera')" style="border:1.5px solid #fde68a;background:#fffbeb;color:#b45309;font-weight:800;padding:9px;border-radius:10px;cursor:pointer;font-size:0.8rem;">⚡ Kyocera MP3</button>
               <button type="button" onclick="testPrinterSound('konica')" style="border:1.5px solid #cbd5e1;background:#f1f5f9;color:#334155;font-weight:800;padding:9px;border-radius:10px;cursor:pointer;font-size:0.8rem;">🖨️ Konica MP3</button>
@@ -884,26 +1026,15 @@
               <button type="button" onclick="testPrinterSound('cash')" style="border:1.5px solid #86efac;background:#f0fdf4;color:#15803d;font-weight:800;padding:9px;border-radius:10px;cursor:pointer;font-size:0.8rem;">🔔 Cash Bell</button>
             </div>
           </div>
-          <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:12px;font-size:0.84rem;font-weight:700;color:#78350f;line-height:1.45;">
+          <a href="/admin.html" style="text-decoration:none;background:var(--navy);color:#fff;font-weight:900;padding:11px;border-radius:12px;text-align:center;font-size:0.9rem;">🖥️ Open Admin Dashboard</a>
+          <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:10px;font-size:0.8rem;font-weight:700;color:#78350f;line-height:1.4;">
             📱 <strong>Home Screen App:</strong> Chrome मेन्यू (⋮) → <em>Add to Home screen</em> दाबल्यास हे अ‍ॅप आयकॉन म्हणून सेव्ह होईल.
           </div>
-          <button type="button" onclick="doCashLogout()" style="border:none;background:#fee2e2;color:#b91c1c;font-weight:900;padding:13px;border-radius:14px;font-size:0.95rem;cursor:pointer;margin-top:auto;">🚪 Logout (Change PIN)</button>
+          <button type="button" onclick="doCashLogout()" style="border:none;background:#fee2e2;color:#b91c1c;font-weight:900;padding:12px;border-radius:14px;font-size:0.92rem;cursor:pointer;margin-top:auto;">🚪 Logout (Change PIN)</button>
         </div>
       </div>
 
-      <!-- SUPPORT TAB -->
-      <div id="tabSupport" class="tab-pane hidden">
-        <div class="sub-card" style="gap:12px;">
-          <div style="font-size:1.05rem;font-weight:900;color:var(--navy);">🎧 Support</div>
-          <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px;padding:12px;font-weight:800;color:#166534;font-size:0.9rem;">
-            ✅ Cash Counter Connected to Auto Print Server
-          </div>
-          <a href="/admin.html" style="text-decoration:none;background:var(--navy);color:#fff;font-weight:900;padding:13px;border-radius:14px;text-align:center;font-size:0.95rem;">Open Admin Dashboard</a>
-          <button type="button" onclick="switchTab('home')" style="border:none;background:#facc15;color:var(--navy-deep);font-weight:900;padding:13px;border-radius:14px;font-size:0.95rem;cursor:pointer;">Back to Home</button>
-        </div>
-      </div>
-
-      <!-- 4-TILE BOTTOM NAVIGATION (Exact Vector SVGs) -->
+      <!-- 4-TILE BOTTOM NAVIGATION (Cash Mode Home + Transactions + Kiosk/Print + Settings) -->
       <div class="bottom-nav">
         <button type="button" class="nav-tile active" id="navHome" onclick="switchTab('home')">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
@@ -917,20 +1048,17 @@
           </svg>
           <span class="nav-lbl" id="lblTx">Transactions</span>
         </button>
+        <button type="button" class="nav-tile" id="navKiosk" onclick="switchTab('kiosk')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 9V3h12v6h2a2 2 0 0 1 2 2v5h-4v5H6v-5H2v-5a2 2 0 0 1 2-2h2zm2-4v4h8V5H8zm0 11v3h8v-3H8zm10-4a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/>
+          </svg>
+          <span class="nav-lbl" id="lblKiosk">Print/Kiosk</span>
+        </button>
         <button type="button" class="nav-tile" id="navSettings" onclick="switchTab('settings')">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
             <path d="M19.4 13a7.9 7.9 0 0 0 .1-1 7.9 7.9 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.9 7.9 0 0 0-.1 1 7.9 7.9 0 0 0 .1 1L2.5 14.6a.5.5 0 0 0-.1.6l2 3.5a.5.5 0 0 0 .6.2l2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6a.5.5 0 0 0 .5.5h4a.5.5 0 0 0 .5-.5l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/>
           </svg>
           <span class="nav-lbl" id="lblSettings">Settings</span>
-        </button>
-        <button type="button" class="nav-tile" id="navSupport" onclick="switchTab('support')">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 13v-1a8 8 0 0 1 16 0v1"></path>
-            <rect x="2" y="13" width="4" height="6" rx="2" fill="currentColor"></rect>
-            <rect x="18" y="13" width="4" height="6" rx="2" fill="currentColor"></rect>
-            <path d="M18 19a3 3 0 0 1-3 3h-3"></path>
-          </svg>
-          <span class="nav-lbl" id="lblSupport">Support</span>
         </button>
       </div>
     </div>
@@ -979,9 +1107,9 @@
         printedOk: 'प्रिंट सुरू झाली!',
         navHome: 'Home',
         navTx: 'हिशोब',
+        navKiosk: 'Print/Kiosk',
         navSettings: 'सेटिंग्ज',
-        navSupport: 'मदत',
-        txToday: 'आजचे रोख जमा'
+        txToday: 'आजचा हिशोब (Cash + Online)'
       },
       hi: {
         loginTitle: '🔐 शॉप PIN डालें',
@@ -1001,9 +1129,9 @@
         printedOk: 'प्रिंट शुरू हो गया!',
         navHome: 'Home',
         navTx: 'हिसाब',
+        navKiosk: 'Print/Kiosk',
         navSettings: 'सेटिंग्स',
-        navSupport: 'सपोर्ट',
-        txToday: 'आज की नकद कमाई'
+        txToday: 'आज का हिसाब (Cash + Online)'
       },
       en: {
         loginTitle: '🔐 Enter Shop PIN',
@@ -1023,9 +1151,9 @@
         printedOk: 'Print Started!',
         navHome: 'Home',
         navTx: 'Transactions',
+        navKiosk: 'Print/Kiosk',
         navSettings: 'Settings',
-        navSupport: 'Support',
-        txToday: "Today's Cash Collected"
+        txToday: "Today's Cash + Online"
       }
     };
 
@@ -1034,11 +1162,16 @@
 
     var curLang = localStorage.getItem('cashAppLang') || 'mr';
     var soundOn = localStorage.getItem('cashSoundOn') !== 'off';
+    var wakeLockEnabled = localStorage.getItem('cashWakeLock') !== 'off';
+    var _wakeLockSentinel = null;
     var cashToken = localStorage.getItem('cashToken') || '';
     var currentDigits = '';
     var activeOtpInfo = null;
     var pendingTimer = null;
     var alertTimer = null;
+    var kioskTimer = null;
+    var activeTabName = 'home';
+    var lastKioskState = null;
     var isFirstAlertPoll = true;
     var seenPendingAlertKeys = new Set();
     var seenStartedAlertKeys = new Set();
@@ -1119,8 +1252,8 @@
       document.getElementById('successTitle').textContent = t.printedOk;
       document.getElementById('lblHome').textContent = t.navHome;
       document.getElementById('lblTx').textContent = t.navTx;
+      document.getElementById('lblKiosk').textContent = t.navKiosk;
       document.getElementById('lblSettings').textContent = t.navSettings;
-      document.getElementById('lblSupport').textContent = t.navSupport;
       document.getElementById('txTodayLabel').textContent = t.txToday;
       document.getElementById('printBtnLabel').textContent = t.printBtn;
       if (!activeOtpInfo) {
@@ -1573,12 +1706,14 @@
     }
 
     function switchTab(name) {
-      ['home', 'transactions', 'settings', 'support'].forEach(function(k) {
+      activeTabName = name;
+      ['home', 'transactions', 'kiosk', 'settings'].forEach(function(k) {
         document.getElementById('tab' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== name);
         var navEl = document.getElementById('nav' + k.charAt(0).toUpperCase() + k.slice(1));
         if (navEl) navEl.classList.toggle('active', k === name);
       });
       if (name === 'transactions') loadTransactions();
+      if (name === 'kiosk') pollKioskStatus(true);
       if (name === 'home') pollShopAlerts();
     }
 
@@ -1586,6 +1721,7 @@
       document.getElementById('loginCard').classList.remove('hidden');
       document.getElementById('mainApp').classList.add('hidden');
       if (alertTimer) { clearInterval(alertTimer); alertTimer = null; }
+      if (kioskTimer) { clearInterval(kioskTimer); kioskTimer = null; }
     }
 
     function showMainApp() {
@@ -1594,11 +1730,16 @@
       isFirstAlertPoll = true;
       syncNativeBridge();
       preloadPrinterAudio();
+      updateWakeLockUi();
+      syncWakeLock();
       switchTab('home');
       clearDigits();
       pollShopAlerts();
+      pollKioskStatus(true);
       if (alertTimer) clearInterval(alertTimer);
       alertTimer = setInterval(pollShopAlerts, 3000);
+      if (kioskTimer) clearInterval(kioskTimer);
+      kioskTimer = setInterval(function() { pollKioskStatus(false); }, 4000);
     }
 
     function doCashLogin() {
@@ -1659,8 +1800,10 @@
         document.getElementById('activeCustName').textContent = res.data.customerName || 'Customer';
         document.getElementById('activeAmount').textContent = '₹' + res.data.totalPrice;
         document.getElementById('activeMeta').textContent =
+          (res.data.printerLabel ? ('🖨️ ' + res.data.printerLabel + ' · ') : '') +
           res.data.fileCount + (res.data.fileCount === 1 ? ' File' : ' Files') + ' · ' +
-          res.data.totalPages + 'p · ' + res.data.printType;
+          res.data.totalPages + 'p · ' + res.data.printType +
+          (res.data.isDuplex ? ' · 2-Side' : '');
         document.getElementById('btnConfirmPrint').disabled = false;
         document.getElementById('printBtnStage').classList.remove('idle');
         document.getElementById('printBtnLabel').textContent = TEXT[curLang].printBtn;
@@ -1803,24 +1946,280 @@
       })
       .then(function(data) {
         if (!data) return;
+        document.getElementById('txTotalCombined').textContent = '₹' + (data.combinedTotal != null ? data.combinedTotal : (data.totalCollected || 0));
         document.getElementById('txTotalCash').textContent = '₹' + (data.totalCollected || 0);
+        document.getElementById('txTotalOnline').textContent = '₹' + (data.onlineCollected || 0);
+        document.getElementById('txCashCount').textContent = data.cashCount || 0;
+        document.getElementById('txOnlineCount').textContent = data.onlineCount || 0;
+        document.getElementById('txTotalOrders').textContent = data.count || 0;
         var el = document.getElementById('txList');
         if (!data.items || data.items.length === 0) {
-          el.innerHTML = '<div style="text-align:center;color:#64748b;font-weight:700;padding:24px;">No cash prints yet today</div>';
+          el.innerHTML = '<div style="text-align:center;color:#64748b;font-weight:700;padding:24px;">No prints yet today</div>';
           return;
         }
         el.innerHTML = data.items.map(function(it) {
+          var isCash = it.paymentMethod === 'cash';
+          var badge = '<span class="pay-pill ' + (isCash ? 'cash' : 'online') + '">' + (isCash ? '💵 CASH' : '💳 ONLINE') + '</span>';
           return '<div class="tx-row">' +
-            '<div>' +
-              '<div style="font-weight:900;font-size:0.95rem;">👤 ' + escapeHtml(it.customerName) + '</div>' +
-              '<div style="font-size:0.75rem;color:#64748b;font-weight:700;">' + it.fileCount + (it.fileCount === 1 ? ' File' : ' Files') + (it.otp ? (' · Code ' + escapeHtml(it.otp)) : '') + '</div>' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-weight:900;font-size:0.93rem;">👤 ' + escapeHtml(it.customerName) + badge + '</div>' +
+              '<div style="font-size:0.74rem;color:#64748b;font-weight:700;">' +
+                it.fileCount + (it.fileCount === 1 ? ' File' : ' Files') +
+                (it.otp ? (' · Code ' + escapeHtml(it.otp)) : '') +
+                (it.isPrinted ? ' · ✅ Printed' : ' · 🖨️ Printing') +
+              '</div>' +
             '</div>' +
-            '<div style="font-weight:950;font-size:1.1rem;color:var(--green-dark);">₹' + it.totalPrice + '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
+              (it.orderId ? '<button type="button" class="mini-action-btn" data-oid="' + escapeHtml(it.orderId) + '" data-cname="' + escapeHtml(it.customerName) + '" onclick="reprintFromBtn(this)">🔄</button>' : '') +
+              '<div style="font-weight:950;font-size:1.08rem;color:' + (isCash ? 'var(--green-dark)' : '#1d4ed8') + ';">₹' + it.totalPrice + '</div>' +
+            '</div>' +
           '</div>';
         }).join('');
       })
       .catch(function() {});
     }
+
+    var _kioskPollInFlight = false;
+    function pollKioskStatus(forceRender) {
+      if (!cashToken || (_kioskPollInFlight && !forceRender)) return;
+      _kioskPollInFlight = true;
+      fetch('/api/cash/kiosk/status', { headers: { 'X-Cash-Token': cashToken } })
+      .then(function(r) {
+        if (r.status === 401) { doCashLogout(); return null; }
+        return r.json();
+      })
+      .then(function(st) {
+        if (!st) return;
+        lastKioskState = st;
+        renderKioskOperator(st);
+        updateHomeFooterFromKiosk(st);
+      })
+      .catch(function() {})
+      .finally(function() { _kioskPollInFlight = false; });
+    }
+
+    function updateHomeFooterFromKiosk(st) {
+      if (!st || currentDigits.length > 0 || activeOtpInfo) return;
+      if (!st.agentOnline) {
+        setFooter('⚠️ Laptop Print Agent Offline', 'err');
+      } else if (st.errors && st.errors.length > 0) {
+        setFooter('⚠️ Printer Error — Check Print/Kiosk', 'err');
+      } else if (st.paused) {
+        setFooter('⏸️ Auto-Print Paused (' + (st.queueCount || 0) + ' waiting)', 'busy');
+      } else if (st.activeJob) {
+        var aj = st.activeJob;
+        setFooter('🖨️ ' + (aj.printerLabel || 'Printer') + ': ' + aj.customerName + (aj.percent ? (' (' + aj.percent + '%)') : ''), 'busy');
+      } else {
+        setFooter(TEXT[curLang].ready, 'ok');
+      }
+    }
+
+    function renderKioskOperator(st) {
+      var banner = document.getElementById('kioskAgentBanner');
+      var bannerText = document.getElementById('kioskAgentText');
+      if (banner && bannerText) {
+        banner.className = 'kiosk-banner ' + (st.agentOnline ? 'ok' : 'err');
+        bannerText.textContent = st.agentOnline
+          ? ('🟢 Print Agent Online · ' + (st.bwPrinterName || 'Kyocera'))
+          : '🔴 Laptop Print Agent Offline — Check Laptop';
+      }
+
+      var bKyo = document.getElementById('btnBwKyocera');
+      var bKon = document.getElementById('btnBwKonica');
+      if (bKyo) bKyo.classList.toggle('active', st.bwPrinter !== 'konica');
+      if (bKon) bKon.classList.toggle('active', st.bwPrinter === 'konica');
+
+      var bPause = document.getElementById('btnKioskPause');
+      if (bPause) {
+        bPause.className = 'kiosk-btn ' + (st.paused ? 'paused' : 'running');
+        bPause.textContent = st.paused
+          ? '▶️ Auto-Print PAUSED (Tap to Resume)'
+          : '⏸️ Auto-Print ON (Tap to Pause)';
+      }
+
+      var errWrap = document.getElementById('kioskErrorWrap');
+      if (errWrap) {
+        if (st.errors && st.errors.length > 0) {
+          errWrap.classList.remove('hidden');
+          errWrap.innerHTML = st.errors.map(function(er) {
+            return '<div class="kiosk-banner err">' +
+              '<div style="min-width:0;flex:1;">⚠️ ' + escapeHtml(er.customerName) +
+                (er.reason ? (' — ' + escapeHtml(er.reason)) : ' (Printer Error)') + '</div>' +
+              '<button type="button" class="mini-action-btn warn" data-oid="' + escapeHtml(er.orderId) + '" onclick="resumeFromBtn(this)">🔄 Resume</button>' +
+            '</div>';
+          }).join('');
+        } else {
+          errWrap.classList.add('hidden');
+          errWrap.innerHTML = '';
+        }
+      }
+
+      var listEl = document.getElementById('kioskQueueList');
+      if (!listEl) return;
+      var html = '';
+      if (st.activeJob) {
+        var aj = st.activeJob;
+        html += '<div class="tx-row" style="border-color:#93c5fd;background:#eff6ff;">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div style="font-weight:950;font-size:0.93rem;color:#1e3a8a;">🖨️ NOW: ' + escapeHtml(aj.customerName) + '</div>' +
+            '<div style="font-size:0.75rem;color:#1d4ed8;font-weight:800;">' +
+              escapeHtml(aj.printerLabel) + ' · ' + aj.fileCount + ' File · ' + aj.totalPages + 'p' +
+              (aj.isDuplex ? ' · 2-Side' : '') + (aj.percent ? (' · ' + aj.percent + '%') : '') +
+            '</div>' +
+          '</div>' +
+          '<span class="pay-pill ' + (aj.paymentMethod === 'cash' ? 'cash' : 'online') + '">' + (aj.printingStarted ? 'PRINTING' : 'NEXT') + '</span>' +
+        '</div>';
+      }
+      if (st.queue && st.queue.length > 0) {
+        html += st.queue.map(function(q, idx) {
+          return '<div class="tx-row">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-weight:900;font-size:0.9rem;">⏳ #' + (idx + 2) + ' ' + escapeHtml(q.customerName) + '</div>' +
+              '<div style="font-size:0.74rem;color:#64748b;font-weight:700;">' + escapeHtml(q.printerLabel) + ' · ' + q.fileCount + ' File · ' + q.totalPages + 'p</div>' +
+            '</div>' +
+            '<span class="pay-pill ' + (q.paymentMethod === 'cash' ? 'cash' : 'online') + '">QUEUED</span>' +
+          '</div>';
+        }).join('');
+      }
+      if (!st.activeJob && (!st.queue || st.queue.length === 0)) {
+        html += '<div class="tx-row" style="justify-content:center;color:#15803d;font-weight:800;background:#f0fdf4;border-color:#bbf7d0;">✅ Print Queue Empty — Machine Ready</div>';
+      }
+      if (st.recentPrinted && st.recentPrinted.length > 0) {
+        html += st.recentPrinted.map(function(rp) {
+          return '<div class="tx-row">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-weight:900;font-size:0.9rem;">✅ ' + escapeHtml(rp.customerName) + '</div>' +
+              '<div style="font-size:0.74rem;color:#64748b;font-weight:700;">' + escapeHtml(rp.printerLabel) + ' · ' + rp.fileCount + ' File · ' + rp.totalPages + 'p' + (rp.reprintCount ? (' · Reprint #' + rp.reprintCount) : '') + '</div>' +
+            '</div>' +
+            '<button type="button" class="mini-action-btn" data-oid="' + escapeHtml(rp.orderId) + '" data-cname="' + escapeHtml(rp.customerName) + '" onclick="reprintFromBtn(this)">🔄 Reprint</button>' +
+          '</div>';
+        }).join('');
+      }
+      listEl.innerHTML = html;
+    }
+
+    function switchKioskBwPrinter(which) {
+      if (!cashToken) return;
+      fetch('/api/cash/kiosk/bw-printer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
+        body: JSON.stringify({ printer: which })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d && d.success) {
+          playTone(820, 90);
+          setFooter('🖨️ Switched B&W to ' + d.bwPrinterName, 'ok');
+          pollKioskStatus(true);
+        }
+      })
+      .catch(function() {});
+    }
+
+    function toggleKioskPause() {
+      if (!cashToken) return;
+      var nextPaused = !(lastKioskState && lastKioskState.paused);
+      fetch('/api/cash/kiosk/pause', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
+        body: JSON.stringify({ paused: nextPaused })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d && d.success) {
+          playTone(d.paused ? 440 : 880, 100);
+          pollKioskStatus(true);
+        }
+      })
+      .catch(function() {});
+    }
+
+    function resumeFromBtn(btn) {
+      if (!btn) return;
+      resumeKioskError(btn.getAttribute('data-oid'));
+    }
+
+    function reprintFromBtn(btn) {
+      if (!btn) return;
+      reprintKioskOrder(btn.getAttribute('data-oid'), btn.getAttribute('data-cname'));
+    }
+
+    function resumeKioskError(orderId) {
+      if (!cashToken || !orderId) return;
+      fetch('/api/cash/kiosk/resume-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
+        body: JSON.stringify({ orderId: orderId })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d && d.success) {
+          playTone(880, 110);
+          setFooter('🔄 Resumed print order', 'ok');
+          pollKioskStatus(true);
+        }
+      })
+      .catch(function() {});
+    }
+
+    function reprintKioskOrder(orderId, customerName) {
+      if (!cashToken || !orderId) return;
+      if (!confirm('Reprint ' + (customerName || 'this order') + '?')) return;
+      fetch('/api/cash/kiosk/reprint', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
+        body: JSON.stringify({ orderId: orderId })
+      })
+      .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+      .then(function(res) {
+        if (res.ok && res.d && res.d.success) {
+          playTone(880, 120);
+          setFooter('🔄 Reprint queued: ' + (customerName || 'Order'), 'ok');
+          pollKioskStatus(true);
+        } else {
+          playTone(220, 200);
+          setFooter((res.d && res.d.error) || 'Reprint failed', 'err');
+        }
+      })
+      .catch(function() { setFooter('Network error', 'err'); });
+    }
+
+    function updateWakeLockUi() {
+      var b = document.getElementById('settingsWakeBtn');
+      if (b) b.textContent = wakeLockEnabled ? 'ON' : 'OFF';
+    }
+
+    function syncWakeLock() {
+      try {
+        if (!wakeLockEnabled) {
+          if (_wakeLockSentinel && typeof _wakeLockSentinel.release === 'function') {
+            _wakeLockSentinel.release().catch(function() {});
+            _wakeLockSentinel = null;
+          }
+          return;
+        }
+        if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+          navigator.wakeLock.request('screen').then(function(s) {
+            _wakeLockSentinel = s;
+          }).catch(function() {});
+        }
+      } catch (e) {}
+    }
+
+    function toggleWakeLock() {
+      wakeLockEnabled = !wakeLockEnabled;
+      localStorage.setItem('cashWakeLock', wakeLockEnabled ? 'on' : 'off');
+      updateWakeLockUi();
+      syncWakeLock();
+      playTone(wakeLockEnabled ? 740 : 420, 80);
+    }
+
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'visible' && cashToken) {
+        syncWakeLock();
+        pollKioskStatus(false);
+      }
+    });
 
     updateSoundUi();
     setLang(curLang);
