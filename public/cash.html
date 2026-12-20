@@ -559,13 +559,16 @@
     .tx-stat-lbl { font-size: 0.68rem; font-weight: 800; opacity: 0.92; }
     .tx-stat-val { font-size: 1.05rem; font-weight: 950; line-height: 1.15; }
     .pay-pill {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
       font-size: 0.66rem;
       font-weight: 900;
-      padding: 2px 6px;
+      padding: 2px 7px;
       border-radius: 999px;
-      margin-left: 5px;
+      margin-left: 4px;
       vertical-align: middle;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .pay-pill.cash { background: #dcfce7; color: #166534; }
     .pay-pill.online { background: #dbeafe; color: #1d4ed8; }
@@ -646,6 +649,47 @@
       border-color: #86efac;
       background: #dcfce7;
       color: #166534;
+    }
+    .mini-action-btn.manual {
+      border-color: #f59e0b;
+      background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+      color: #92400e;
+    }
+    .pay-pill.failed { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+    .nav-tile { position: relative; }
+    .nav-badge {
+      position: absolute;
+      top: 3px;
+      right: 6px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.64rem;
+      font-weight: 950;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+      border: 1.5px solid #fff;
+      line-height: 1;
+    }
+    .manual-pay-chip {
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 900;
+      font-size: 0.8rem;
+      padding: 8px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .manual-pay-chip.active {
+      border-color: #16a34a;
+      background: #dcfce7;
+      color: #14532d;
     }
     .health-row {
       display: grid;
@@ -1089,6 +1133,7 @@
           <span class="nav-lbl" id="lblTx">Transactions</span>
         </button>
         <button type="button" class="nav-tile" id="navKiosk" onclick="switchTab('kiosk')">
+          <span id="navKioskBadge" class="nav-badge hidden">0</span>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
             <path d="M6 9V3h12v6h2a2 2 0 0 1 2 2v5h-4v5H6v-5H2v-5a2 2 0 0 1 2-2h2zm2-4v4h8V5H8zm0 11v3h8v-3H8zm10-4a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/>
           </svg>
@@ -1132,6 +1177,13 @@
     <div style="width:100%;max-width:380px;background:#fff;border-radius:22px;padding:18px;border:2px solid #dbe4f3;box-shadow:0 18px 40px rgba(0,0,0,0.28);display:flex;flex-direction:column;gap:10px;">
       <div id="reprintModalTitle" style="font-size:1.05rem;font-weight:950;color:var(--navy);">🔄 Reprint Machine निवडा</div>
       <div id="reprintModalCustomer" style="font-size:0.86rem;font-weight:800;color:#475569;">Customer</div>
+      <div id="manualPayChoiceWrap" class="hidden" style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:8px;">
+        <div style="font-size:0.72rem;font-weight:900;color:#475569;margin-bottom:5px;">💰 पैसे कसे घेतले? (Hisab मध्ये सेव्ह होईल)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+          <button type="button" id="btnManualPayCash" class="manual-pay-chip active" onclick="setManualPayCollected('cash')">💵 Cash घेतले</button>
+          <button type="button" id="btnManualPayQr" class="manual-pay-chip" onclick="setManualPayCollected('online')">📱 QR / Online</button>
+        </div>
+      </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:2px;">
         <button type="button" onclick="confirmReprintMachine('kyocera')" style="border:2px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:950;padding:14px 8px;border-radius:14px;cursor:pointer;font-size:0.92rem;">⚡ Kyocera</button>
         <button type="button" onclick="confirmReprintMachine('konica')" style="border:2px solid #64748b;background:#f1f5f9;color:#1e293b;font-weight:950;padding:14px 8px;border-radius:14px;cursor:pointer;font-size:0.92rem;">🖨️ Konica</button>
@@ -2109,7 +2161,12 @@
         var aj = st.activeJob;
         setFooter('🖨️ ' + (aj.printerLabel || 'Printer') + ': ' + aj.customerName + (aj.percent ? (' (' + aj.percent + '%)') : ''), 'busy');
       } else {
-        setFooter(TEXT[curLang].ready, 'ok');
+        var unpaidOnline = Array.isArray(st.pendingOrders) ? st.pendingOrders.filter(isOnlineUnpaidOrder) : [];
+        if (unpaidOnline.length > 0) {
+          setFooter('⚠️ ' + unpaidOnline.length + ' Online UPI Pending — Print/Kiosk → Manual Print', 'busy');
+        } else {
+          setFooter(TEXT[curLang].ready, 'ok');
+        }
       }
     }
 
@@ -2138,6 +2195,10 @@
       }
     }
 
+    function isOnlineUnpaidOrder(po) {
+      return Boolean(po && po.paymentMethod !== 'cash' && po.status !== 'paid');
+    }
+
     function buildOperatorActionBtns(item, kind) {
       var btns = '';
       if (item.mobileNumber) {
@@ -2147,8 +2208,12 @@
       if (kind === 'active' || kind === 'queue') {
         btns += '<button type="button" class="mini-action-btn ok" data-oid="' + escapeHtml(item.orderId) + '" data-cname="' + escapeHtml(item.customerName) + '" onclick="markPrintedFromBtn(this)">✅ Done</button>';
         btns += '<button type="button" class="mini-action-btn warn" data-oid="' + escapeHtml(item.orderId) + '" data-cname="' + escapeHtml(item.customerName) + '" onclick="rejectFromBtn(this)">✖️</button>';
-      } else if (kind === 'pending') {
-        btns += '<button type="button" class="mini-action-btn ok" data-oid="' + escapeHtml(item.orderId) + '" data-cname="' + escapeHtml(item.customerName) + '" onclick="acceptFromBtn(this)">✅ Accept</button>';
+      } else if (kind === 'pending' || kind === 'manual_online') {
+        if (kind === 'manual_online' || isOnlineUnpaidOrder(item)) {
+          btns += '<button type="button" class="mini-action-btn manual" data-oid="' + escapeHtml(item.orderId) + '" data-cname="' + escapeHtml(item.customerName) + '" data-price="' + (item.totalPrice || 0) + '" onclick="manualPrintFromBtn(this)">🖨️ Manual Print</button>';
+        } else {
+          btns += '<button type="button" class="mini-action-btn ok" data-oid="' + escapeHtml(item.orderId) + '" data-cname="' + escapeHtml(item.customerName) + '" onclick="acceptFromBtn(this)">✅ Accept</button>';
+        }
         btns += '<button type="button" class="mini-action-btn warn" data-oid="' + escapeHtml(item.orderId) + '" data-cname="' + escapeHtml(item.customerName) + '" onclick="rejectFromBtn(this)">✖️</button>';
       } else if (kind === 'recent') {
         btns += '<button type="button" class="mini-action-btn" data-oid="' + escapeHtml(item.orderId) + '" data-cname="' + escapeHtml(item.customerName) + '" onclick="reprintFromBtn(this)">🔄</button>';
@@ -2198,6 +2263,19 @@
       var pCntEl = document.getElementById('kPendingCount');
       if (pCntEl) pCntEl.textContent = st.pendingCount || 0;
 
+      var onlineUnpaidList = (st.pendingOrders || []).filter(isOnlineUnpaidOrder);
+      var navBadge = document.getElementById('navKioskBadge');
+      if (navBadge) {
+        var bCount = onlineUnpaidList.length > 0 ? onlineUnpaidList.length : (st.pendingCount || 0);
+        if (bCount > 0) {
+          navBadge.textContent = bCount;
+          navBadge.style.background = onlineUnpaidList.length > 0 ? '#ef4444' : '#f59e0b';
+          navBadge.classList.remove('hidden');
+        } else {
+          navBadge.classList.add('hidden');
+        }
+      }
+
       var errWrap = document.getElementById('kioskErrorWrap');
       if (errWrap) {
         if (st.errors && st.errors.length > 0) {
@@ -2227,12 +2305,16 @@
           html = '<div class="tx-row" style="justify-content:center;color:#64748b;font-weight:800;padding:24px;">✅ No pending or failed orders</div>';
         } else {
           html = st.pendingOrders.map(function(po) {
-            var badgeText = po.status === 'paid' ? '💳 PAID' : (po.status === 'payment_failed' ? '⚠️ FAILED' : (po.cashOtp ? ('🔑 ' + escapeHtml(po.cashOtp)) : '⏳ PENDING'));
-            return '<div class="tx-row">' +
-              '<div style="min-width:0;flex:1;padding-right:6px;">' +
-                '<div style="font-weight:900;font-size:0.9rem;">👤 ' + escapeHtml(po.customerName) +
-                  ' <span class="pay-pill ' + (po.paymentMethod === 'cash' ? 'cash' : 'online') + '">' + badgeText + ' · ₹' + po.totalPrice + '</span></div>' +
-                '<div style="font-size:0.73rem;color:#64748b;font-weight:700;">' + escapeHtml(po.fileName) + ' · ' + po.totalPages + 'p · ' + po.printType.toUpperCase() + '</div>' +
+            var isFailedOrUnpaidOnline = isOnlineUnpaidOrder(po);
+            var pillClass = isFailedOrUnpaidOnline ? 'failed' : (po.paymentMethod === 'cash' ? 'cash' : 'online');
+            var badgeText = po.status === 'paid' ? '💳 PAID' : (po.status === 'payment_failed' ? '⚠️ UPI FAILED' : (po.cashOtp ? ('🔑 ' + escapeHtml(po.cashOtp)) : '⚠️ ONLINE UNPAID'));
+            return '<div class="tx-row"' + (isFailedOrUnpaidOnline ? ' style="border-color:#fbbf24;background:#fffbeb;gap:6px;"' : ' style="gap:6px;"') + '>' +
+              '<div style="min-width:0;flex:1;">' +
+                '<div style="font-weight:900;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👤 ' + escapeHtml(po.customerName) + '</div>' +
+                '<div style="margin-top:2px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' +
+                  '<span class="pay-pill ' + pillClass + '" style="margin-left:0;">' + badgeText + ' · ₹' + po.totalPrice + '</span>' +
+                  '<span style="font-size:0.71rem;color:#64748b;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(po.fileName) + ' · ' + po.totalPages + 'p · ' + po.printType.toUpperCase() + '</span>' +
+                '</div>' +
               '</div>' +
               buildOperatorActionBtns(po, 'pending') +
             '</div>';
@@ -2240,6 +2322,23 @@
         }
         listEl.innerHTML = html;
         return;
+      }
+
+      if (onlineUnpaidList.length > 0) {
+        html += '<div class="kiosk-section-lbl" style="color:#b45309;">⚠️ Online / UPI Pending (' + onlineUnpaidList.length + ') — Manual Print</div>';
+        html += onlineUnpaidList.map(function(po) {
+          var badgeText = po.status === 'payment_failed' ? '⚠️ UPI FAILED' : '⚠️ ONLINE UNPAID';
+          return '<div class="tx-row" style="border-color:#f59e0b;background:#fffbeb;gap:6px;">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-weight:900;font-size:0.88rem;color:#78350f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👤 ' + escapeHtml(po.customerName) + '</div>' +
+              '<div style="margin-top:2px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' +
+                '<span class="pay-pill failed" style="margin-left:0;">' + badgeText + ' · ₹' + po.totalPrice + '</span>' +
+                '<span style="font-size:0.71rem;color:#92400e;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(po.fileName) + ' · ' + po.totalPages + 'p · ' + po.printType.toUpperCase() + '</span>' +
+              '</div>' +
+            '</div>' +
+            buildOperatorActionBtns(po, 'manual_online') +
+          '</div>';
+        }).join('');
       }
 
       if (st.activeJob) {
@@ -2332,6 +2431,11 @@
     function acceptFromBtn(btn) {
       if (!btn) return;
       openMachinePicker('accept', btn.getAttribute('data-oid'), btn.getAttribute('data-cname'));
+    }
+
+    function manualPrintFromBtn(btn) {
+      if (!btn) return;
+      openMachinePicker('manual_online', btn.getAttribute('data-oid'), btn.getAttribute('data-cname'), btn.getAttribute('data-price'));
     }
 
     var _pendingRejectOrder = null;
@@ -2581,13 +2685,36 @@
       .catch(function() {});
     }
 
-    function openMachinePicker(mode, orderId, customerName) {
+    var _manualCollectedMethod = 'cash';
+
+    function setManualPayCollected(mode) {
+      _manualCollectedMethod = (mode === 'online') ? 'online' : 'cash';
+      var bCash = document.getElementById('btnManualPayCash');
+      var bQr = document.getElementById('btnManualPayQr');
+      if (bCash) bCash.classList.toggle('active', _manualCollectedMethod === 'cash');
+      if (bQr) bQr.classList.toggle('active', _manualCollectedMethod === 'online');
+    }
+
+    function openMachinePicker(mode, orderId, customerName, priceAmount) {
       if (!cashToken || !orderId) return;
       _pendingReprintOrder = { mode: mode || 'reprint', orderId: orderId, customerName: customerName || 'Customer' };
       var titleEl = document.getElementById('reprintModalTitle');
-      if (titleEl) titleEl.textContent = (mode === 'accept') ? '✅ Accept & Print Machine निवडा' : '🔄 Reprint Machine निवडा';
+      if (titleEl) {
+        if (mode === 'manual_online') titleEl.textContent = '🖨️ Manual Print (Online Failed)';
+        else if (mode === 'accept') titleEl.textContent = '✅ Accept & Print Machine निवडा';
+        else titleEl.textContent = '🔄 Reprint Machine निवडा';
+      }
       var lbl = document.getElementById('reprintModalCustomer');
-      if (lbl) lbl.textContent = '👤 ' + _pendingReprintOrder.customerName;
+      if (lbl) lbl.textContent = '👤 ' + _pendingReprintOrder.customerName + (priceAmount ? (' · ₹' + priceAmount) : '');
+      var payWrap = document.getElementById('manualPayChoiceWrap');
+      if (payWrap) {
+        if (mode === 'manual_online') {
+          setManualPayCollected('cash');
+          payWrap.classList.remove('hidden');
+        } else {
+          payWrap.classList.add('hidden');
+        }
+      }
       var modal = document.getElementById('reprintModal');
       if (modal) modal.classList.remove('hidden');
     }
@@ -2606,12 +2733,15 @@
       if (!cashToken || !_pendingReprintOrder) return;
       var target = _pendingReprintOrder;
       closeReprintPicker();
-      var url = (target.mode === 'accept') ? '/api/cash/kiosk/accept' : '/api/cash/kiosk/reprint';
-      var actionLabel = (target.mode === 'accept') ? '✅ Accepted' : '🔄 Reprint';
+      var isAccept = (target.mode === 'accept' || target.mode === 'manual_online');
+      var url = isAccept ? '/api/cash/kiosk/accept' : '/api/cash/kiosk/reprint';
+      var actionLabel = (target.mode === 'manual_online') ? ('🖨️ Manual Print (' + (_manualCollectedMethod === 'online' ? 'QR' : 'Cash') + ')') : (target.mode === 'accept' ? '✅ Accepted' : '🔄 Reprint');
+      var payload = { orderId: target.orderId, printer: printerChoice || 'auto' };
+      if (target.mode === 'manual_online') payload.collectedMethod = _manualCollectedMethod;
       fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
-        body: JSON.stringify({ orderId: target.orderId, printer: printerChoice || 'auto' })
+        body: JSON.stringify(payload)
       })
       .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
       .then(function(res) {
@@ -2620,6 +2750,7 @@
           setFooter(actionLabel + ' (' + (printerChoice || 'auto') + '): ' + target.customerName, 'ok');
           pollKioskStatus(true);
           pollShopAlerts();
+          if (activeTabName === 'transactions') loadTransactions();
         } else {
           playTone(220, 200);
           setFooter((res.d && res.d.error) || 'Action failed', 'err');

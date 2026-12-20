@@ -2876,6 +2876,7 @@ app.post('/api/cash/kiosk/accept', async (req, res) => {
   try {
     const orderId = req.body && req.body.orderId;
     const printerChoice = req.body && req.body.printer;
+    const collectedMethod = req.body && req.body.collectedMethod;
     const expanded = expandBatchOrders([orderId]);
     if (expanded.length === 0) return res.status(404).json({ error: 'Order not found' });
     const first = expanded[0];
@@ -2886,10 +2887,17 @@ app.post('/api/cash/kiosk/accept', async (req, res) => {
       for (const o of expanded) updType.run(resolved.targetType, o.id);
       expanded.forEach(o => { o.print_type = resolved.targetType; });
     }
-    const payMethod = (first.payment_method && first.payment_method !== 'cash') ? first.payment_method : 'cash';
+    let payMethod;
+    if (collectedMethod === 'cash') {
+      payMethod = 'cash';
+    } else if (collectedMethod === 'online') {
+      payMethod = (first.payment_method && first.payment_method !== 'cash') ? first.payment_method : 'cashfree';
+    } else {
+      payMethod = (first.payment_method && first.payment_method !== 'cash') ? first.payment_method : 'cash';
+    }
     const count = await acceptAndPrintBatchOrders(expanded, payMethod, resolved.resolvedPrinter);
-    console.log(`[KIOSK] Operator accepted ${count} file(s) -> ${resolved.resolvedPrinter}`);
-    res.json({ success: true, count, printerName: resolved.resolvedPrinter, printType: resolved.targetType });
+    console.log(`[KIOSK] Operator accepted (${payMethod}) ${count} file(s) -> ${resolved.resolvedPrinter}`);
+    res.json({ success: true, count, paymentMethod: payMethod, printerName: resolved.resolvedPrinter, printType: resolved.targetType });
   } catch (err) {
     res.status(500).json({ error: 'Accept failed: ' + err.message });
   }
