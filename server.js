@@ -2007,7 +2007,12 @@ setInterval(autoCheckPendingCashfreeOrders, 2000);
 app.get('/api/admin/orders', (req, res) => {
   try {
     const { status, unprinted, limit } = req.query;
-    if (status === 'accepted' && (unprinted === '1' || unprinted === 'true') && isKioskPrintPaused()) {
+    const isAgentQueuePoll = status === 'accepted' && (unprinted === '1' || unprinted === 'true');
+    const isAgentPredownloadPoll = status === 'pending' && limit === '15' && !req.headers['x-admin-token'];
+    if (isAgentQueuePoll || isAgentPredownloadPoll) {
+      markPrintAgentAlive();
+    }
+    if (isAgentQueuePoll && isKioskPrintPaused()) {
       return res.json([]);
     }
     let query = 'SELECT * FROM orders WHERE 1=1';
@@ -2080,6 +2085,15 @@ app.post('/api/admin/select-printer', (req, res) => {
 });
 
 let lastPrinterHeartbeat = { timestamp: 0, printers: [] };
+let lastAgentPollAt = 0;
+
+function markPrintAgentAlive() {
+  lastAgentPollAt = Date.now();
+}
+
+function getPrintAgentLastSeenMs() {
+  return Math.max(lastPrinterHeartbeat.timestamp || 0, lastAgentPollAt || 0);
+}
 
 app.post('/api/printer-heartbeat', (req, res) => {
   try {
@@ -2584,8 +2598,9 @@ app.get('/api/cash/kiosk/status', (req, res) => {
     const bwLower = bwPrinterFull.toLowerCase();
     const bwKey = (bwLower.includes('konica') || bwLower.includes('205i')) ? 'konica' : 'kyocera';
     const paused = isKioskPrintPaused();
-    const hbAgeMs = lastPrinterHeartbeat.timestamp ? (Date.now() - lastPrinterHeartbeat.timestamp) : null;
-    const agentOnline = hbAgeMs !== null && hbAgeMs < 30000;
+    const lastSeen = getPrintAgentLastSeenMs();
+    const hbAgeMs = lastSeen ? (Date.now() - lastSeen) : null;
+    const agentOnline = hbAgeMs !== null && hbAgeMs < 15000;
 
     const unprintedRows = db.prepare(`
       SELECT * FROM orders

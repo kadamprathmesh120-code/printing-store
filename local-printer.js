@@ -1220,7 +1220,9 @@ function startWorker() {
   console.log('');
   console.log('Checking queue every 700ms (Ultra-Fast Kiosk Mode)...');
   checkAndPrint();
+  sendPrinterHeartbeat();
   setInterval(checkAndPrint, 700);
+  setInterval(sendPrinterHeartbeat, 15000);
   setInterval(preDownloadPendingOrders, 3000);
   setInterval(cleanupStaleDownloads, 10 * 60 * 1000);
   preDownloadPendingOrders();
