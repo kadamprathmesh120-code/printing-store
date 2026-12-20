@@ -1891,18 +1891,22 @@
         if (!Array.isArray(alerts)) return;
         if (isFirstAlertPoll) {
           alerts.forEach(function(a) {
+            var repSuffix = a.reprintCount ? (':r' + a.reprintCount) : '';
             if (a.status === 'pending' && a.paymentMethod === 'cash') seenPendingAlertKeys.add(a.batchKey);
             if (a.status === 'paid' || a.status === 'accepted') {
-              seenStartedAlertKeys.add(a.batchKey);
-              markNativeBatch(a.batchKey);
+              seenStartedAlertKeys.add(a.batchKey + repSuffix);
+              markNativeBatch(a.batchKey + repSuffix);
             }
-            if (a.isPrinted === 1) seenReadyAlertKeys.add(a.batchKey);
+            if (a.isPrinted === 1) seenReadyAlertKeys.add(a.batchKey + repSuffix);
           });
           isFirstAlertPoll = false;
           return;
         }
 
         alerts.forEach(function(a) {
+          var repSuffix = a.reprintCount ? (':r' + a.reprintCount) : '';
+          var startKey = a.batchKey + repSuffix;
+          var readyKey = a.batchKey + repSuffix;
           if (a.status === 'pending' && a.paymentMethod === 'cash' && !seenPendingAlertKeys.has(a.batchKey)) {
             seenPendingAlertKeys.add(a.batchKey);
             markNativeBatch('pending:' + a.batchKey);
@@ -1910,9 +1914,9 @@
             setFooter('🔔 ' + (a.customerName || 'Customer') + ' ₹' + a.totalPrice, 'busy');
           }
 
-          if ((a.status === 'paid' || a.status === 'accepted') && !seenStartedAlertKeys.has(a.batchKey)) {
-            seenStartedAlertKeys.add(a.batchKey);
-            markNativeBatch(a.batchKey);
+          if ((a.status === 'paid' || a.status === 'accepted') && !seenStartedAlertKeys.has(startKey)) {
+            seenStartedAlertKeys.add(startKey);
+            markNativeBatch(startKey);
             if (a.paymentMethod !== 'cash') {
               playCashArrivalChime(false, true);
               (function(printerName, printType) {
@@ -1925,8 +1929,8 @@
             }
           }
 
-          if (a.isPrinted === 1 && !seenReadyAlertKeys.has(a.batchKey)) {
-            seenReadyAlertKeys.add(a.batchKey);
+          if (a.isPrinted === 1 && !seenReadyAlertKeys.has(readyKey)) {
+            seenReadyAlertKeys.add(readyKey);
             playCompletionSound();
           }
         });

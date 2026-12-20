@@ -2513,7 +2513,7 @@ app.get('/api/cash/alerts', (req, res) => {
     const bwPrinter = getActiveBwPrinterName();
     const colorPrinter = getActiveColorPrinterName();
     const rows = db.prepare(`
-      SELECT id, batch_id, customer_name, status, payment_method, print_type, printer_name, is_printed, price, cash_otp, created_at, paid_at
+      SELECT id, batch_id, customer_name, status, payment_method, print_type, printer_name, is_printed, reprint_count, price, cash_otp, created_at, paid_at
       FROM orders
       WHERE (
         status IN ('paid', 'accepted')
@@ -2538,6 +2538,7 @@ app.get('/api/cash/alerts', (req, res) => {
       const allAccepted = batch.every(o => o.status === 'accepted');
       const allPrinted = allAccepted && batch.every(o => o.is_printed === 1);
       const anyPaid = batch.some(o => o.status === 'paid' || o.status === 'accepted');
+      const reprintCount = Math.max(...batch.map(o => o.reprint_count || 0));
       alerts.push({
         batchKey,
         customerName: first.customer_name || 'Customer',
@@ -2546,6 +2547,7 @@ app.get('/api/cash/alerts', (req, res) => {
         printType: hasColor ? 'color' : 'bw',
         printerName: first.printer_name || (hasColor ? colorPrinter : bwPrinter),
         isPrinted: allPrinted ? 1 : 0,
+        reprintCount,
         totalPrice: Math.round(batch.reduce((s, o) => s + (o.price || 0), 0))
       });
     }
