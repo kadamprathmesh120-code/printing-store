@@ -1164,6 +1164,18 @@
     </div>
   </div>
 
+  <!-- In-App Reject / Cancel Confirmation Modal (WebView-safe, no native confirm) -->
+  <div id="rejectConfirmModal" class="hidden" onclick="if(event.target===this)closeRejectModal()" style="position:fixed;inset:0;z-index:98;background:rgba(9,32,84,0.72);display:flex;align-items:center;justify-content:center;padding:18px;">
+    <div style="width:100%;max-width:350px;background:#fff;border-radius:22px;padding:18px;border:2px solid #fca5a5;box-shadow:0 18px 40px rgba(0,0,0,0.3);display:flex;flex-direction:column;gap:12px;text-align:center;">
+      <div style="font-size:1.1rem;font-weight:950;color:#b91c1c;">✖️ Order Cancel / Reject?</div>
+      <div id="rejectModalCustomer" style="font-size:0.9rem;font-weight:800;color:#334155;">Customer</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
+        <button type="button" onclick="closeRejectModal()" style="border:none;background:#e2e8f0;color:#1e293b;font-weight:900;padding:13px 8px;border-radius:14px;cursor:pointer;font-size:0.9rem;">No, Keep</button>
+        <button type="button" onclick="confirmRejectOrder()" style="border:none;background:#dc2626;color:#fff;font-weight:950;padding:13px 8px;border-radius:14px;cursor:pointer;font-size:0.9rem;">Yes, Reject</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     var TEXT = {
       mr: {
@@ -2322,26 +2334,52 @@
       openMachinePicker('accept', btn.getAttribute('data-oid'), btn.getAttribute('data-cname'));
     }
 
+    var _pendingRejectOrder = null;
+
     function rejectFromBtn(btn) {
       if (!btn || !cashToken) return;
       var oid = btn.getAttribute('data-oid');
       var cname = btn.getAttribute('data-cname') || 'this order';
-      if (!confirm('Cancel / Reject ' + cname + '?')) return;
+      if (!oid) return;
+      _pendingRejectOrder = { orderId: oid, customerName: cname };
+      var lbl = document.getElementById('rejectModalCustomer');
+      if (lbl) lbl.textContent = '👤 ' + cname;
+      var modal = document.getElementById('rejectConfirmModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeRejectModal() {
+      _pendingRejectOrder = null;
+      var modal = document.getElementById('rejectConfirmModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmRejectOrder() {
+      if (!cashToken || !_pendingRejectOrder) return;
+      var target = _pendingRejectOrder;
+      closeRejectModal();
       fetch('/api/cash/kiosk/reject', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
-        body: JSON.stringify({ orderId: oid })
+        body: JSON.stringify({ orderId: target.orderId })
       })
-      .then(function(r) { return r.json(); })
-      .then(function(d) {
-        if (d && d.success) {
+      .then(function(r) {
+        if (r.status === 401) { doCashLogout(); return null; }
+        return r.json().then(function(d) { return { ok: r.ok, d: d }; });
+      })
+      .then(function(res) {
+        if (!res) return;
+        if (res.ok && res.d && res.d.success) {
           playTone(420, 100);
-          setFooter('✖️ Cancelled: ' + cname, 'ok');
+          setFooter('✖️ Cancelled: ' + target.customerName, 'ok');
           pollKioskStatus(true);
           if (activeTabName === 'transactions') loadTransactions();
+        } else {
+          playTone(220, 200);
+          setFooter((res.d && res.d.error) || 'Cancel failed', 'err');
         }
       })
-      .catch(function() {});
+      .catch(function() { setFooter('Network error', 'err'); });
     }
 
     function markPrintedFromBtn(btn) {
@@ -2353,16 +2391,23 @@
         headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
         body: JSON.stringify({ orderId: oid })
       })
-      .then(function(r) { return r.json(); })
-      .then(function(d) {
-        if (d && d.success) {
+      .then(function(r) {
+        if (r.status === 401) { doCashLogout(); return null; }
+        return r.json().then(function(d) { return { ok: r.ok, d: d }; });
+      })
+      .then(function(res) {
+        if (!res) return;
+        if (res.ok && res.d && res.d.success) {
           playTone(880, 100);
           setFooter('✅ Marked Printed: ' + cname, 'ok');
           pollKioskStatus(true);
           if (activeTabName === 'transactions') loadTransactions();
+        } else {
+          playTone(220, 200);
+          setFooter((res.d && res.d.error) || 'Action failed', 'err');
         }
       })
-      .catch(function() {});
+      .catch(function() { setFooter('Network error', 'err'); });
     }
 
     function toggleOnlineAutoPrint() {
