@@ -196,6 +196,48 @@ function setShopClosed(closed) {
   return !!closed;
 }
 
+function isOnlineAutoPrintEnabled() {
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('razorpay_autoprint_enabled');
+    return row ? row.value === '1' : true;
+  } catch (e) {
+    return true;
+  }
+}
+
+function setOnlineAutoPrintEnabled(enabled) {
+  const val = enabled ? '1' : '0';
+  db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run('razorpay_autoprint_enabled', val);
+  db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run('autoprint_enabled', val);
+  return !!enabled;
+}
+
+function resolveOperatorPrinterChoice(printerChoice, defaultType) {
+  const override = (printerChoice && printerChoice !== 'auto') ? String(printerChoice).trim() : '';
+  const overrideLower = override.toLowerCase();
+  let targetType = defaultType === 'color' ? 'color' : 'bw';
+  let resolvedPrinter;
+  if (overrideLower === 'bw') {
+    targetType = 'bw';
+    resolvedPrinter = getActiveBwPrinterName();
+  } else if (overrideLower === 'kyocera') {
+    targetType = 'bw';
+    resolvedPrinter = 'Kyocera ECOSYS MA4000x KX';
+  } else if (overrideLower === 'konica') {
+    targetType = 'bw';
+    resolvedPrinter = 'KONICA MINOLTA 205i(36:33:9E)';
+  } else if (overrideLower === 'color') {
+    targetType = 'color';
+    resolvedPrinter = getActiveColorPrinterName();
+  } else if (override) {
+    targetType = (overrideLower.includes('epson') || overrideLower.includes('color') || overrideLower.includes('l6370') || overrideLower.includes('hp')) ? 'color' : 'bw';
+    resolvedPrinter = override;
+  } else {
+    resolvedPrinter = (targetType === 'color') ? getActiveColorPrinterName() : getActiveBwPrinterName();
+  }
+  return { targetType, resolvedPrinter };
+}
+
 function updatePrinterConfigFile({ bwPrinter, colorPrinter }) {
   const PRINTER_CONFIG = path.join(__dirname, 'printer-config.json');
   let cfg = {};
@@ -2464,6 +2506,11 @@ function groupCashOrderBatches(rows) {
       orderId: first.id,
       otp: first.cash_otp || '',
       customerName: first.customer_name || 'Customer',
+      mobileNumber: first.mobile_number || '',
+      fileName: batch.length > 1 ? `${batch.length} Files (${first.file_name})` : (first.file_name || 'Document'),
+      fileUrl: first.file_path ? ('/uploads/' + encodeURIComponent(first.file_path)) : '',
+      backFileUrl: first.back_file_path ? ('/uploads/' + encodeURIComponent(first.back_file_path)) : '',
+      isIdCopy: !!first.is_id_copy,
       paymentMethod: isCash ? 'cash' : 'online',
       printType: batch.some(o => o.print_type === 'color') ? 'color' : 'bw',
       isPrinted: batch.every(o => o.is_printed === 1) ? 1 : 0,
@@ -2586,9 +2633,11 @@ function summarizeBatchForKiosk(batch, bwPrinterName, colorPrinterName) {
   let totalPages = 0;
   let isColor = false;
   let isDuplex = false;
+  let totalPrice = 0;
   for (const o of batch) {
     const copies = Math.max(1, parseInt(o.copies, 10) || 1);
     totalPages += Math.max(1, parseInt(o.effective_pages || o.page_count, 10) || 1) * copies;
+    totalPrice += (o.price || 0);
     if (o.print_type === 'color') isColor = true;
     if (o.print_side === 'both') isDuplex = true;
   }
@@ -2602,6 +2651,21 @@ function summarizeBatchForKiosk(batch, bwPrinterName, colorPrinterName) {
     batchKey: first.batch_id || first.id,
     orderId: first.id,
     customerName: first.customer_name || 'Customer',
+    mobileNumber: first.mobile_number || '',
+    status: first.status || 'pending',
+    cashOtp: first.cash_otp || '',
+    totalPrice: Math.round(totalPrice),
+    fileName: batch.length > 1 ? `${batch.length} Files (${first.file_name})` : (first.file_name || 'Document'),
+    fileUrl: first.file_path ? ('/uploads/' + encodeURIComponent(first.file_path)) : '',
+    backFileUrl: first.back_file_path ? ('/uploads/' + encodeURIComponent(first.back_file_path)) : '',
+    isIdCopy: !!first.is_id_copy,
+    files: batch.map(o => ({
+      id: o.id,
+      fileName: o.file_name || 'Document',
+      fileUrl: o.file_path ? ('/uploads/' + encodeURIComponent(o.file_path)) : '',
+      backFileUrl: o.back_file_path ? ('/uploads/' + encodeURIComponent(o.back_file_path)) : '',
+      isIdCopy: !!o.is_id_copy
+    })),
     fileCount: batch.length,
     totalPages,
     printType: isColor ? 'color' : 'bw',
@@ -2641,6 +2705,21 @@ app.get('/api/cash/kiosk/status', (req, res) => {
     }
     const queueBatches = Array.from(unprintedMap.values()).map(b => summarizeBatchForKiosk(b, bwPrinterFull, colorPrinterFull));
 
+    const pendingRows = db.prepare(`
+      SELECT * FROM orders
+      WHERE status IN ('pending', 'paid', 'payment_failed', 'created')
+        AND created_at >= datetime('now', '-12 hours')
+      ORDER BY created_at DESC, rowid DESC
+      LIMIT 60
+    `).all();
+    const pendingMap = new Map();
+    for (const r of pendingRows) {
+      const k = r.batch_id || r.id;
+      if (!pendingMap.has(k)) pendingMap.set(k, []);
+      pendingMap.get(k).push(r);
+    }
+    const pendingOrders = Array.from(pendingMap.values()).map(b => summarizeBatchForKiosk(b, bwPrinterFull, colorPrinterFull));
+
     const errorRows = db.prepare(`
       SELECT * FROM orders
       WHERE status = 'printer_error'
@@ -2668,18 +2747,31 @@ app.get('/api/cash/kiosk/status', (req, res) => {
       if (!printedMap.has(k)) printedMap.set(k, []);
       printedMap.get(k).push(r);
     }
-    const recentPrinted = Array.from(printedMap.values()).slice(0, 10).map(b => summarizeBatchForKiosk(b, bwPrinterFull, colorPrinterFull));
+    const recentPrinted = Array.from(printedMap.values()).slice(0, 12).map(b => summarizeBatchForKiosk(b, bwPrinterFull, colorPrinterFull));
+
+    const hbPrinters = Array.isArray(lastPrinterHeartbeat.printers) ? lastPrinterHeartbeat.printers : [];
+    const hasHbPrinters = hbPrinters.length > 0;
+    const printerHealth = {
+      hasData: hasHbPrinters,
+      kyocera: hasHbPrinters ? hbPrinters.some(p => p && p.name && matchPrinter(p.name, 'Kyocera ECOSYS MA4000x KX')) : null,
+      konica: hasHbPrinters ? hbPrinters.some(p => p && p.name && matchPrinter(p.name, 'KONICA MINOLTA 205i(36:33:9E)')) : null,
+      color: hasHbPrinters ? hbPrinters.some(p => p && p.name && matchPrinter(p.name, colorPrinterFull)) : null
+    };
 
     res.json({
       agentOnline,
       lastHeartbeatAgoSec: hbAgeMs !== null ? Math.max(0, Math.round(hbAgeMs / 1000)) : null,
       paused,
       shopClosed: isShopClosed(),
+      onlineAutoPrint: isOnlineAutoPrintEnabled(),
       bwPrinter: bwKey,
       bwPrinterName: bwKey === 'konica' ? 'Konica Minolta 205i' : 'Kyocera ECOSYS MA4000x',
+      printerHealth,
       activeJob: queueBatches[0] || null,
       queue: queueBatches.slice(1),
       queueCount: queueBatches.length,
+      pendingOrders,
+      pendingCount: pendingOrders.length,
       errors,
       recentPrinted
     });
@@ -2759,6 +2851,101 @@ app.post('/api/cash/kiosk/reprint', (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: 'Reprint failed: ' + err.message });
+  }
+});
+
+app.post('/api/cash/kiosk/online-autoprint', (req, res) => {
+  try {
+    const requested = req.body && typeof req.body.enabled === 'boolean' ? req.body.enabled : !isOnlineAutoPrintEnabled();
+    const onlineAutoPrint = setOnlineAutoPrintEnabled(requested);
+    console.log(`[KIOSK] Online auto-accept set to ${onlineAutoPrint ? 'ON' : 'MANUAL'} from Cash App`);
+    res.json({ success: true, onlineAutoPrint });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update online auto-print' });
+  }
+});
+
+app.post('/api/cash/kiosk/accept', async (req, res) => {
+  try {
+    const orderId = req.body && req.body.orderId;
+    const printerChoice = req.body && req.body.printer;
+    const expanded = expandBatchOrders([orderId]);
+    if (expanded.length === 0) return res.status(404).json({ error: 'Order not found' });
+    const first = expanded[0];
+    const hasColor = expanded.some(o => o.print_type === 'color');
+    const resolved = resolveOperatorPrinterChoice(printerChoice, hasColor ? 'color' : 'bw');
+    if (printerChoice && printerChoice !== 'auto') {
+      const updType = db.prepare('UPDATE orders SET print_type = ? WHERE id = ?');
+      for (const o of expanded) updType.run(resolved.targetType, o.id);
+      expanded.forEach(o => { o.print_type = resolved.targetType; });
+    }
+    const payMethod = (first.payment_method && first.payment_method !== 'cash') ? first.payment_method : 'cash';
+    const count = await acceptAndPrintBatchOrders(expanded, payMethod, resolved.resolvedPrinter);
+    console.log(`[KIOSK] Operator accepted ${count} file(s) -> ${resolved.resolvedPrinter}`);
+    res.json({ success: true, count, printerName: resolved.resolvedPrinter, printType: resolved.targetType });
+  } catch (err) {
+    res.status(500).json({ error: 'Accept failed: ' + err.message });
+  }
+});
+
+app.post('/api/cash/kiosk/reject', (req, res) => {
+  try {
+    const orderId = req.body && req.body.orderId;
+    const expanded = expandBatchOrders([orderId]);
+    if (expanded.length === 0) return res.status(404).json({ error: 'Order not found' });
+    const upd = db.prepare('UPDATE orders SET status = ? WHERE id = ?');
+    for (const o of expanded) {
+      const qKey = getQueueKey(o.print_type);
+      if (activePrintingJobsByQueue[qKey] && activePrintingJobsByQueue[qKey].orderId === o.id) {
+        activePrintingJobsByQueue[qKey] = null;
+      }
+      upd.run('rejected', o.id);
+    }
+    console.log(`[KIOSK] Operator rejected/cancelled ${expanded.length} file(s)`);
+    res.json({ success: true, count: expanded.length });
+  } catch (err) {
+    res.status(500).json({ error: 'Cancel failed: ' + err.message });
+  }
+});
+
+app.post('/api/cash/kiosk/mark-printed', (req, res) => {
+  try {
+    const orderId = req.body && req.body.orderId;
+    const expanded = expandBatchOrders([orderId]);
+    if (expanded.length === 0) return res.status(404).json({ error: 'Order not found' });
+    const upd = db.prepare('UPDATE orders SET status = ?, is_printed = 1 WHERE id = ?');
+    for (const o of expanded) {
+      const qKey = getQueueKey(o.print_type);
+      if (activePrintingJobsByQueue[qKey] && activePrintingJobsByQueue[qKey].orderId === o.id) {
+        activePrintingJobsByQueue[qKey] = null;
+      }
+      batchActiveStartTimes.delete(o.batch_id || o.id);
+      tracker.markOrderPrinted(o.id);
+      upd.run('accepted', o.id);
+      recordCompletedBatchIfDone(o);
+    }
+    console.log(`[KIOSK] Operator marked ${expanded.length} file(s) printed`);
+    res.json({ success: true, count: expanded.length });
+  } catch (err) {
+    res.status(500).json({ error: 'Mark printed failed: ' + err.message });
+  }
+});
+
+app.post('/api/cash/kiosk/merge-pdf', async (req, res) => {
+  const orderId = req.body && req.body.orderId;
+  return sendMergedPdfForOrders([orderId], res);
+});
+
+app.get('/api/cash/kiosk/qr', async (req, res) => {
+  try {
+    const hostHeader = req.get('host') || 'kadamxerox.co.in';
+    const isLocal = hostHeader.includes('localhost') || hostHeader.includes('127.0.0.1');
+    const proto = isLocal ? (req.headers['x-forwarded-proto'] || 'http') : 'https';
+    const storeUrl = `${proto}://${hostHeader}`;
+    const qr = await qrcode.toDataURL(storeUrl, { width: 320, margin: 2, color: { dark: '#0b192c', light: '#ffffff' } });
+    res.json({ qr, url: storeUrl });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to generate QR' });
   }
 });
 
@@ -2927,31 +3114,7 @@ function requeueOrdersForReprint(orderIds, printer) {
       continue;
     }
 
-    let targetType = o.print_type || 'bw';
-    let resolvedPrinter;
-    const overrideLower = override.toLowerCase();
-    if (overrideLower === 'bw') {
-      targetType = 'bw';
-      resolvedPrinter = getActiveBwPrinterName();
-    } else if (overrideLower === 'kyocera') {
-      targetType = 'bw';
-      resolvedPrinter = 'Kyocera ECOSYS MA4000x KX';
-    } else if (overrideLower === 'konica') {
-      targetType = 'bw';
-      resolvedPrinter = 'KONICA MINOLTA 205i(36:33:9E)';
-    } else if (overrideLower === 'color') {
-      targetType = 'color';
-      resolvedPrinter = getActiveColorPrinterName();
-    } else if (override) {
-      if (overrideLower.includes('epson') || overrideLower.includes('color') || overrideLower.includes('l6370') || overrideLower.includes('hp')) {
-        targetType = 'color';
-      } else {
-        targetType = 'bw';
-      }
-      resolvedPrinter = override;
-    } else {
-      resolvedPrinter = (targetType === 'color') ? getActiveColorPrinterName() : getActiveBwPrinterName();
-    }
+    const { targetType, resolvedPrinter } = resolveOperatorPrinterChoice(override, o.print_type || 'bw');
 
     tracker.unmarkOrderPrinted(o.id);
     updStmt.run(targetType, resolvedPrinter, o.id);
@@ -2992,11 +3155,10 @@ app.post('/api/admin/orders/bulk-reprint', async (req, res) => {
 });
 
 // Combine selected orders / multi-file customer batches into 1 printable PDF for instant browser printing
-app.post('/api/admin/orders/merge-pdf', async (req, res) => {
+async function sendMergedPdfForOrders(orderIds, res) {
   const tempVerifiedFiles = [];
   let mergedPdfPath = '';
   try {
-    const { orderIds } = req.body || {};
     const expanded = expandBatchOrders(orderIds).filter(o => o.status !== 'rejected');
     if (expanded.length === 0) {
       return res.status(400).json({ error: 'No valid orders selected' });
@@ -3029,7 +3191,7 @@ app.post('/api/admin/orders/merge-pdf', async (req, res) => {
           fileName: o.file_name,
           ext,
           isIdCopy: !!o.is_id_copy,
-          runIdCombine: false, // Use pure pdf-lib cross-platform layout for browser merged PDF
+          runIdCombine: false,
           backFilePath: (backPath && fs.existsSync(backPath)) ? backPath : '',
           pageRange: o.page_range || 'all',
           orientation: (o.orientation || 'portrait').toLowerCase()
@@ -3055,7 +3217,7 @@ app.post('/api/admin/orders/merge-pdf', async (req, res) => {
     res.setHeader('X-Skipped-Count', String((result.skippedItems ? result.skippedItems.length : 0) + missingFiles.length));
     res.send(pdfBytes);
   } catch (err) {
-    console.error('Admin merge-pdf error:', err);
+    console.error('Merge-pdf error:', err);
     if (!res.headersSent) {
       res.status(500).json({ error: 'Could not create merged PDF: ' + err.message });
     }
@@ -3069,6 +3231,11 @@ app.post('/api/admin/orders/merge-pdf', async (req, res) => {
       try { fs.unlinkSync(mergedPdfPath); } catch (e) {}
     }
   }
+}
+
+app.post('/api/admin/orders/merge-pdf', async (req, res) => {
+  const { orderIds } = req.body || {};
+  return sendMergedPdfForOrders(orderIds, res);
 });
 
 function deleteOrderFiles(order) {
