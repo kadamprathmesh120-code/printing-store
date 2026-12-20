@@ -994,9 +994,14 @@
             <button type="button" id="btnBwKyocera" class="kiosk-btn active" onclick="switchKioskBwPrinter('kyocera')">⚡ Kyocera</button>
             <button type="button" id="btnBwKonica" class="kiosk-btn" onclick="switchKioskBwPrinter('konica')">🖨️ Konica</button>
           </div>
-          <button type="button" id="btnKioskPause" class="kiosk-btn running" onclick="toggleKioskPause()" style="width:100%;padding:11px;font-size:0.86rem;">
-            ⏸️ Auto-Print ON (Tap to Pause)
-          </button>
+          <div class="kiosk-ctrl-grid">
+            <button type="button" id="btnKioskPause" class="kiosk-btn running" onclick="toggleKioskPause()">
+              ⏸️ Print ON
+            </button>
+            <button type="button" id="btnKioskShopStatus" class="kiosk-btn running" onclick="toggleShopStatus()">
+              🟢 Shop OPEN
+            </button>
+          </div>
 
           <div id="kioskErrorWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;"></div>
 
@@ -1085,6 +1090,21 @@
     <div style="font-size:4.6rem;margin-bottom:10px;">✅</div>
     <div style="font-size:1.95rem;font-weight:950;margin-bottom:6px;" id="successTitle">प्रिंट सुरू झाली!</div>
     <div style="font-size:1.25rem;font-weight:800;opacity:0.95;" id="successDetail">Prathamesh · ₹45</div>
+  </div>
+
+  <!-- Reprint Machine Picker Modal -->
+  <div id="reprintModal" class="hidden" onclick="if(event.target===this)closeReprintPicker()" style="position:fixed;inset:0;z-index:95;background:rgba(9,32,84,0.68);display:flex;align-items:center;justify-content:center;padding:18px;">
+    <div style="width:100%;max-width:380px;background:#fff;border-radius:22px;padding:18px;border:2px solid #dbe4f3;box-shadow:0 18px 40px rgba(0,0,0,0.28);display:flex;flex-direction:column;gap:10px;">
+      <div style="font-size:1.05rem;font-weight:950;color:var(--navy);">🔄 Reprint Machine निवडा</div>
+      <div id="reprintModalCustomer" style="font-size:0.86rem;font-weight:800;color:#475569;">Customer</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:2px;">
+        <button type="button" onclick="confirmReprintMachine('kyocera')" style="border:2px solid #f59e0b;background:#fffbeb;color:#92400e;font-weight:950;padding:14px 8px;border-radius:14px;cursor:pointer;font-size:0.92rem;">⚡ Kyocera</button>
+        <button type="button" onclick="confirmReprintMachine('konica')" style="border:2px solid #64748b;background:#f1f5f9;color:#1e293b;font-weight:950;padding:14px 8px;border-radius:14px;cursor:pointer;font-size:0.92rem;">🖨️ Konica</button>
+        <button type="button" onclick="confirmReprintMachine('color')" style="border:2px solid #3b82f6;background:#eff6ff;color:#1d4ed8;font-weight:950;padding:14px 8px;border-radius:14px;cursor:pointer;font-size:0.92rem;">🎨 Color / HP</button>
+        <button type="button" onclick="confirmReprintMachine('auto')" style="border:2px solid #16a34a;background:#f0fdf4;color:#166534;font-weight:950;padding:14px 8px;border-radius:14px;cursor:pointer;font-size:0.92rem;">🔄 Same Machine</button>
+      </div>
+      <button type="button" onclick="closeReprintPicker()" style="border:none;background:#e2e8f0;color:#334155;font-weight:900;padding:11px;border-radius:12px;cursor:pointer;font-size:0.9rem;margin-top:2px;">✖️ Cancel</button>
+    </div>
   </div>
 
   <script>
@@ -2004,7 +2024,9 @@
 
     function updateHomeFooterFromKiosk(st) {
       if (!st || currentDigits.length > 0 || activeOtpInfo) return;
-      if (!st.agentOnline) {
+      if (st.shopClosed) {
+        setFooter('☕ Shop Break / Closed — Orders Off', 'err');
+      } else if (!st.agentOnline) {
         setFooter('⚠️ Laptop Print Agent Offline', 'err');
       } else if (st.errors && st.errors.length > 0) {
         setFooter('⚠️ Printer Error — Check Print/Kiosk', 'err');
@@ -2037,8 +2059,16 @@
       if (bPause) {
         bPause.className = 'kiosk-btn ' + (st.paused ? 'paused' : 'running');
         bPause.textContent = st.paused
-          ? '▶️ Auto-Print PAUSED (Tap to Resume)'
-          : '⏸️ Auto-Print ON (Tap to Pause)';
+          ? '▶️ Auto-Print PAUSED'
+          : '⏸️ Auto-Print ON';
+      }
+
+      var bShop = document.getElementById('btnKioskShopStatus');
+      if (bShop) {
+        bShop.className = 'kiosk-btn ' + (st.shopClosed ? 'paused' : 'running');
+        bShop.textContent = st.shopClosed
+          ? '🔴 Shop BREAK / CLOSED'
+          : '🟢 Shop OPEN';
       }
 
       var errWrap = document.getElementById('kioskErrorWrap');
@@ -2166,20 +2196,57 @@
       .catch(function() {});
     }
 
+    var _pendingReprintOrder = null;
+
+    function toggleShopStatus() {
+      if (!cashToken) return;
+      var nextClosed = !(lastKioskState && lastKioskState.shopClosed);
+      fetch('/api/cash/kiosk/shop-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
+        body: JSON.stringify({ closed: nextClosed })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d && d.success) {
+          playTone(d.shopClosed ? 360 : 880, 110);
+          pollKioskStatus(true);
+        }
+      })
+      .catch(function() {});
+    }
+
     function reprintKioskOrder(orderId, customerName) {
       if (!cashToken || !orderId) return;
-      if (!confirm('Reprint ' + (customerName || 'this order') + '?')) return;
+      _pendingReprintOrder = { orderId: orderId, customerName: customerName || 'Customer' };
+      var lbl = document.getElementById('reprintModalCustomer');
+      if (lbl) lbl.textContent = '👤 ' + _pendingReprintOrder.customerName;
+      var modal = document.getElementById('reprintModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeReprintPicker() {
+      _pendingReprintOrder = null;
+      var modal = document.getElementById('reprintModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmReprintMachine(printerChoice) {
+      if (!cashToken || !_pendingReprintOrder) return;
+      var target = _pendingReprintOrder;
+      closeReprintPicker();
       fetch('/api/cash/kiosk/reprint', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
-        body: JSON.stringify({ orderId: orderId })
+        body: JSON.stringify({ orderId: target.orderId, printer: printerChoice || 'auto' })
       })
       .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
       .then(function(res) {
         if (res.ok && res.d && res.d.success) {
           playTone(880, 120);
-          setFooter('🔄 Reprint queued: ' + (customerName || 'Order'), 'ok');
+          setFooter('🔄 Reprint (' + (printerChoice || 'auto') + '): ' + target.customerName, 'ok');
           pollKioskStatus(true);
+          pollShopAlerts();
         } else {
           playTone(220, 200);
           setFooter((res.d && res.d.error) || 'Reprint failed', 'err');

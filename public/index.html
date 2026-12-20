@@ -631,6 +631,21 @@
 </head>
 
 <body>
+  <!-- Shop Break / Closed Overlay (Controlled from Kiosk / Cash App) -->
+  <div id="shopClosedOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.82);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;">
+    <div style="max-width:400px;width:100%;background:#ffffff;border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 24px 48px rgba(0,0,0,0.35);border:2px solid #fca5a5;">
+      <div style="font-size:3rem;margin-bottom:8px;">☕</div>
+      <h2 style="margin:0 0 8px;color:#b91c1c;font-size:1.35rem;font-weight:900;">Shop Break / Closed</h2>
+      <p style="margin:0 0 18px;color:#475569;font-size:0.95rem;font-weight:600;line-height:1.5;">
+        KADAM XEROX abhi temporary break par hai.<br>
+        Kripya kuch der baad upload / payment karein.
+      </p>
+      <button type="button" onclick="checkShopClosedState()" style="width:100%;border:none;background:#1d4ed8;color:#ffffff;font-weight:800;font-size:0.98rem;padding:12px 16px;border-radius:12px;cursor:pointer;">
+        🔄 Refresh Status
+      </button>
+    </div>
+  </div>
+
   <div id="topNotif" class="notif-bar"><span class="notif-text">🔥 SPECIAL BULK OFFER: 1 to 20 pages @ ₹5/page | 21+
       pages @ ONLY ₹3/page! Save 40% on bulk printing!</span><button class="notif-close"
       onclick="dismissNotif()">×</button></div>
@@ -8370,6 +8385,21 @@
         }
       } catch (e) { }
     })();
+
+    function checkShopClosedState() {
+      fetch('/api/kiosk/status')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (st) {
+          var ov = document.getElementById('shopClosedOverlay');
+          if (!ov || !st) return;
+          var statusEl = document.getElementById('stepStatus');
+          var onStatusStep = statusEl && statusEl.classList.contains('active');
+          ov.style.display = (st.shopClosed && !onStatusStep) ? 'flex' : 'none';
+        })
+        .catch(function () { });
+    }
+    checkShopClosedState();
+    setInterval(checkShopClosedState, 8000);
   </script>
 </body>
 

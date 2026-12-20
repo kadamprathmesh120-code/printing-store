@@ -181,6 +181,21 @@ function setKioskPrintPaused(paused) {
   return !!paused;
 }
 
+function isShopClosed() {
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('shop_closed');
+    return row ? row.value === '1' : false;
+  } catch (e) {
+    return false;
+  }
+}
+
+function setShopClosed(closed) {
+  const val = closed ? '1' : '0';
+  db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run('shop_closed', val);
+  return !!closed;
+}
+
 function updatePrinterConfigFile({ bwPrinter, colorPrinter }) {
   const PRINTER_CONFIG = path.join(__dirname, 'printer-config.json');
   let cfg = {};
@@ -1090,6 +1105,9 @@ function countPagesInRange(rangeStr, maxPages) {
 
 const uploadMw = upload.array('files', 50);
 app.post('/api/upload', (req, res) => {
+  if (isShopClosed()) {
+    return res.status(503).json({ error: 'Shop is temporarily closed / on break. Please wait before uploading.' });
+  }
   uploadMw(req, res, async function (err) {
     if (err) {
       console.error('Multer error:', err.message);
@@ -1589,6 +1607,9 @@ app.post('/api/orders/:id/pay-cash', (req, res) => {
 // Razorpay: create an order for the total amount
 app.post('/api/create-razorpay-order', (req, res) => {
   try {
+    if (isShopClosed()) {
+      return res.status(503).json({ error: 'Shop is temporarily closed / on break. Please wait before paying.' });
+    }
     if (!razorpay) {
       return res.status(503).json({ error: 'Razorpay is not configured on this server' });
     }
@@ -1710,6 +1731,9 @@ app.post('/api/verify-razorpay-payment', async (req, res) => {
 // Cashfree: create order & get payment_session_id
 app.post('/api/create-cashfree-order', async (req, res) => {
   try {
+    if (isShopClosed()) {
+      return res.status(503).json({ error: 'Shop is temporarily closed / on break. Please wait before paying.' });
+    }
     if (!CASHFREE_APP_ID || !CASHFREE_SECRET_KEY) {
       return res.status(503).json({ error: 'Cashfree Payment Gateway is not configured on this server' });
     }
@@ -2650,6 +2674,7 @@ app.get('/api/cash/kiosk/status', (req, res) => {
       agentOnline,
       lastHeartbeatAgoSec: hbAgeMs !== null ? Math.max(0, Math.round(hbAgeMs / 1000)) : null,
       paused,
+      shopClosed: isShopClosed(),
       bwPrinter: bwKey,
       bwPrinterName: bwKey === 'konica' ? 'Konica Minolta 205i' : 'Kyocera ECOSYS MA4000x',
       activeJob: queueBatches[0] || null,
@@ -2672,6 +2697,17 @@ app.post('/api/cash/kiosk/pause', (req, res) => {
     res.json({ success: true, paused });
   } catch (err) {
     res.status(500).json({ error: 'Failed to update pause state' });
+  }
+});
+
+app.post('/api/cash/kiosk/shop-status', (req, res) => {
+  try {
+    const requested = req.body && typeof req.body.closed === 'boolean' ? req.body.closed : !isShopClosed();
+    const shopClosed = setShopClosed(requested);
+    console.log(`[KIOSK] Shop status set to ${shopClosed ? 'CLOSED/BREAK' : 'OPEN'} from Cash App`);
+    res.json({ success: true, shopClosed });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update shop status' });
   }
 });
 
@@ -2893,15 +2929,21 @@ function requeueOrdersForReprint(orderIds, printer) {
 
     let targetType = o.print_type || 'bw';
     let resolvedPrinter;
-    if (override === 'bw') {
+    const overrideLower = override.toLowerCase();
+    if (overrideLower === 'bw') {
       targetType = 'bw';
       resolvedPrinter = getActiveBwPrinterName();
-    } else if (override === 'color') {
+    } else if (overrideLower === 'kyocera') {
+      targetType = 'bw';
+      resolvedPrinter = 'Kyocera ECOSYS MA4000x KX';
+    } else if (overrideLower === 'konica') {
+      targetType = 'bw';
+      resolvedPrinter = 'KONICA MINOLTA 205i(36:33:9E)';
+    } else if (overrideLower === 'color') {
       targetType = 'color';
       resolvedPrinter = getActiveColorPrinterName();
     } else if (override) {
-      const lower = override.toLowerCase();
-      if (lower.includes('epson') || lower.includes('color') || lower.includes('l6370')) {
+      if (overrideLower.includes('epson') || overrideLower.includes('color') || overrideLower.includes('l6370') || overrideLower.includes('hp')) {
         targetType = 'color';
       } else {
         targetType = 'bw';
@@ -3611,6 +3653,7 @@ app.get('/api/kiosk/status', async (req, res) => {
       activePrinterName: getFriendlyName(bwPrinter),
       activePrinterSpeed: getPrinterSpeed(bwPrinter),
       activePrinterModel: bwPrinter,
+      shopClosed: isShopClosed(),
       isCabinetKyoceraOnly: true,
       interCustomerHoldSec: (typeof holdRemainingSec === 'number') ? holdRemainingSec : 0,
       activeJob,
@@ -3646,6 +3689,9 @@ const idcUpload = multer({ storage, limits: { fileSize: 100 * 1024 * 1024 } }).f
 ]);
 
 app.post('/api/upload-id-copy', (req, res) => {
+  if (isShopClosed()) {
+    return res.status(503).json({ error: 'Shop is temporarily closed / on break. Please wait before uploading.' });
+  }
   idcUpload(req, res, async function (err) {
     if (err) {
       console.error('ID Copy multer error:', err.message);

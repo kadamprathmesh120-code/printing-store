@@ -1085,10 +1085,15 @@ async function checkAndPrintQueue(queueType) {
       batchFiles = batchFiles.filter(function(o) { return !tracker.isOrderPrinted(o.id, o.reprint_count || 0) && !activePrints.has(o.id); });
       if (batchFiles.length === 0) continue;
 
+      var batchTargetPrinter = resolvedPrinter;
+      if ((batchFiles[0].reprint_count || 0) > 0 && batchFiles[0].printer_name) {
+        batchTargetPrinter = await resolvePrinterName(batchFiles[0].printer_name);
+      }
+
       if (batchFiles.length === 1) {
-        await printSingleOrder(batchFiles[0], resolvedPrinter, isColorQueue, logPrefix);
+        await printSingleOrder(batchFiles[0], batchTargetPrinter, isColorQueue, logPrefix);
       } else {
-        await printMergedBatch(batchFiles, resolvedPrinter, isColorQueue, currentBatchId, logPrefix);
+        await printMergedBatch(batchFiles, batchTargetPrinter, isColorQueue, currentBatchId, logPrefix);
       }
 
       // Check if ANOTHER customer batch is waiting IN THIS QUEUE (same printer tray)
