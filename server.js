@@ -1003,7 +1003,7 @@ app.post('/api/cash/verify', (req, res) => {
 
 app.use('/api/cash', (req, res, next) => {
   if (req.path === '/login' || req.path === '/verify') return next();
-  const token = req.headers['x-cash-token'];
+  const token = req.headers['x-cash-token'] || (req.path === '/thumb' ? (req.query && req.query.t) : '');
   if (!verifyCashToken(token)) {
     return res.status(401).json({ error: 'Please log in with Shop PIN' });
   }
@@ -2517,6 +2517,13 @@ function groupCashOrderBatches(rows) {
       reprintCount: Math.max(...batch.map(o => o.reprint_count || 0)),
       totalPrice: Math.round(batch.reduce((s, o) => s + (o.price || 0), 0)),
       fileCount: batch.length,
+      files: batch.map(o => ({
+        id: o.id,
+        fileName: o.file_name || 'Document',
+        fileUrl: o.file_path ? ('/uploads/' + encodeURIComponent(o.file_path)) : '',
+        backFileUrl: o.back_file_path ? ('/uploads/' + encodeURIComponent(o.back_file_path)) : '',
+        isIdCopy: !!o.is_id_copy
+      })),
       paidAt: first.paid_at || first.created_at,
       createdAt: first.created_at
     });
@@ -2934,6 +2941,35 @@ app.post('/api/cash/kiosk/mark-printed', (req, res) => {
 app.post('/api/cash/kiosk/merge-pdf', async (req, res) => {
   const orderId = req.body && req.body.orderId;
   return sendMergedPdfForOrders([orderId], res);
+});
+
+app.get('/api/cash/thumb', async (req, res) => {
+  try {
+    const raw = String((req.query && req.query.file) || '').trim();
+    const safeName = path.basename(raw);
+    if (!safeName || safeName !== raw || safeName.includes('..')) {
+      return res.status(400).send('Invalid file');
+    }
+    const fp = path.join(__dirname, 'uploads', safeName);
+    if (!fs.existsSync(fp)) {
+      return res.status(404).send('Not found');
+    }
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    try {
+      const sharp = require('sharp');
+      const buf = await sharp(fp)
+        .rotate()
+        .resize({ width: 900, withoutEnlargement: true })
+        .jpeg({ quality: 78, mozjpeg: true })
+        .toBuffer();
+      res.setHeader('Content-Type', 'image/jpeg');
+      return res.send(buf);
+    } catch (imgErr) {
+      return res.sendFile(fp);
+    }
+  } catch (err) {
+    return res.status(500).send('Thumbnail error');
+  }
 });
 
 app.get('/api/cash/kiosk/qr', async (req, res) => {

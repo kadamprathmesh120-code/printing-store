@@ -1249,6 +1249,7 @@
     var kioskTimer = null;
     var activeTabName = 'home';
     var lastKioskState = null;
+    var lastTxItems = [];
     var isFirstAlertPoll = true;
     var seenPendingAlertKeys = new Set();
     var seenStartedAlertKeys = new Set();
@@ -2027,6 +2028,7 @@
       })
       .then(function(data) {
         if (!data) return;
+        lastTxItems = data.items || [];
         document.getElementById('txTotalCombined').textContent = '₹' + (data.combinedTotal != null ? data.combinedTotal : (data.totalCollected || 0));
         document.getElementById('txTotalCash').textContent = '₹' + (data.totalCollected || 0);
         document.getElementById('txTotalOnline').textContent = '₹' + (data.onlineCollected || 0);
@@ -2381,7 +2383,40 @@
       .catch(function() {});
     }
 
-    var _previewBlobUrl = null;
+    function findBatchFilesForPreview(oid, fallbackUrl, fallbackBack, fallbackIsIdc, fallbackName) {
+      var buckets = [];
+      if (lastKioskState) {
+        if (lastKioskState.activeJob) buckets.push(lastKioskState.activeJob);
+        if (Array.isArray(lastKioskState.queue)) buckets = buckets.concat(lastKioskState.queue);
+        if (Array.isArray(lastKioskState.pendingOrders)) buckets = buckets.concat(lastKioskState.pendingOrders);
+        if (Array.isArray(lastKioskState.recentPrinted)) buckets = buckets.concat(lastKioskState.recentPrinted);
+        if (Array.isArray(lastKioskState.errors)) buckets = buckets.concat(lastKioskState.errors);
+      }
+      if (Array.isArray(lastTxItems)) buckets = buckets.concat(lastTxItems);
+      for (var i = 0; i < buckets.length; i++) {
+        var b = buckets[i];
+        if (b && b.orderId === oid && Array.isArray(b.files) && b.files.length > 0) {
+          return b.files;
+        }
+      }
+      return [{ fileName: fallbackName || 'Document', fileUrl: fallbackUrl || '', backFileUrl: fallbackBack || '', isIdCopy: !!fallbackIsIdc }];
+    }
+
+    function toThumbUrl(fileUrl) {
+      if (!fileUrl) return '';
+      var idx = fileUrl.indexOf('/uploads/');
+      if (idx === -1) return fileUrl;
+      var fname = fileUrl.slice(idx + 9);
+      return '/api/cash/thumb?file=' + encodeURIComponent(decodeURIComponent(fname)) + '&t=' + encodeURIComponent(cashToken || '');
+    }
+
+    function handlePreviewImgError(img) {
+      if (!img) return;
+      img.onerror = null;
+      var fb = img.getAttribute('data-fallback');
+      if (fb) img.src = fb;
+    }
+
     function previewFromBtn(btn) {
       if (!btn) return;
       var oid = btn.getAttribute('data-oid');
@@ -2396,45 +2431,45 @@
       var bodyEl = document.getElementById('previewModalBody');
       var linkEl = document.getElementById('previewOpenLink');
       if (!modal || !bodyEl) return;
-      if (_previewBlobUrl) { try { URL.revokeObjectURL(_previewBlobUrl); } catch (e) {} _previewBlobUrl = null; }
-      titleEl.textContent = '👁️ ' + cname + (fcount > 1 ? (' (' + fcount + ' Files)') : '');
+
+      var files = findBatchFilesForPreview(oid, furl, burl, isIdc, cname);
+      titleEl.textContent = '👁️ ' + cname + ' (' + files.length + (files.length === 1 ? ' File' : ' Files') + ')';
       modal.classList.remove('hidden');
 
-      var isImgUrl = function(u) { return /\.(png|jpe?g|webp|gif|bmp)(\?|$)/i.test(u); };
-      if (isIdc || (fcount === 1 && furl && isImgUrl(furl))) {
-        var imgsHtml = '';
-        if (furl) imgsHtml += '<img src="' + escapeHtml(furl) + '" style="max-width:100%;border-radius:10px;border:1px solid #cbd5e1;" />';
-        if (burl) imgsHtml += '<img src="' + escapeHtml(burl) + '" style="max-width:100%;border-radius:10px;border:1px solid #cbd5e1;" />';
-        bodyEl.innerHTML = imgsHtml || '<div style="padding:20px;color:#64748b;font-weight:700;">Preview unavailable</div>';
-        linkEl.href = furl || '#';
-        return;
-      }
+      var isImgUrl = function(u) { return /\.(png|jpe?g|webp|gif|bmp|heic)(\?|$)/i.test(u); };
+      var isWebView = Boolean(window.AndroidBridge) || /; wv\)/i.test(navigator.userAgent || '');
+      var html = '';
+      var primaryHref = furl || (files[0] && files[0].fileUrl) || '#';
 
-      if (fcount === 1 && furl) {
-        bodyEl.innerHTML = '<iframe src="' + escapeHtml(furl) + '" style="width:100%;height:56dvh;border:none;border-radius:10px;background:#fff;"></iframe>';
-        linkEl.href = furl;
-        return;
-      }
-
-      bodyEl.innerHTML = '<div style="padding:28px;font-weight:800;color:#475569;">⏳ Building PDF Preview...</div>';
-      linkEl.href = furl || '#';
-      fetch('/api/cash/kiosk/merge-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Cash-Token': cashToken },
-        body: JSON.stringify({ orderId: oid })
-      })
-      .then(function(r) {
-        if (!r.ok) throw new Error('Preview unavailable');
-        return r.blob();
-      })
-      .then(function(blob) {
-        _previewBlobUrl = URL.createObjectURL(blob);
-        bodyEl.innerHTML = '<iframe src="' + _previewBlobUrl + '" style="width:100%;height:56dvh;border:none;border-radius:10px;background:#fff;"></iframe>';
-        linkEl.href = _previewBlobUrl;
-      })
-      .catch(function(err) {
-        bodyEl.innerHTML = '<div style="padding:24px;color:#b91c1c;font-weight:800;">⚠️ ' + escapeHtml(err.message || 'Could not load preview') + '</div>';
+      files.forEach(function(f, idx) {
+        var u = f.fileUrl || '';
+        var bu = f.backFileUrl || '';
+        var label = escapeHtml(f.fileName || ('File ' + (idx + 1)));
+        if (f.isIdCopy || (u && isImgUrl(u))) {
+          html += '<div style="width:100%;background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:8px;">' +
+            '<div style="font-size:0.75rem;font-weight:900;color:#334155;margin-bottom:6px;">📄 ' + (idx + 1) + '. ' + label + '</div>';
+          if (u) {
+            html += '<img src="' + escapeHtml(toThumbUrl(u)) + '" data-fallback="' + escapeHtml(u) + '" loading="lazy" decoding="async" onerror="handlePreviewImgError(this)" style="width:100%;max-height:360px;object-fit:contain;border-radius:8px;background:#f8fafc;display:block;" />';
+          }
+          if (bu) {
+            html += '<img src="' + escapeHtml(toThumbUrl(bu)) + '" data-fallback="' + escapeHtml(bu) + '" loading="lazy" decoding="async" onerror="handlePreviewImgError(this)" style="width:100%;max-height:360px;object-fit:contain;border-radius:8px;background:#f8fafc;display:block;margin-top:6px;" />';
+          }
+          html += '</div>';
+        } else if (u) {
+          if (!isWebView && files.length === 1) {
+            html += '<iframe src="' + escapeHtml(u) + '" style="width:100%;height:54dvh;border:none;border-radius:10px;background:#fff;"></iframe>';
+          } else {
+            html += '<div style="width:100%;background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<div style="min-width:0;flex:1;font-size:0.84rem;font-weight:900;color:#1e293b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ' + (idx + 1) + '. ' + label + '</div>' +
+              '<a href="' + escapeHtml(u) + '" target="_blank" download style="text-decoration:none;background:#1d4ed8;color:#fff;font-weight:900;font-size:0.76rem;padding:7px 11px;border-radius:9px;flex-shrink:0;">Open PDF</a>' +
+            '</div>';
+          }
+        }
       });
+
+      bodyEl.innerHTML = html || '<div style="padding:20px;color:#64748b;font-weight:700;">Preview unavailable</div>';
+      linkEl.href = primaryHref;
+      linkEl.style.display = (files.length === 1 && primaryHref !== '#') ? 'block' : 'none';
     }
 
     function closePreviewModal() {
@@ -2442,7 +2477,6 @@
       var bodyEl = document.getElementById('previewModalBody');
       if (modal) modal.classList.add('hidden');
       if (bodyEl) bodyEl.innerHTML = '';
-      if (_previewBlobUrl) { try { URL.revokeObjectURL(_previewBlobUrl); } catch (e) {} _previewBlobUrl = null; }
     }
 
     function showShopQrModal() {
