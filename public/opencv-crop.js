@@ -1548,6 +1548,9 @@ var isPinching = false;
 var dragCornerIndex = -1;
 var dragStartX = 0, dragStartY = 0;
 var corners = []; // [{x, y}, ...] TL, TR, BR, BL
+var cornerHistory = [];
+var initialDetectedCorners = null;
+var activeCropTool = 'auto';
 var canvasEl = null;
 var modalEl = null;
 var previewCanvas = null;
@@ -1699,14 +1702,14 @@ function renderCrop() {
   ctx.lineTo(corners[2].x, corners[2].y);
   ctx.lineTo(corners[3].x, corners[3].y);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(15,23,42,0.48)';
+  ctx.fillStyle = 'rgba(15,23,42,0.42)';
   ctx.fill('evenodd');
 
-  // Glowing Purple Reel-style crop border
+  // Crisp Blue crop border (matching reference UI)
   ctx.save();
-  ctx.shadowColor = 'rgba(139, 92, 246, 0.9)';
-  ctx.shadowBlur = 12;
-  ctx.strokeStyle = '#8b5cf6';
+  ctx.shadowColor = 'rgba(37, 99, 235, 0.45)';
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = '#2563eb';
   ctx.lineWidth = 3 / zoomLevel;
   ctx.beginPath();
   ctx.moveTo(corners[0].x, corners[0].y);
@@ -1718,27 +1721,27 @@ function renderCrop() {
   ctx.restore();
 
   // Subtle crisp inner highlight line
-  ctx.strokeStyle = 'rgba(221, 214, 254, 0.7)';
+  ctx.strokeStyle = 'rgba(191, 219, 254, 0.85)';
   ctx.lineWidth = 1 / zoomLevel;
   ctx.stroke();
 
-  // 8 handles: 4 glowing purple-white corner rings + 4 subtle edge midpoint pills
+  // 8 handles: 4 large touch-friendly blue-ringed white corner handles + 4 subtle edge midpoint pills
   var isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   var cornerR = Math.max(isTouch ? 18 : 13, 18 / zoomLevel);
-  var midR = Math.max(isTouch ? 9 : 6, 9 / zoomLevel);
+  var midR = Math.max(isTouch ? 8 : 5.5, 8 / zoomLevel);
 
-  // Corner handles (deep translucent purple center + crisp white outer ring)
+  // Corner handles (bright white center + crisp #2563eb blue ring)
   for (var i = 0; i < 4; i++) {
     var hx = corners[i].x, hy = corners[i].y;
     ctx.save();
-    ctx.shadowColor = 'rgba(109, 40, 217, 0.75)';
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
     ctx.shadowBlur = 8;
     ctx.beginPath();
     ctx.arc(hx, hy, cornerR, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(91, 33, 182, 0.72)';
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.lineWidth = 3 / zoomLevel;
-    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4 / zoomLevel;
+    ctx.strokeStyle = '#2563eb';
     ctx.stroke();
     ctx.restore();
   }
@@ -1752,7 +1755,7 @@ function renderCrop() {
     ctx.arc(mx, my, midR, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = '#7c3aed';
+    ctx.strokeStyle = '#2563eb';
     ctx.lineWidth = 2.2 / zoomLevel;
     ctx.stroke();
   }
@@ -2290,12 +2293,21 @@ function openModal(image, idCopy, callback, originalFile) {
     panX = 0;
     panY = 0;
     corners = [];
+    cornerHistory = [];
+    initialDetectedCorners = null;
 
     modalEl = document.getElementById('ocvCropModal');
     if (!modalEl) {
       createModalHTML();
       modalEl = document.getElementById('ocvCropModal');
     }
+
+    setCropToolUI('auto');
+    updateUndoBtnUI();
+    var lEl = document.getElementById('ocvLoading');
+    if (lEl) lEl.classList.remove('detecting');
+    var lTxt = document.getElementById('ocvLoadingText');
+    if (lTxt) lTxt.textContent = 'Auto Detected';
 
     canvasEl = document.getElementById('ocvCropCanvas');
     containerEl = document.getElementById('ocvCropContainer');
@@ -2305,12 +2317,14 @@ function openModal(image, idCopy, callback, originalFile) {
       previewCanvas._originalFile = null;
     }
 
-    // Size the canvas to fit within the modal card
-    var cardWidth = Math.min(540, (window.innerWidth || 400) * 0.94);
-    var availW = cardWidth - 28;
-    var availH = (window.innerHeight || 600) * 0.7;
-    var maxW = Math.min(availW, 500);
-    var maxH = Math.min(availH, (window.innerHeight || 600) * 0.65);
+    // Size the canvas to maximize document preview height cleanly inside mobile & desktop screens
+    var isMobileView = (window.innerWidth || 400) < 600;
+    var cardWidth = isMobileView ? (window.innerWidth || 400) : Math.min(540, (window.innerWidth || 600) * 0.94);
+    var availW = Math.max(240, cardWidth - (isMobileView ? 36 : 56));
+    var uiChromeH = isMobileView ? 268 : 316;
+    var availH = Math.max(220, (window.innerHeight || 700) - uiChromeH);
+    var maxW = Math.min(availW, 480);
+    var maxH = Math.min(availH, (window.innerHeight || 700) * (isMobileView ? 0.68 : 0.62));
     var iw = (sourceImage && (sourceImage.naturalWidth || sourceImage.width)) || (validImg && (validImg.naturalWidth || validImg.width)) || 800;
     var ih = (sourceImage && (sourceImage.naturalHeight || sourceImage.height)) || (validImg && (validImg.naturalHeight || validImg.height)) || 600;
     var dispW = iw, dispH = ih;
@@ -2368,7 +2382,7 @@ function openModal(image, idCopy, callback, originalFile) {
     var cropBtn = document.getElementById('ocvCropBtn');
     if (cropBtn) {
       cropBtn.disabled = false;
-      cropBtn.style.background = '#16a34a';
+      cropBtn.style.background = '';
       cropBtn.innerHTML = '✓ Crop &amp; Done';
     }
 
@@ -2382,7 +2396,7 @@ function openModal(image, idCopy, callback, originalFile) {
       if (!isIdCopyMode) {
         renderFilterThumbnails();
       }
-      OCV_CROP.autoDetect();
+      OCV_CROP.autoDetect(true);
     }, 60);
   }
 
@@ -2457,32 +2471,132 @@ function openModal(image, idCopy, callback, originalFile) {
   doInitModal(image);
 }
 
-// ---------- Create modal HTML ----------
+// ---------- Inject responsive crop UI styles & create modal HTML ----------
+function ensureCropStyles() {
+  if (document.getElementById('ocvRedesignStyles')) return;
+  var st = document.createElement('style');
+  st.id = 'ocvRedesignStyles';
+  st.textContent =
+    '#ocvCropModal { display:none; position:fixed; inset:0; z-index:999999; background:#ffffff; align-items:stretch; justify-content:center; overscroll-behavior:none; overflow:hidden; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }' +
+    '#ocvCropSheet { position:relative; width:100%; height:100dvh; max-height:100dvh; background:#ffffff; display:flex; flex-direction:column; justify-content:space-between; padding:max(10px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); box-sizing:border-box; overflow:hidden; }' +
+    '.ocv-wave-bg { position:absolute; left:0; right:0; bottom:0; width:100%; height:28px; display:block; pointer-events:none; z-index:0; opacity:0.95; }' +
+    '.ocv-header { position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:2px 0 6px; flex-shrink:0; }' +
+    '.ocv-header-left { display:flex; align-items:center; gap:7px; min-width:0; flex:1; }' +
+    '.ocv-back-btn { width:36px; height:36px; border-radius:50%; border:1px solid #dbe4f3; background:#eef4ff; color:#0f172a; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; box-shadow:0 2px 6px rgba(15,23,42,0.07); padding:0; }' +
+    '.ocv-title-wrap { min-width:0; }' +
+    '.ocv-title { margin:0; font-size:1.06rem; font-weight:800; color:#0f172a; line-height:1.15; letter-spacing:-0.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }' +
+    '.ocv-subtitle { margin:1px 0 0; font-size:0.60rem; font-weight:600; color:#475569; letter-spacing:-0.015em; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }' +
+    '.ocv-status-pill { display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border-radius:999px; background:linear-gradient(135deg,#16a34a,#22c55e); color:#ffffff; font-size:0.68rem; font-weight:800; white-space:nowrap; flex-shrink:0; box-shadow:0 3px 10px rgba(22,163,74,0.28); }' +
+    '.ocv-status-pill.detecting { background:linear-gradient(135deg,#f59e0b,#facc15); color:#0f172a; box-shadow:0 3px 10px rgba(245,158,11,0.25); }' +
+    '.ocv-tools-row { position:relative; z-index:2; display:grid; grid-template-columns:1fr 1.15fr 1fr; gap:8px; padding:2px 0 8px; flex-shrink:0; }' +
+    '.ocv-tool-pill { border:1.5px solid transparent; border-radius:999px; padding:9px 8px; font-size:0.82rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; white-space:nowrap; transition:transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease; }' +
+    '.ocv-tool-pill:active { transform:scale(0.97); }' +
+    '.ocv-tool-rotate { background:#f3e8ff; color:#6d28d9; border-color:#ddd6fe; box-shadow:0 2px 8px rgba(124,58,237,0.12); }' +
+    '.ocv-tool-rotate.active, .ocv-tool-rotate:hover { background:linear-gradient(135deg,#8b5cf6,#7c3aed); color:#ffffff; border-color:#7c3aed; box-shadow:0 4px 12px rgba(124,58,237,0.32); }' +
+    '.ocv-tool-auto { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }' +
+    '.ocv-tool-auto.active { background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#ffffff; border-color:#1d4ed8; box-shadow:0 4px 14px rgba(37,99,235,0.34); }' +
+    '.ocv-tool-orig { background:#f1f5f9; color:#334155; border-color:#dbe4f3; }' +
+    '.ocv-tool-orig.active { background:linear-gradient(135deg,#1e40af,#2563eb); color:#ffffff; border-color:#1e40af; box-shadow:0 4px 12px rgba(30,64,175,0.28); }' +
+    '.ocv-preview-stage { position:relative; z-index:2; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; background:#f1f5f9; border:1.5px solid #cbd5e1; border-radius:16px; padding:6px; overflow:hidden; box-shadow:inset 0 2px 8px rgba(15,23,42,0.06), 0 4px 16px rgba(15,23,42,0.06); }' +
+    '.ocv-edit-row { position:relative; z-index:2; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:8px 0 6px; flex-shrink:0; }' +
+    '.ocv-edit-pill { border:1px solid #dbe4f3; background:#f8fafc; color:#1e293b; border-radius:999px; padding:8px 6px; font-size:0.78rem; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:5px; cursor:pointer; box-shadow:0 2px 6px rgba(15,23,42,0.06); white-space:nowrap; transition:all 0.14s ease; }' +
+    '.ocv-edit-pill:active { transform:scale(0.97); }' +
+    '.ocv-edit-pill:disabled { opacity:0.45; cursor:not-allowed; }' +
+    '.ocv-bottom-row { position:relative; z-index:2; display:grid; grid-template-columns:0.82fr 1.28fr; gap:10px; padding:2px 0 4px; flex-shrink:0; }' +
+    '.ocv-btn-cancel { border:1.5px solid #dbe4f3; background:#eef2f7; color:#0f172a; border-radius:999px; padding:12px 14px; font-size:0.95rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; box-shadow:0 2px 8px rgba(15,23,42,0.08); }' +
+    '.ocv-btn-done { border:none; background:linear-gradient(135deg,#16a34a,#22c55e); color:#ffffff; border-radius:999px; padding:12px 16px; font-size:0.98rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:7px; cursor:pointer; box-shadow:0 6px 18px rgba(22,163,74,0.34); }' +
+    '.ocv-btn-done:disabled { opacity:0.75; cursor:wait; }' +
+    '@media (min-width: 600px) { #ocvCropModal { background:rgba(15,23,42,0.45); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); align-items:center; padding:16px; } #ocvCropSheet { max-width:540px; height:auto; max-height:92dvh; border-radius:24px; padding:18px 20px 20px; border:1px solid #e2e8f0; box-shadow:0 24px 60px rgba(15,23,42,0.25); } .ocv-title { font-size:1.2rem; } .ocv-subtitle { font-size:0.75rem; } .ocv-status-pill { padding:6px 12px; font-size:0.73rem; } }';
+  document.head.appendChild(st);
+}
+
+function setCropToolUI(tool) {
+  activeCropTool = tool || 'auto';
+  var bAuto = document.getElementById('ocvBtnAutoCrop');
+  var bOrig = document.getElementById('ocvBtnOriginal');
+  if (bAuto) bAuto.classList.toggle('active', activeCropTool === 'auto');
+  if (bOrig) bOrig.classList.toggle('active', activeCropTool === 'original');
+}
+
+function updateUndoBtnUI() {
+  var uBtn = document.getElementById('ocvBtnUndo');
+  if (uBtn) uBtn.disabled = cornerHistory.length === 0;
+}
+
+function pushCornerHistory() {
+  if (corners && corners.length === 4) {
+    cornerHistory.push(corners.map(function(c) { return { x: c.x, y: c.y }; }));
+    if (cornerHistory.length > 25) cornerHistory.shift();
+  }
+  updateUndoBtnUI();
+}
+
 function createModalHTML() {
+  ensureCropStyles();
   var div = document.createElement('div');
   div.id = 'ocvCropModal';
-  div.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:999999;align-items:center;justify-content:center;overscroll-behavior:none;';
-  var isId = isIdCopyMode;
   div.innerHTML =
-    '<div style="background:#1e293b;border-radius:16px;padding:12px;max-width:540px;width:96%;color:white;max-height:98vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.1);">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:0 4px;">' +
-        '<span id="ocvLoading" style="display:none;font-size:0.75em;color:#FFD700;">Detecting...</span>' +
-        '<div style="display:flex;gap:6px;">' +
-          '<button onclick="OCV_CROP.rotate(90)" class="ocv-btn" style="background:#7c3aed;padding:8px 12px;font-weight:700;border-radius:8px;">🔄 Rotate</button>' +
-          '<button onclick="OCV_CROP.autoDetect()" class="ocv-btn" style="background:#2563eb;padding:8px 12px;font-weight:600;border-radius:8px;">Auto</button>' +
-          '<button onclick="OCV_CROP.noCrop()" class="ocv-btn" style="background:#475569;padding:8px 12px;font-weight:600;border-radius:8px;">No Crop</button>' +
+    '<div id="ocvCropSheet">' +
+      '<svg class="ocv-wave-bg" viewBox="0 0 400 36" preserveAspectRatio="none">' +
+        '<path d="M0,20 Q120,2 250,18 T400,10 L400,36 L0,36 Z" fill="#fef08a"/>' +
+        '<path d="M0,26 Q150,12 280,24 T400,18 L400,36 L0,36 Z" fill="#facc15" opacity="0.65"/>' +
+      '</svg>' +
+      '<div class="ocv-header">' +
+        '<div class="ocv-header-left">' +
+          '<button type="button" class="ocv-back-btn" onclick="OCV_CROP.cancel()" aria-label="Back">' +
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline><line x1="9" y1="12" x2="20" y2="12"></line></svg>' +
+          '</button>' +
+          '<div class="ocv-title-wrap">' +
+            '<h2 class="ocv-title">Crop Document</h2>' +
+            '<p class="ocv-subtitle">Adjust corners to crop your document</p>' +
+          '</div>' +
+        '</div>' +
+        '<span id="ocvLoading" class="ocv-status-pill">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' +
+          '<span id="ocvLoadingText">Auto Detected</span>' +
+        '</span>' +
+      '</div>' +
+      '<div class="ocv-tools-row">' +
+        '<button type="button" id="ocvBtnRotate" onclick="OCV_CROP.rotate(90)" class="ocv-tool-pill ocv-tool-rotate">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>' +
+          '<span>Rotate</span>' +
+        '</button>' +
+        '<button type="button" id="ocvBtnAutoCrop" onclick="OCV_CROP.autoDetect()" class="ocv-tool-pill ocv-tool-auto active">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="15" x2="13" y2="15"/></svg>' +
+          '<span>Auto Crop</span>' +
+        '</button>' +
+        '<button type="button" id="ocvBtnOriginal" onclick="OCV_CROP.noCrop()" class="ocv-tool-pill ocv-tool-orig">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>' +
+          '<span>Original</span>' +
+        '</button>' +
+      '</div>' +
+      '<div class="ocv-preview-stage">' +
+        '<div id="ocvCropContainer" style="position:relative;touch-action:none;display:flex;justify-content:center;align-items:center;margin:0 auto;">' +
+          '<canvas id="ocvCropCanvas" style="display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 14px rgba(15,23,42,0.16);"></canvas>' +
         '</div>' +
       '</div>' +
-      '<div id="ocvCropContainer" style="border-radius:10px;overflow:hidden;background:transparent;position:relative;touch-action:none;display:flex;justify-content:center;align-items:center;margin:0 auto;">' +
-        '<canvas id="ocvCropCanvas" style="display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.3);"></canvas>' +
+      '<div class="ocv-edit-row">' +
+        '<button type="button" id="ocvBtnUndo" onclick="OCV_CROP.undo()" class="ocv-edit-pill" disabled>' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>' +
+          '<span>Undo</span>' +
+        '</button>' +
+        '<button type="button" id="ocvBtnReset" onclick="OCV_CROP.resetCrop()" class="ocv-edit-pill">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>' +
+          '<span>Reset</span>' +
+        '</button>' +
+        '<button type="button" id="ocvBtnRedetect" onclick="OCV_CROP.autoDetect()" class="ocv-edit-pill">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>' +
+          '<span>Re-detect</span>' +
+        '</button>' +
       '</div>' +
-      '<div id="ocvMagicRecBanner" style="' + (isId ? 'display:none;' : '') + 'background:rgba(22,163,74,0.16);border:1.5px solid #16a34a;border-radius:10px;padding:7px 11px;margin:8px 0;align-items:center;justify-content:space-between;color:#22c55e;font-size:0.74rem;font-weight:700;box-shadow:0 0 12px rgba(22,163,74,0.2);">' +
-        '<span>✨ Crop ke baad <strong>HD QUALITY</strong> auto-apply hoga (Original option agle screen par hai)</span>' +
-        '<span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:6px;font-size:0.65rem;font-weight:800;white-space:nowrap;margin-left:6px;">AUTO HD</span>' +
-      '</div>' +
-      '<div style="display:flex;gap:10px;padding:8px 4px 4px;">' +
-        '<button onclick="OCV_CROP.cancel()" class="ocv-btn ocv-cancel" style="flex:0.4;background:#475569;padding:10px 14px;border-radius:10px;">Cancel</button>' +
-        '<button id="ocvCropBtn" onclick="OCV_CROP.cropDirect()" class="ocv-btn ocv-crop-btn" style="flex:1;background:#16a34a;padding:10px 14px;font-weight:700;font-size:1.05em;border-radius:10px;">✓ Crop &amp; Done</button>' +
+      '<div class="ocv-bottom-row">' +
+        '<button type="button" onclick="OCV_CROP.cancel()" class="ocv-btn-cancel">' +
+          '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+          '<span>Cancel</span>' +
+        '</button>' +
+        '<button type="button" id="ocvCropBtn" onclick="OCV_CROP.cropDirect()" class="ocv-btn-done">' +
+          '<span>✓ Crop &amp; Done</span>' +
+        '</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(div);
@@ -2608,6 +2722,7 @@ function onPointerDown(e) {
   var handle = getHandleAt(pos);
 
   if (handle) {
+    pushCornerHistory();
     pointerState.dragging = true;
     pointerState.handleType = handle.type;
     pointerState.handleIdx = handle.index;
@@ -2627,7 +2742,7 @@ function ensureLoupeElement() {
   if (loupeEl) return;
   loupeEl = document.createElement('div');
   loupeEl.id = 'ocvLoupe';
-  loupeEl.style.cssText = 'position:fixed;width:110px;height:110px;border-radius:50%;border:3px solid #ffffff;box-shadow:0 6px 20px rgba(0,0,0,0.55),0 0 0 2px #8b5cf6;overflow:hidden;pointer-events:none;z-index:9999999;display:none;opacity:0;transition:opacity 0.18s ease;background:#000;box-sizing:border-box;';
+  loupeEl.style.cssText = 'position:fixed;width:110px;height:110px;border-radius:50%;border:3px solid #ffffff;box-shadow:0 6px 20px rgba(0,0,0,0.45),0 0 0 2px #2563eb;overflow:hidden;pointer-events:none;z-index:9999999;display:none;opacity:0;transition:opacity 0.18s ease;background:#000;box-sizing:border-box;';
   
   var cvs = document.createElement('canvas');
   cvs.id = 'ocvLoupeCanvas';
@@ -2637,8 +2752,8 @@ function ensureLoupeElement() {
   
   var cross = document.createElement('div');
   cross.style.cssText = 'position:absolute;top:50%;left:50%;width:16px;height:16px;transform:translate(-50%,-50%);pointer-events:none;';
-  cross.innerHTML = '<div style="position:absolute;top:7px;left:0;right:0;height:2px;background:#8b5cf6;box-shadow:0 0 2px #fff;"></div>' +
-                    '<div style="position:absolute;left:7px;top:0;bottom:0;width:2px;background:#8b5cf6;box-shadow:0 0 2px #fff;"></div>';
+  cross.innerHTML = '<div style="position:absolute;top:7px;left:0;right:0;height:2px;background:#2563eb;box-shadow:0 0 2px #fff;"></div>' +
+                    '<div style="position:absolute;left:7px;top:0;bottom:0;width:2px;background:#2563eb;box-shadow:0 0 2px #fff;"></div>';
   
   loupeEl.appendChild(cvs);
   loupeEl.appendChild(cross);
@@ -2697,7 +2812,7 @@ function updateLoupe(targetPos, clientX, clientY) {
   var zoomOffsetX = lSize / 2 - targetPos.x * zoomFactor;
   var zoomOffsetY = lSize / 2 - targetPos.y * zoomFactor;
 
-  lCtx.strokeStyle = '#8b5cf6';
+  lCtx.strokeStyle = '#2563eb';
   lCtx.lineWidth = 2.5;
   lCtx.beginPath();
   for (var i = 0; i < corners.length; i++) {
@@ -2709,12 +2824,12 @@ function updateLoupe(targetPos, clientX, clientY) {
   lCtx.closePath();
   lCtx.stroke();
 
-  // White & purple target handle dot
+  // White & blue target handle dot
   var handleX = targetPos.x * zoomFactor + zoomOffsetX;
   var handleY = targetPos.y * zoomFactor + zoomOffsetY;
   lCtx.beginPath();
   lCtx.arc(handleX, handleY, 7, 0, Math.PI * 2);
-  lCtx.fillStyle = 'rgba(91, 33, 182, 0.85)';
+  lCtx.fillStyle = 'rgba(37, 99, 235, 0.85)';
   lCtx.fill();
   lCtx.strokeStyle = '#ffffff';
   lCtx.lineWidth = 2.5;
@@ -2814,6 +2929,7 @@ function onTouchStart(e) {
     var handle = getHandleAt(pos);
 
     if (handle) {
+      pushCornerHistory();
       touchState.dragging = true;
       touchState.handleType = handle.type;
       touchState.handleIdx = handle.index;
@@ -3115,21 +3231,31 @@ return {
     renderCrop();
   },
 
-  autoDetect: function() {
+  autoDetect: function(isInitial) {
     if (!sourceImage) return;
+    if (!isInitial) pushCornerHistory();
+    setCropToolUI('auto');
     var loadingEl = document.getElementById('ocvLoading');
-    if (loadingEl) loadingEl.style.display = 'block';
+    var loadingTxt = document.getElementById('ocvLoadingText');
+    if (loadingEl) loadingEl.classList.add('detecting');
+    if (loadingTxt) loadingTxt.textContent = 'Detecting...';
     detectCorners(function(detected) {
       if (detected && detected.length === 4) {
         corners = detected;
+        if (isInitial || !initialDetectedCorners) {
+          initialDetectedCorners = detected.map(function(c) { return { x: c.x, y: c.y }; });
+        }
         renderCrop();
       }
-      if (loadingEl) loadingEl.style.display = 'none';
+      if (loadingEl) loadingEl.classList.remove('detecting');
+      if (loadingTxt) loadingTxt.textContent = 'Auto Detected';
     });
   },
 
   noCrop: function() {
     if (!canvasEl || !sourceImage) return;
+    pushCornerHistory();
+    setCropToolUI('original');
     var iw = sourceImage.naturalWidth || sourceImage.width || 800;
     var ih = sourceImage.naturalHeight || sourceImage.height || 600;
     corners = [
@@ -3138,6 +3264,36 @@ return {
       imageToCanvas(iw, ih),
       imageToCanvas(0, ih)
     ];
+    renderCrop();
+  },
+
+  undo: function() {
+    if (cornerHistory.length === 0) return;
+    corners = cornerHistory.pop();
+    updateUndoBtnUI();
+    renderCrop();
+  },
+
+  resetCrop: function() {
+    if (!canvasEl || !sourceImage) return;
+    pushCornerHistory();
+    zoomLevel = 1;
+    panX = 0;
+    panY = 0;
+    if (initialDetectedCorners && initialDetectedCorners.length === 4) {
+      corners = initialDetectedCorners.map(function(c) { return { x: c.x, y: c.y }; });
+      setCropToolUI('auto');
+    } else {
+      var iw = sourceImage.naturalWidth || sourceImage.width || 800;
+      var ih = sourceImage.naturalHeight || sourceImage.height || 600;
+      corners = [
+        imageToCanvas(0, 0),
+        imageToCanvas(iw, 0),
+        imageToCanvas(iw, ih),
+        imageToCanvas(0, ih)
+      ];
+      setCropToolUI('original');
+    }
     renderCrop();
   },
 
@@ -3170,11 +3326,13 @@ return {
       filteredFilter = null;
       filteredCanvas = null;
 
-      var cardWidth = Math.min(540, window.innerWidth * 0.94);
-      var availW = cardWidth - 28;
-      var availH = window.innerHeight * 0.7;
-      var maxW = Math.min(availW, 500);
-      var maxH = Math.min(availH, window.innerHeight * 0.65);
+      var isMobileView = (window.innerWidth || 400) < 600;
+      var cardWidth = isMobileView ? (window.innerWidth || 400) : Math.min(540, window.innerWidth * 0.94);
+      var availW = Math.max(240, cardWidth - (isMobileView ? 36 : 56));
+      var uiChromeH = isMobileView ? 268 : 316;
+      var availH = Math.max(220, window.innerHeight - uiChromeH);
+      var maxW = Math.min(availW, 480);
+      var maxH = Math.min(availH, window.innerHeight * (isMobileView ? 0.68 : 0.62));
       var iw = sourceImage.width, ih = sourceImage.height;
       var dispW = iw, dispH = ih;
       if (dispW > maxW) { dispH = dispH * maxW / dispW; dispW = maxW; }
@@ -3191,6 +3349,11 @@ return {
       }
 
       computeDisplayParams();
+
+      cornerHistory = [];
+      initialDetectedCorners = null;
+      updateUndoBtnUI();
+      setCropToolUI('original');
 
       corners = [
         imageToCanvas(0, 0),
