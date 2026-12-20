@@ -1551,6 +1551,7 @@ var corners = []; // [{x, y}, ...] TL, TR, BR, BL
 var cornerHistory = [];
 var initialDetectedCorners = null;
 var activeCropTool = 'auto';
+var detectToken = 0;
 var canvasEl = null;
 var modalEl = null;
 var previewCanvas = null;
@@ -1584,7 +1585,10 @@ function computeDisplayParams() {
     displayOffsetX = 0; displayOffsetY = 0;
     return;
   }
-  var scaleX = cw / iw, scaleY = ch / ih;
+  var pad = (canvasEl && canvasEl._handlePad) ? canvasEl._handlePad : 0;
+  var innerW = Math.max(40, cw - pad * 2);
+  var innerH = Math.max(40, ch - pad * 2);
+  var scaleX = innerW / iw, scaleY = innerH / ih;
   displayScale = Math.min(scaleX, scaleY);
   displayW = iw * displayScale;
   displayH = ih * displayScale;
@@ -1690,13 +1694,24 @@ function renderCrop() {
   ctx.translate(panX, panY);
   ctx.scale(zoomLevel, zoomLevel);
 
+  var dprScale = (canvasEl.clientWidth && cw) ? (cw / canvasEl.clientWidth) : (window.devicePixelRatio || 1);
+
+  // Draw crisp shadow card behind document image inside the handle gutter
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.18)';
+  ctx.shadowBlur = 10 * dprScale;
+  ctx.shadowOffsetY = 3 * dprScale;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(displayOffsetX, displayOffsetY, displayW, displayH);
+  ctx.restore();
+
   // Always draw clean natural source image inside cropper (apply HD filter cleanly AFTER perspective crop)
   var drawImg = sourceImage;
   ctx.drawImage(drawImg, displayOffsetX, displayOffsetY, displayW, displayH);
 
-  // Dim outside selected quad cleanly
+  // Dim only the document region outside selected quad cleanly
   ctx.beginPath();
-  ctx.rect(0, 0, cw, ch);
+  ctx.rect(displayOffsetX, displayOffsetY, displayW, displayH);
   ctx.moveTo(corners[0].x, corners[0].y);
   ctx.lineTo(corners[1].x, corners[1].y);
   ctx.lineTo(corners[2].x, corners[2].y);
@@ -1708,9 +1723,9 @@ function renderCrop() {
   // Crisp Blue crop border (matching reference UI)
   ctx.save();
   ctx.shadowColor = 'rgba(37, 99, 235, 0.45)';
-  ctx.shadowBlur = 8;
+  ctx.shadowBlur = 5 * dprScale;
   ctx.strokeStyle = '#2563eb';
-  ctx.lineWidth = 3 / zoomLevel;
+  ctx.lineWidth = (2.6 * dprScale) / zoomLevel;
   ctx.beginPath();
   ctx.moveTo(corners[0].x, corners[0].y);
   ctx.lineTo(corners[1].x, corners[1].y);
@@ -1722,31 +1737,31 @@ function renderCrop() {
 
   // Subtle crisp inner highlight line
   ctx.strokeStyle = 'rgba(191, 219, 254, 0.85)';
-  ctx.lineWidth = 1 / zoomLevel;
+  ctx.lineWidth = (0.9 * dprScale) / zoomLevel;
   ctx.stroke();
 
-  // 8 handles: 4 large touch-friendly blue-ringed white corner handles + 4 subtle edge midpoint pills
+  // 8 handles: 4 large touch-friendly blue-ringed white corner handles + 4 edge midpoint dots (scaled consistently across 1x/2x/3x DPR screens)
   var isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  var cornerR = Math.max(isTouch ? 18 : 13, 18 / zoomLevel);
-  var midR = Math.max(isTouch ? 8 : 5.5, 8 / zoomLevel);
+  var cornerR = Math.max((isTouch ? 11.5 : 9.5) * dprScale, (11.5 * dprScale) / zoomLevel);
+  var midR = Math.max((isTouch ? 5.2 : 4.2) * dprScale, (5.2 * dprScale) / zoomLevel);
 
   // Corner handles (bright white center + crisp #2563eb blue ring)
   for (var i = 0; i < 4; i++) {
     var hx = corners[i].x, hy = corners[i].y;
     ctx.save();
     ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 5 * dprScale;
     ctx.beginPath();
     ctx.arc(hx, hy, cornerR, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.lineWidth = 4 / zoomLevel;
+    ctx.lineWidth = (3 * dprScale) / zoomLevel;
     ctx.strokeStyle = '#2563eb';
     ctx.stroke();
     ctx.restore();
   }
 
-  // Subtle midpoint handles along sides for quick straight-edge tweaks
+  // Midpoint handles along sides for quick straight-edge tweaks
   for (var i = 0; i < 4; i++) {
     var j = (i + 1) % 4;
     var mx = (corners[i].x + corners[j].x) / 2;
@@ -1756,7 +1771,7 @@ function renderCrop() {
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 2.2 / zoomLevel;
+    ctx.lineWidth = (2 * dprScale) / zoomLevel;
     ctx.stroke();
   }
 
@@ -1803,7 +1818,8 @@ function getTouchPos(e, index) {
 // Find which handle is near a point — returns {type:'corner'|'mid', index:number} or null
 function getHandleAt(pos) {
   var isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  var threshold = isTouch ? 48 : 32;
+  var dprScale = (canvasEl && canvasEl.clientWidth && canvasEl.width) ? (canvasEl.width / canvasEl.clientWidth) : (window.devicePixelRatio || 1);
+  var threshold = ((isTouch ? 24 : 16) * dprScale) / Math.max(1, zoomLevel);
 
   // Check corners first
   for (var i = 0; i < corners.length; i++) {
@@ -1816,14 +1832,15 @@ function getHandleAt(pos) {
     if (distance(pos, mids[i]) < threshold) return { type: 'mid', index: i };
   }
 
-  // Proximity grab for touch: if touch is within 75px of a corner, grab closest corner
+  // Proximity grab for touch: grab closest corner if reasonably close
   if (isTouch && corners.length === 4) {
+    var proxMax = (36 * dprScale) / Math.max(1, zoomLevel);
     var minDist = Infinity, bestIdx = -1;
     for (var j = 0; j < 4; j++) {
       var d = distance(pos, corners[j]);
       if (d < minDist) { minDist = d; bestIdx = j; }
     }
-    if (bestIdx !== -1 && minDist < 75) {
+    if (bestIdx !== -1 && minDist < proxMax) {
       return { type: 'corner', index: bestIdx };
     }
   }
@@ -2319,33 +2336,37 @@ function openModal(image, idCopy, callback, originalFile) {
 
     // Size the canvas to maximize document preview height cleanly inside mobile & desktop screens
     var isMobileView = (window.innerWidth || 400) < 600;
+    var handlePad = 18; // CSS px gutter all around image so Original/edge corner dots are never clipped
     var cardWidth = isMobileView ? (window.innerWidth || 400) : Math.min(540, (window.innerWidth || 600) * 0.94);
-    var availW = Math.max(240, cardWidth - (isMobileView ? 36 : 56));
+    var availW = Math.max(200, cardWidth - (isMobileView ? 36 : 56) - handlePad * 2);
     var uiChromeH = isMobileView ? 268 : 316;
-    var availH = Math.max(220, (window.innerHeight || 700) - uiChromeH);
-    var maxW = Math.min(availW, 480);
-    var maxH = Math.min(availH, (window.innerHeight || 700) * (isMobileView ? 0.68 : 0.62));
+    var availH = Math.max(180, (window.innerHeight || 700) - uiChromeH - handlePad * 2);
+    var maxW = Math.min(availW, 460);
+    var maxH = Math.min(availH, (window.innerHeight || 700) * (isMobileView ? 0.68 : 0.62) - handlePad * 2);
     var iw = (sourceImage && (sourceImage.naturalWidth || sourceImage.width)) || (validImg && (validImg.naturalWidth || validImg.width)) || 800;
     var ih = (sourceImage && (sourceImage.naturalHeight || sourceImage.height)) || (validImg && (validImg.naturalHeight || validImg.height)) || 600;
     var dispW = iw, dispH = ih;
     if (dispW > maxW) { dispH = dispH * maxW / dispW; dispW = maxW; }
     if (dispH > maxH) { dispW = dispW * maxH / dispH; dispH = maxH; }
-    dispW = Math.max(200, Math.round(dispW));
-    dispH = Math.max(150, Math.round(dispH));
+    dispW = Math.max(160, Math.round(dispW));
+    dispH = Math.max(130, Math.round(dispH));
     var dpr = window.devicePixelRatio || 1;
+    var canvasCssW = dispW + handlePad * 2;
+    var canvasCssH = dispH + handlePad * 2;
     if (canvasEl) {
-      canvasEl.width = Math.round(dispW * dpr);
-      canvasEl.height = Math.round(dispH * dpr);
-      canvasEl.style.width = Math.round(dispW) + 'px';
-      canvasEl.style.height = Math.round(dispH) + 'px';
+      canvasEl._handlePad = handlePad * dpr;
+      canvasEl.width = Math.round(canvasCssW * dpr);
+      canvasEl.height = Math.round(canvasCssH * dpr);
+      canvasEl.style.width = canvasCssW + 'px';
+      canvasEl.style.height = canvasCssH + 'px';
     }
 
     if (containerEl) {
       containerEl.style.display = 'flex';
       containerEl.style.alignItems = 'center';
       containerEl.style.justifyContent = 'center';
-      containerEl.style.width = Math.round(dispW) + 'px';
-      containerEl.style.height = Math.round(dispH) + 'px';
+      containerEl.style.width = canvasCssW + 'px';
+      containerEl.style.height = canvasCssH + 'px';
       containerEl.style.background = 'transparent';
     }
 
@@ -2572,7 +2593,7 @@ function createModalHTML() {
       '</div>' +
       '<div class="ocv-preview-stage">' +
         '<div id="ocvCropContainer" style="position:relative;touch-action:none;display:flex;justify-content:center;align-items:center;margin:0 auto;">' +
-          '<canvas id="ocvCropCanvas" style="display:block;touch-action:none;border-radius:8px;box-shadow:0 4px 14px rgba(15,23,42,0.16);"></canvas>' +
+          '<canvas id="ocvCropCanvas" style="display:block;touch-action:none;"></canvas>' +
         '</div>' +
       '</div>' +
       '<div class="ocv-edit-row">' +
@@ -2859,11 +2880,14 @@ function onPointerMove(e) {
     var dy = pos.y - pointerState.startY;
     var activePos = pos;
 
+    var minX = displayOffsetX, maxX = displayOffsetX + displayW;
+    var minY = displayOffsetY, maxY = displayOffsetY + displayH;
+
     if (pointerState.handleType === 'corner') {
       var idx = pointerState.handleIdx;
       corners[idx] = {
-        x: clamp(pointerState.startCorners[idx].x + dx, 0, w),
-        y: clamp(pointerState.startCorners[idx].y + dy, 0, h)
+        x: clamp(pointerState.startCorners[idx].x + dx, minX, maxX),
+        y: clamp(pointerState.startCorners[idx].y + dy, minY, maxY)
       };
       activePos = corners[idx];
     } else if (pointerState.handleType === 'mid') {
@@ -2871,12 +2895,12 @@ function onPointerMove(e) {
       var ci = mi;
       var cj = (mi + 1) % 4;
       corners[ci] = {
-        x: clamp(pointerState.startCorners[ci].x + dx, 0, w),
-        y: clamp(pointerState.startCorners[ci].y + dy, 0, h)
+        x: clamp(pointerState.startCorners[ci].x + dx, minX, maxX),
+        y: clamp(pointerState.startCorners[ci].y + dy, minY, maxY)
       };
       corners[cj] = {
-        x: clamp(pointerState.startCorners[cj].x + dx, 0, w),
-        y: clamp(pointerState.startCorners[cj].y + dy, 0, h)
+        x: clamp(pointerState.startCorners[cj].x + dx, minX, maxX),
+        y: clamp(pointerState.startCorners[cj].y + dy, minY, maxY)
       };
       activePos = { x: (corners[ci].x + corners[cj].x) / 2, y: (corners[ci].y + corners[cj].y) / 2 };
     }
@@ -2893,13 +2917,17 @@ function onPointerUp(e) {
   hideLoupe();
   if (pointerState.dragging && corners.length === 4 && snapEnabled) {
     var edgeData = getEdgeData(canvasEl);
+    var minSX = displayOffsetX, maxSX = displayOffsetX + displayW;
+    var minSY = displayOffsetY, maxSY = displayOffsetY + displayH;
     if (pointerState.handleType === 'corner') {
       var snapped = snapToEdge(corners[pointerState.handleIdx], edgeData, canvasEl.width, canvasEl.height);
-      corners[pointerState.handleIdx] = snapped;
+      corners[pointerState.handleIdx] = { x: clamp(snapped.x, minSX, maxSX), y: clamp(snapped.y, minSY, maxSY) };
     } else if (pointerState.handleType === 'mid') {
       var mi = pointerState.handleIdx;
-      corners[mi] = snapToEdge(corners[mi], edgeData, canvasEl.width, canvasEl.height);
-      corners[(mi + 1) % 4] = snapToEdge(corners[(mi + 1) % 4], edgeData, canvasEl.width, canvasEl.height);
+      var s1 = snapToEdge(corners[mi], edgeData, canvasEl.width, canvasEl.height);
+      var s2 = snapToEdge(corners[(mi + 1) % 4], edgeData, canvasEl.width, canvasEl.height);
+      corners[mi] = { x: clamp(s1.x, minSX, maxSX), y: clamp(s1.y, minSY, maxSY) };
+      corners[(mi + 1) % 4] = { x: clamp(s2.x, minSX, maxSX), y: clamp(s2.y, minSY, maxSY) };
     }
     renderCrop();
   }
@@ -2968,22 +2996,25 @@ function onTouchMove(e) {
     var touchClientY = e.touches[0].clientY;
     var activePos = pos;
 
+    var minTX = displayOffsetX, maxTX = displayOffsetX + displayW;
+    var minTY = displayOffsetY, maxTY = displayOffsetY + displayH;
+
     if (touchState.handleType === 'corner') {
       var idx = touchState.handleIdx;
       corners[idx] = {
-        x: clamp(touchState.startCorners[idx].x + dx, 0, w),
-        y: clamp(touchState.startCorners[idx].y + dy, 0, h)
+        x: clamp(touchState.startCorners[idx].x + dx, minTX, maxTX),
+        y: clamp(touchState.startCorners[idx].y + dy, minTY, maxTY)
       };
       activePos = corners[idx];
     } else if (touchState.handleType === 'mid') {
       var mi = touchState.handleIdx;
       corners[mi] = {
-        x: clamp(touchState.startCorners[mi].x + dx, 0, w),
-        y: clamp(touchState.startCorners[mi].y + dy, 0, h)
+        x: clamp(touchState.startCorners[mi].x + dx, minTX, maxTX),
+        y: clamp(touchState.startCorners[mi].y + dy, minTY, maxTY)
       };
       corners[(mi + 1) % 4] = {
-        x: clamp(touchState.startCorners[(mi + 1) % 4].x + dx, 0, w),
-        y: clamp(touchState.startCorners[(mi + 1) % 4].y + dy, 0, h)
+        x: clamp(touchState.startCorners[(mi + 1) % 4].x + dx, minTX, maxTX),
+        y: clamp(touchState.startCorners[(mi + 1) % 4].y + dy, minTY, maxTY)
       };
       activePos = { x: (corners[mi].x + corners[(mi + 1) % 4].x) / 2, y: (corners[mi].y + corners[(mi + 1) % 4].y) / 2 };
     }
@@ -2998,13 +3029,17 @@ function onTouchEnd(e) {
   hideLoupe();
   if (touchState.dragging && corners.length === 4) {
     var edgeData = getEdgeData(canvasEl);
+    var minTSX = displayOffsetX, maxTSX = displayOffsetX + displayW;
+    var minTSY = displayOffsetY, maxTSY = displayOffsetY + displayH;
     if (touchState.handleType === 'corner') {
       var snapped = snapToEdge(corners[touchState.handleIdx], edgeData, canvasEl.width, canvasEl.height);
-      corners[touchState.handleIdx] = snapped;
+      corners[touchState.handleIdx] = { x: clamp(snapped.x, minTSX, maxTSX), y: clamp(snapped.y, minTSY, maxTSY) };
     } else if (touchState.handleType === 'mid') {
       var mi = touchState.handleIdx;
-      corners[mi] = snapToEdge(corners[mi], edgeData, canvasEl.width, canvasEl.height);
-      corners[(mi + 1) % 4] = snapToEdge(corners[(mi + 1) % 4], edgeData, canvasEl.width, canvasEl.height);
+      var ts1 = snapToEdge(corners[mi], edgeData, canvasEl.width, canvasEl.height);
+      var ts2 = snapToEdge(corners[(mi + 1) % 4], edgeData, canvasEl.width, canvasEl.height);
+      corners[mi] = { x: clamp(ts1.x, minTSX, maxTSX), y: clamp(ts1.y, minTSY, maxTSY) };
+      corners[(mi + 1) % 4] = { x: clamp(ts2.x, minTSX, maxTSX), y: clamp(ts2.y, minTSY, maxTSY) };
     }
     renderCrop();
   }
@@ -3235,16 +3270,18 @@ return {
     if (!sourceImage) return;
     if (!isInitial) pushCornerHistory();
     setCropToolUI('auto');
+    var myToken = ++detectToken;
     var loadingEl = document.getElementById('ocvLoading');
     var loadingTxt = document.getElementById('ocvLoadingText');
     if (loadingEl) loadingEl.classList.add('detecting');
     if (loadingTxt) loadingTxt.textContent = 'Detecting...';
     detectCorners(function(detected) {
+      if (detected && detected.length === 4 && (isInitial || !initialDetectedCorners)) {
+        initialDetectedCorners = detected.map(function(c) { return { x: c.x, y: c.y }; });
+      }
+      if (myToken !== detectToken) return;
       if (detected && detected.length === 4) {
         corners = detected;
-        if (isInitial || !initialDetectedCorners) {
-          initialDetectedCorners = detected.map(function(c) { return { x: c.x, y: c.y }; });
-        }
         renderCrop();
       }
       if (loadingEl) loadingEl.classList.remove('detecting');
@@ -3254,8 +3291,13 @@ return {
 
   noCrop: function() {
     if (!canvasEl || !sourceImage) return;
+    detectToken++;
     pushCornerHistory();
     setCropToolUI('original');
+    var loadingEl = document.getElementById('ocvLoading');
+    var loadingTxt = document.getElementById('ocvLoadingText');
+    if (loadingEl) loadingEl.classList.remove('detecting');
+    if (loadingTxt) loadingTxt.textContent = 'Original Full';
     var iw = sourceImage.naturalWidth || sourceImage.width || 800;
     var ih = sourceImage.naturalHeight || sourceImage.height || 600;
     corners = [
@@ -3269,6 +3311,7 @@ return {
 
   undo: function() {
     if (cornerHistory.length === 0) return;
+    detectToken++;
     corners = cornerHistory.pop();
     updateUndoBtnUI();
     renderCrop();
@@ -3276,13 +3319,18 @@ return {
 
   resetCrop: function() {
     if (!canvasEl || !sourceImage) return;
+    detectToken++;
     pushCornerHistory();
     zoomLevel = 1;
     panX = 0;
     panY = 0;
+    var loadingEl = document.getElementById('ocvLoading');
+    var loadingTxt = document.getElementById('ocvLoadingText');
+    if (loadingEl) loadingEl.classList.remove('detecting');
     if (initialDetectedCorners && initialDetectedCorners.length === 4) {
       corners = initialDetectedCorners.map(function(c) { return { x: c.x, y: c.y }; });
       setCropToolUI('auto');
+      if (loadingTxt) loadingTxt.textContent = 'Auto Detected';
     } else {
       var iw = sourceImage.naturalWidth || sourceImage.width || 800;
       var ih = sourceImage.naturalHeight || sourceImage.height || 600;
@@ -3293,6 +3341,7 @@ return {
         imageToCanvas(0, ih)
       ];
       setCropToolUI('original');
+      if (loadingTxt) loadingTxt.textContent = 'Original Full';
     }
     renderCrop();
   },
@@ -3327,25 +3376,31 @@ return {
       filteredCanvas = null;
 
       var isMobileView = (window.innerWidth || 400) < 600;
+      var handlePad = 18;
       var cardWidth = isMobileView ? (window.innerWidth || 400) : Math.min(540, window.innerWidth * 0.94);
-      var availW = Math.max(240, cardWidth - (isMobileView ? 36 : 56));
+      var availW = Math.max(200, cardWidth - (isMobileView ? 36 : 56) - handlePad * 2);
       var uiChromeH = isMobileView ? 268 : 316;
-      var availH = Math.max(220, window.innerHeight - uiChromeH);
-      var maxW = Math.min(availW, 480);
-      var maxH = Math.min(availH, window.innerHeight * (isMobileView ? 0.68 : 0.62));
+      var availH = Math.max(180, window.innerHeight - uiChromeH - handlePad * 2);
+      var maxW = Math.min(availW, 460);
+      var maxH = Math.min(availH, window.innerHeight * (isMobileView ? 0.68 : 0.62) - handlePad * 2);
       var iw = sourceImage.width, ih = sourceImage.height;
       var dispW = iw, dispH = ih;
       if (dispW > maxW) { dispH = dispH * maxW / dispW; dispW = maxW; }
       if (dispH > maxH) { dispW = dispW * maxH / dispH; dispH = maxH; }
+      dispW = Math.max(160, Math.round(dispW));
+      dispH = Math.max(130, Math.round(dispH));
       var dpr = window.devicePixelRatio || 1;
-      canvasEl.width = Math.round(dispW * dpr);
-      canvasEl.height = Math.round(dispH * dpr);
-      canvasEl.style.width = Math.round(dispW) + 'px';
-      canvasEl.style.height = Math.round(dispH) + 'px';
+      var canvasCssW = dispW + handlePad * 2;
+      var canvasCssH = dispH + handlePad * 2;
+      canvasEl._handlePad = handlePad * dpr;
+      canvasEl.width = Math.round(canvasCssW * dpr);
+      canvasEl.height = Math.round(canvasCssH * dpr);
+      canvasEl.style.width = canvasCssW + 'px';
+      canvasEl.style.height = canvasCssH + 'px';
 
       if (containerEl) {
-        containerEl.style.width = Math.round(dispW) + 'px';
-        containerEl.style.height = Math.round(dispH) + 'px';
+        containerEl.style.width = canvasCssW + 'px';
+        containerEl.style.height = canvasCssH + 'px';
       }
 
       computeDisplayParams();
