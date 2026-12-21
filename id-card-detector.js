@@ -272,7 +272,7 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
   // Full Aadhaar sheets commonly contain multiple printed sections, repeated
   // Aadhaar numbers/issuer marks, and instruction text. Do NOT count single-card
   // back-side URLs (help@uidai.gov.in / www.uidai.gov.in) as multi-section!
-  const aadhaarNumberCount = (cleanText.match(/\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b/g) || []).length;
+  const aadhaarNumberCount = (cleanText.match(/\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\s?\d{4})\b/g) || []).length;
   const cleanedForUidaiCount = lower.replace(/help@uidai\.gov\.in|www\.uidai\.gov\.in|uidai\.gov\.in/g, '');
   const uidaiMentionCount = (cleanedForUidaiCount.match(/aadhaar|aadhar|uidai|unique identification authority/g) || []).length;
   const hasMultiSectionAadhaar = cardType === 'aadhaar' && (
@@ -405,7 +405,7 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
         for (const deg of [90, 270, 180]) {
           const rotPath = path.join(tmpDir, `${uid}_r${deg}.jpg`);
           rotTmps.push(rotPath);
-          await sharp(buffer).rotate().rotate(deg).resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 90 }).toFile(rotPath);
+          await sharp(buffer).rotate().rotate(deg).resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).normalize().jpeg({ quality: 90 }).toFile(rotPath);
           const rotTxt = await runOcrFile(rotPath, '6', 6500);
           if (rotTxt) {
             const rotCheck = classifyIdDocument({ text: rotTxt, fileName, isPdf: false });
