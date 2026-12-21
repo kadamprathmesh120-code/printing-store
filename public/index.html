@@ -1492,30 +1492,36 @@
       <div id="idcStepPreview" class="idc-wizard-step hidden" style="display:none;">
         <style>
           @media (max-width: 600px) {
-            #idcStepPreview .flow-card { padding: 14px 14px 16px !important; }
-            #idcStepPreview .screen-header-title { font-size: 1.15em !important; margin-bottom: 2px !important; }
-            #idcStepPreview .screen-header-sub { font-size: 0.78em !important; margin-bottom: 8px !important; }
-            #idcStepPreview #idcPreviewWrap { padding: 8px !important; border-radius: 12px !important; }
-            #idcStepPreview #idcA4 { max-width: 215px !important; }
-            #idcStepPreview .idc-filter-box { margin: 8px 0 0 !important; }
-            #idcStepPreview .idc-settings-box { padding: 10px 12px !important; margin: 10px 0 12px !important; gap: 8px !important; }
+            #idcStepPreview .flow-container { padding-top: 4px !important; padding-bottom: 10px !important; }
+            #idcStepPreview .flow-card { padding: 10px 12px 12px !important; }
+            #idcStepPreview .screen-header-title { font-size: 1.08em !important; margin-bottom: 1px !important; }
+            #idcStepPreview .screen-header-sub { font-size: 0.74em !important; margin-bottom: 6px !important; }
+            #idcStepPreview #idcPreviewWrap { padding: 6px !important; border-radius: 12px !important; }
+            #idcStepPreview #idcA4 { max-width: 162px !important; }
+            #idcStepPreview .idc-filter-box { margin: 6px 0 0 !important; }
+            #idcStepPreview .idc-filter-sub { display: none !important; }
+            #idcStepPreview .idc-settings-box { padding: 8px 10px !important; margin: 8px 0 10px !important; gap: 7px !important; }
+            #idcStepPreview .idc-opt-sub { display: none !important; }
+            #idcStepPreview .idc-color-btn { padding: 6px 9px !important; font-size: 0.76em !important; white-space: nowrap !important; }
+            #idcStepPreview .btn-action-green { padding: 11px 14px !important; font-size: 0.94em !important; }
+            #idcStepPreview .btn-sub-caption { display: none !important; }
           }
         </style>
         <div class="flow-container">
           <div class="flow-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
               <button type="button" class="back-btn" onclick="idcGoToStep(2)" style="margin-bottom:0;"><i data-lucide="arrow-left" style="width:16px;height:16px;"></i> <span>Back</span></button>
-              <span style="font-size:0.82em;font-weight:700;color:#64748b;">Step 3 of 4 • A4 Sheet Preview</span>
+              <span style="font-size:0.8em;font-weight:700;color:#64748b;">Step 3 of 4 • A4 Sheet Preview</span>
             </div>
             <h2 class="screen-header-title">👀 A4 Print Preview</h2>
-            <div class="screen-header-sub" style="margin-bottom:10px;">Your uploaded ID card printed at actual 110×69 mm size</div>
+            <div class="screen-header-sub" style="margin-bottom:8px;">Printed at actual 110×69 mm ID card size</div>
 
             <div id="idcPreviewWrap" style="overflow:hidden;background:#e2e8f0;border-radius:16px;padding:12px;display:flex;justify-content:center;align-items:center;touch-action:none;">
               <div id="idcA4" style="width:100%;max-width:320px;background:white;box-shadow:0 6px 24px rgba(0,0,0,0.15);position:relative;transform-origin:top center;transition:transform 0.15s;border:1px solid rgba(0,0,0,0.08);border-radius:3px;">
                 <div id="idcA4Aspect" style="width:100%;aspect-ratio:210/297;position:relative;">
                   <div id="idcA4Printable" style="position:absolute;inset:4%;border:1px dashed #cbd5e1;border-radius:2px;pointer-events:none;"></div>
                   <div id="idcA4Drop" style="position:absolute;inset:0;overflow:hidden;">
-                    <div id="idcA4Msg" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#94a3b8;font-size:0.9em;text-align:center;pointer-events:none;font-weight:600;">
+                    <div id="idcA4Msg" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#94a3b8;font-size:0.85em;text-align:center;pointer-events:none;font-weight:600;">
                       Upload front/back images<br>to see print preview
                     </div>
                   </div>
@@ -1525,15 +1531,15 @@
 
             <!-- Original vs Magic Color Enhancement Toggle directly below A4 Preview -->
             <div class="idc-filter-box" style="margin:10px 0 2px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;padding:0 2px;">
-                <span style="font-size:0.78em;font-weight:700;color:#475569;">✨ Photo Quality (Card Enhancement)</span>
-                <span style="font-size:0.7em;color:#64748b;font-weight:600;">Instant A4 preview</span>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;padding:0 2px;">
+                <span style="font-size:0.76em;font-weight:700;color:#475569;">✨ Photo Quality</span>
+                <span class="idc-filter-sub" style="font-size:0.7em;color:#64748b;font-weight:600;">Instant A4 preview</span>
               </div>
               <div class="edit-filter-tabs" style="margin:0;">
-                <button type="button" id="idcFilterOriginal" class="edit-filter-tab" onclick="idcSelectFilter('original')" style="padding:8px;font-size:0.84rem;">
+                <button type="button" id="idcFilterOriginal" class="edit-filter-tab" onclick="idcSelectFilter('original')" style="padding:7px;font-size:0.82rem;">
                   <span>📷 Original</span>
                 </button>
-                <button type="button" id="idcFilterMagic" class="edit-filter-tab active" onclick="idcSelectFilter('magic')" style="padding:8px;font-size:0.84rem;">
+                <button type="button" id="idcFilterMagic" class="edit-filter-tab active" onclick="idcSelectFilter('magic')" style="padding:7px;font-size:0.82rem;">
                   <span>✨ Magic Color</span>
                 </button>
               </div>
@@ -1542,14 +1548,14 @@
             <!-- Print Color & Copies Settings Card -->
             <div class="idc-settings-box" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;margin:14px 0 16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
               <!-- Color Mode Selector -->
-              <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div>
-                  <div style="font-weight:700;font-size:0.9em;color:#0f172a;">Print Color Mode</div>
-                  <div style="font-size:0.72em;color:#64748b;">Black &amp; White or Full Color</div>
+                  <div style="font-weight:700;font-size:0.88em;color:#0f172a;white-space:nowrap;">Print Color</div>
+                  <div class="idc-opt-sub" style="font-size:0.72em;color:#64748b;">Black &amp; White or Full Color</div>
                 </div>
                 <div style="display:flex;gap:6px;">
-                  <button type="button" id="idcColorBwBtn" class="edit-filter-tab active" onclick="idcSetPrintColor('bw')" style="padding:6px 12px;font-size:0.8em;">⚫ B&amp;W (₹5)</button>
-                  <button type="button" id="idcColorColorBtn" class="edit-filter-tab" onclick="idcSetPrintColor('color')" style="padding:6px 12px;font-size:0.8em;">🌈 Color (₹10)</button>
+                  <button type="button" id="idcColorBwBtn" class="edit-filter-tab active idc-color-btn" onclick="idcSetPrintColor('bw')" style="padding:6px 12px;font-size:0.8em;white-space:nowrap;">⚫ B&amp;W (₹5)</button>
+                  <button type="button" id="idcColorColorBtn" class="edit-filter-tab idc-color-btn" onclick="idcSetPrintColor('color')" style="padding:6px 12px;font-size:0.8em;white-space:nowrap;">🌈 Color (₹10)</button>
                 </div>
               </div>
 
@@ -1558,13 +1564,13 @@
               <!-- Copies Counter -->
               <div style="display:flex;align-items:center;justify-content:space-between;">
                 <div>
-                  <div style="font-weight:700;font-size:0.9em;color:#0f172a;">Number of Copies</div>
-                  <div style="font-size:0.72em;color:#64748b;">Total printed A4 sheets</div>
+                  <div style="font-weight:700;font-size:0.88em;color:#0f172a;">Copies</div>
+                  <div class="idc-opt-sub" style="font-size:0.72em;color:#64748b;">Total printed A4 sheets</div>
                 </div>
-                <div style="display:flex;align-items:center;gap:10px;background:#fff;padding:4px 8px;border-radius:12px;border:1.5px solid #cbd5e1;">
-                  <button type="button" onclick="idcChangeCopies(-1)" style="width:34px;height:34px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:800;font-size:1.2em;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#334155;">−</button>
-                  <span id="idcCopiesCount" style="font-weight:800;font-size:1.15em;min-width:28px;text-align:center;color:#0f172a;">1</span>
-                  <button type="button" onclick="idcChangeCopies(1)" style="width:34px;height:34px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-weight:800;font-size:1.2em;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(37,99,235,0.3);">+</button>
+                <div style="display:flex;align-items:center;gap:10px;background:#fff;padding:3px 7px;border-radius:12px;border:1.5px solid #cbd5e1;">
+                  <button type="button" onclick="idcChangeCopies(-1)" style="width:32px;height:32px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:800;font-size:1.15em;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#334155;">−</button>
+                  <span id="idcCopiesCount" style="font-weight:800;font-size:1.1em;min-width:24px;text-align:center;color:#0f172a;">1</span>
+                  <button type="button" onclick="idcChangeCopies(1)" style="width:32px;height:32px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-weight:800;font-size:1.15em;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(37,99,235,0.3);">+</button>
                 </div>
               </div>
             </div>
