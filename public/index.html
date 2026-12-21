@@ -3172,23 +3172,47 @@
       var isHomogeneousSmall = (imageFiles.length >= 1 && pdfFiles.length === 0) || (pdfFiles.length === 1 && imageFiles.length === 0);
       var shouldCheckId = (!append && window.currentFlowStep === 1 && fileArr.length >= 1 && fileArr.length <= 2 && isHomogeneousSmall);
       var idDetectPromise = null;
+      var idDetectGeometry = null;
       var pdfDetectMeta = { canRender: false };
 
       if (shouldCheckId && imageFiles.length >= 1) {
-        idDetectPromise = createDetectImageBlob(imageFiles[0]).then(function (imgInfo) {
-          if (!imgInfo || !imgInfo.blob) {
-            return callDetectIdCardApi({ fileName: imageFiles[0].name, isPdf: false });
+        idDetectPromise = (async function () {
+          try {
+            var imgInfo = await createDetectImageBlob(imageFiles[0]);
+            if (imgInfo) idDetectGeometry = { width: imgInfo.width || 0, height: imgInfo.height || 0 };
+            var firstRes = (!imgInfo || !imgInfo.blob)
+              ? await callDetectIdCardApi({ fileName: imageFiles[0].name, isPdf: false })
+              : await callDetectIdCardApi({
+                  fileBlob: imgInfo.blob,
+                  fileName: imageFiles[0].name,
+                  mimetype: 'image/jpeg',
+                  width: imgInfo.width,
+                  height: imgInfo.height,
+                  pageCount: 1,
+                  isPdf: false
+                });
+            if (firstRes && firstRes.detected) return firstRes;
+            if (imageFiles.length === 2) {
+              var imgInfo2 = await createDetectImageBlob(imageFiles[1]);
+              if (!idDetectGeometry && imgInfo2) idDetectGeometry = { width: imgInfo2.width || 0, height: imgInfo2.height || 0 };
+              var secondRes = (!imgInfo2 || !imgInfo2.blob)
+                ? await callDetectIdCardApi({ fileName: imageFiles[1].name, isPdf: false })
+                : await callDetectIdCardApi({
+                    fileBlob: imgInfo2.blob,
+                    fileName: imageFiles[1].name,
+                    mimetype: 'image/jpeg',
+                    width: imgInfo2.width,
+                    height: imgInfo2.height,
+                    pageCount: 1,
+                    isPdf: false
+                  });
+              if (secondRes && secondRes.detected) return secondRes;
+            }
+            return firstRes || { detected: false };
+          } catch (e) {
+            return { detected: false };
           }
-          return callDetectIdCardApi({
-            fileBlob: imgInfo.blob,
-            fileName: imageFiles[0].name,
-            mimetype: 'image/jpeg',
-            width: imgInfo.width,
-            height: imgInfo.height,
-            pageCount: 1,
-            isPdf: false
-          });
-        }).catch(function () { return { detected: false }; });
+        })();
       }
 
       var totalItems = imageFiles.length + pdfFiles.length;
@@ -3215,13 +3239,21 @@
             if (shouldCheckId && idDetectPromise) {
               idDetectPromise.then(function (res) {
                 if (detectSessionId !== window._idDetectSessionId) return;
-                var cropEl = document.getElementById('cropModal');
+                var cropEl = document.getElementById('ocvCropModal') || document.getElementById('cropModal');
                 var payEl = document.getElementById('paymentSelectionModal');
                 var cropOpen = !!(cropEl && cropEl.style.display !== 'none' && !cropEl.classList.contains('hidden'));
                 var payOpen = !!(payEl && payEl.style.display !== 'none' && !payEl.classList.contains('hidden'));
                 console.log('[ID-DETECT-UI] res:', res && res.detected, res && res.cardType, res && res.layoutType, 'step=' + window.currentFlowStep, 'cropOpen=' + cropOpen, 'payOpen=' + payOpen, 'idcMode=' + idcMode);
-                if (res && res.detected && res.layoutType !== 'full_page' && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
-                  showAutoIdDetectModal(res, imageFiles, pdfFiles, pdfDetectMeta.canRender);
+                var safeCardFallback = false;
+                if ((!res || !res.detected) && imageFiles.length >= 1 && imageFiles.length <= 2 && idDetectGeometry && idDetectGeometry.width > 0 && idDetectGeometry.height > 0) {
+                  var imageRatio = idDetectGeometry.width / idDetectGeometry.height;
+                  // Offer the ID Card switch for landscape card photos (1-2 images) when OCR misses,
+                  // while keeping portrait full-page Aadhaar sheets in normal flow regardless of filename.
+                  safeCardFallback = (imageRatio >= 1.15 && imageRatio <= 2.2);
+                }
+                if ((res && res.detected && res.layoutType !== 'full_page' || safeCardFallback) && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
+                  var modalResult = (res && res.detected) ? res : { detected: true, cardType: 'id_card', cardLabel: 'ID Card', layoutType: 'card', confidence: 'low', fallback: true };
+                  showAutoIdDetectModal(modalResult, imageFiles, pdfFiles, pdfDetectMeta.canRender);
                 }
               }).catch(function () {});
             }

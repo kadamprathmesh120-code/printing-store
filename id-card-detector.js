@@ -260,6 +260,14 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
     (lower.includes('dob') || lower.includes('male') || lower.includes('female')) &&
     (lower.includes('address') || lower.includes('1947') || lower.includes('help@uidai'))
   );
+  // Full Aadhaar sheets commonly contain multiple printed sections, repeated
+  // Aadhaar numbers/issuer marks, and instruction text. Count repeated identity
+  // anchors instead of treating a portrait phone photo as a card by default.
+  const aadhaarNumberCount = (cleanText.match(/\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b/g) || []).length;
+  const uidaiMentionCount = (lower.match(/aadhaar|aadhar|uidai|unique identification authority/g) || []).length;
+  const hasMultiSectionAadhaar = cardType === 'aadhaar' && (
+    aadhaarNumberCount >= 2 || (uidaiMentionCount >= 3 && alphaWordsCount >= 20)
+  );
 
   if (isPdf) {
     // Official e-Aadhaar / e-PAN PDFs are full A4 pages unless tiny single cut card
@@ -267,12 +275,14 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
       layoutType = 'full_page';
     }
   } else {
-    // Image: vertical phone photos of a card on a counter/desk are STILL 'card'!
-    // Only treat an image as 'full_page' when unmistakable A4 letter markers appear.
+    // Image: vertical phone photos of a single cut card on a counter/desk are 'card',
+    // while portrait full-page e-Aadhaar sheets (letter + front/back cutout) stay 'full_page' in normal mode.
     if (
+      hasMultiSectionAadhaar ||
       strongLetterCount >= 2 ||
-      (strongLetterCount >= 1 && (hasBothFrontAndBack || (isPortrait && alphaWordsCount >= 35))) ||
-      (isPortrait && hasBothFrontAndBack && alphaWordsCount >= 45 && softLetterCount >= 1)
+      (isPortrait && cardType === 'aadhaar' && (strongLetterCount >= 1 || (hasBothFrontAndBack && alphaWordsCount >= 22))) ||
+      (strongLetterCount >= 1 && (hasBothFrontAndBack || (isPortrait && alphaWordsCount >= 30))) ||
+      (isPortrait && hasBothFrontAndBack && alphaWordsCount >= 40 && softLetterCount >= 1)
     ) {
       layoutType = 'full_page';
     }
