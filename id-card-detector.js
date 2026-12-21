@@ -4,6 +4,8 @@ const os = require('os');
 const zlib = require('zlib');
 const { execFile } = require('child_process');
 const pdfParse = require('pdf-parse');
+let sharp = null;
+try { sharp = require('sharp'); } catch (e) {}
 
 function fallbackExtractTextFromPdfStreams(buffer) {
   const raw = buffer.toString('latin1');
@@ -177,6 +179,8 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
   // Strong official card / letter markers (requires genuine issuer or card traits, not bare word mention)
   const hasUidaiStrong = (
     lower.includes('unique identification authority') ||
+    lower.includes('identification authority of india') ||
+    lower.includes('uidai.gov.in') ||
     lower.includes('uidai') ||
     lower.includes('help@uidai') ||
     lower.includes('myaadhaar') ||
@@ -195,10 +199,15 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
     lower.includes('elector photo identity') ||
     (lower.includes('identity card') && lower.includes('elector'))
   );
+  const hasDlNum = /\b[A-Z]{2}\s?\d{2}\s?(?:19|20)\d{2}\d{6,7}\b/.test(cleanText.toUpperCase());
+  const hasDlClasses = /\b(mcwg|lmv|hmv|trans|mcwog)\b/i.test(cleanText);
   const hasDlStrong = (
     lower.includes('driving licence') ||
     lower.includes('driving license') ||
-    lower.includes('indian union driving')
+    lower.includes('indian union driving') ||
+    lower.includes('form 7 rule 16') ||
+    (hasDlNum && (hasDlClasses || lower.includes('issuing authority') || lower.includes('badge no'))) ||
+    (hasDlClasses && lower.includes('issuing authority'))
   );
 
   let cardType = null;
@@ -261,12 +270,13 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
     (lower.includes('address') || lower.includes('1947') || lower.includes('help@uidai'))
   );
   // Full Aadhaar sheets commonly contain multiple printed sections, repeated
-  // Aadhaar numbers/issuer marks, and instruction text. Count repeated identity
-  // anchors instead of treating a portrait phone photo as a card by default.
+  // Aadhaar numbers/issuer marks, and instruction text. Do NOT count single-card
+  // back-side URLs (help@uidai.gov.in / www.uidai.gov.in) as multi-section!
   const aadhaarNumberCount = (cleanText.match(/\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b/g) || []).length;
-  const uidaiMentionCount = (lower.match(/aadhaar|aadhar|uidai|unique identification authority/g) || []).length;
+  const cleanedForUidaiCount = lower.replace(/help@uidai\.gov\.in|www\.uidai\.gov\.in|uidai\.gov\.in/g, '');
+  const uidaiMentionCount = (cleanedForUidaiCount.match(/aadhaar|aadhar|uidai|unique identification authority/g) || []).length;
   const hasMultiSectionAadhaar = cardType === 'aadhaar' && (
-    aadhaarNumberCount >= 2 || (uidaiMentionCount >= 3 && alphaWordsCount >= 20)
+    aadhaarNumberCount >= 2 || (uidaiMentionCount >= 5 && alphaWordsCount >= 40)
   );
 
   if (isPdf) {
@@ -280,9 +290,9 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
     if (
       hasMultiSectionAadhaar ||
       strongLetterCount >= 2 ||
-      (isPortrait && cardType === 'aadhaar' && (strongLetterCount >= 1 || (hasBothFrontAndBack && alphaWordsCount >= 22))) ||
+      (isPortrait && cardType === 'aadhaar' && (strongLetterCount >= 1 || (hasBothFrontAndBack && alphaWordsCount >= 45))) ||
       (strongLetterCount >= 1 && (hasBothFrontAndBack || (isPortrait && alphaWordsCount >= 30))) ||
-      (isPortrait && hasBothFrontAndBack && alphaWordsCount >= 40 && softLetterCount >= 1)
+      (isPortrait && hasBothFrontAndBack && alphaWordsCount >= 45 && softLetterCount >= 1)
     ) {
       layoutType = 'full_page';
     }
@@ -379,28 +389,46 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
     const uid = 'idimg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
     const imgExt = ['.png', '.jpg', '.jpeg', '.webp', '.bmp'].includes(ext) ? ext : '.jpg';
     const imgTmp = path.join(tmpDir, uid + imgExt);
+    const rotTmps = [];
+    const runOcrFile = async (fp, psm = '6', timeout = 7500) => {
+      if (process.platform === 'win32') return await runWindowsOcr(fp);
+      const res = await execFileAsync('tesseract', [fp, 'stdout', '--psm', psm], timeout);
+      return (res && res.stdout) ? res.stdout.trim() : '';
+    };
     try {
       fs.writeFileSync(imgTmp, buffer);
-      if (process.platform === 'win32') {
-        const winTxt = await runWindowsOcr(imgTmp);
-        if (winTxt) extractedText = winTxt;
-      } else {
-        const res6 = await execFileAsync('tesseract', [imgTmp, 'stdout', '--psm', '6'], 8500);
-        if (res6.stdout && res6.stdout.trim().length > 0) {
-          extractedText = res6.stdout.trim();
-        }
-        // Fallback sparse-text pass if primary pass missed ID markers (very fast under OMP_THREAD_LIMIT=1)
-        const quickCheck = classifyIdDocument({ text: extractedText, fileName, isPdf: false });
-        if (!quickCheck.detected) {
-          const res11 = await execFileAsync('tesseract', [imgTmp, 'stdout', '--psm', '11'], 5000);
-          if (res11.stdout && res11.stdout.trim().length > 0) {
-            extractedText = (extractedText ? extractedText + '\n' : '') + res11.stdout.trim();
+      extractedText = await runOcrFile(imgTmp, '6', 8500);
+      let quickCheck = classifyIdDocument({ text: extractedText, fileName, isPdf: false });
+
+      // Many phone photos of ID cards are rotated 90°/270°/180°. Try rotated OCR passes if 0° missed.
+      if (!quickCheck.detected && sharp) {
+        for (const deg of [90, 270, 180]) {
+          const rotPath = path.join(tmpDir, `${uid}_r${deg}.jpg`);
+          rotTmps.push(rotPath);
+          await sharp(buffer).rotate().rotate(deg).resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 90 }).toFile(rotPath);
+          const rotTxt = await runOcrFile(rotPath, '6', 6500);
+          if (rotTxt) {
+            const rotCheck = classifyIdDocument({ text: rotTxt, fileName, isPdf: false });
+            if (rotCheck.detected) {
+              extractedText = rotTxt;
+              quickCheck = rotCheck;
+              break;
+            }
+            extractedText = (extractedText ? extractedText + '\n' : '') + rotTxt;
           }
         }
+      }
+
+      if (!quickCheck.detected && process.platform !== 'win32') {
+        const res11 = await runOcrFile(imgTmp, '11', 5000);
+        if (res11) extractedText = (extractedText ? extractedText + '\n' : '') + res11;
       }
     } catch (e) {
     } finally {
       try { if (fs.existsSync(imgTmp)) fs.unlinkSync(imgTmp); } catch (err) { }
+      for (const rf of rotTmps) {
+        try { if (fs.existsSync(rf)) fs.unlinkSync(rf); } catch (err) { }
+      }
     }
   }
 
