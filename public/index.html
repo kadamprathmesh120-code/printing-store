@@ -758,6 +758,10 @@
     <div id="stepEdit" class="step hidden">
       <div class="flow-container">
         <div class="flow-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <button type="button" class="back-btn" onclick="goToStep(1)" style="margin-bottom:0;"><i data-lucide="arrow-left" style="width:16px;height:16px;"></i> <span>Back</span></button>
+            <span style="font-size:0.8em;font-weight:700;color:#64748b;">Step 2 of 4 • File Check</span>
+          </div>
           <h2 class="screen-header-title">👀 File Received</h2>
           <div class="screen-header-sub" id="editPageSub">1 page — ek nazar dekh lo</div>
 
@@ -825,6 +829,10 @@
     <div id="stepPreview" class="step hidden">
       <div class="flow-container">
         <div class="flow-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <button type="button" class="back-btn" onclick="goToStep(2)" style="margin-bottom:0;"><i data-lucide="arrow-left" style="width:16px;height:16px;"></i> <span>Back</span></button>
+            <span style="font-size:0.8em;font-weight:700;color:#64748b;">Step 3 of 4 • Print Settings</span>
+          </div>
 
           <!-- Top Split Row: Page Range (left) + Copy Quantity (right) -->
           <div class="step3-topbar-card">
@@ -983,6 +991,10 @@
     <div id="stepPay" class="step hidden">
       <div class="flow-container">
         <div class="flow-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <button type="button" class="back-btn" onclick="goToStep(3)" style="margin-bottom:0;"><i data-lucide="arrow-left" style="width:16px;height:16px;"></i> <span>Back</span></button>
+            <span style="font-size:0.8em;font-weight:700;color:#64748b;">Step 4 of 4 • Payment</span>
+          </div>
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
             <h2 class="screen-header-title" style="margin:0;">💳 Order Summary &amp; Pay</h2>
             <button type="button" onclick="goToStep(3)"
