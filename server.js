@@ -928,6 +928,53 @@ app.get('/admin-dashboard', (req, res) => {
   res.sendFile(path.join(publicDir, 'admin.html'));
 });
 
+// Phase 5 AI Crop staging static handler: serves /ai-crop/* (.onnx, .wasm, .mjs, .js, .txt)
+// with immutable cache headers and streaming gzip compression (cuts 15.5 MB bundle -> 7.08 MB).
+const AI_CROP_MIME = {
+  '.onnx': 'application/octet-stream',
+  '.wasm': 'application/wasm',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8'
+};
+app.use('/ai-crop', (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const rel = decodeURIComponent((req.path || '/')).replace(/^\/+/, '');
+  const aiRoot = path.join(publicDir, 'ai-crop');
+  const filePath = path.resolve(aiRoot, rel);
+  if (!filePath.startsWith(aiRoot + path.sep) && filePath !== aiRoot) {
+    return res.status(403).end('Forbidden');
+  }
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    return res.status(404).end('Not Found');
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  res.setHeader('Content-Type', AI_CROP_MIME[ext] || 'application/octet-stream');
+  res.setHeader('Cache-Control', ext === '.js' ? 'public, max-age=3600' : 'public, max-age=31536000, immutable');
+  res.setHeader('Vary', 'Accept-Encoding');
+
+  if (req.method === 'HEAD') return res.status(200).end();
+  const ae = req.headers['accept-encoding'] || '';
+  if (ae.includes('gzip') && AI_CROP_MIME[ext]) {
+    res.setHeader('Content-Encoding', 'gzip');
+    const rs = fs.createReadStream(filePath);
+    const gz = zlib.createGzip({ level: 6 });
+    rs.on('error', () => res.destroy());
+    gz.on('error', () => res.destroy());
+    return rs.pipe(gz).pipe(res);
+  }
+  return res.sendFile(filePath);
+});
+
+// Feature flag status for Hybrid Auto Crop (ON by default; set HYBRID_CROP_ENABLED=0 to instant-rollback to Phase 3 CV)
+app.get('/api/crop-config', (req, res) => {
+  res.json({
+    hybridEnabled: process.env.HYBRID_CROP_ENABLED !== '0',
+    timeoutMs: 8000,
+    modelUrl: '/ai-crop/lcnet100.onnx'
+  });
+});
+
 app.use(express.static(publicDir));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 

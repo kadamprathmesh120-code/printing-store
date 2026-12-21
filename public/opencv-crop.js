@@ -1737,6 +1737,139 @@ function findDocumentQuadFast(srcCanvas) {
   return res ? res.corners : null;
 }
 
+// ---------- Hybrid Auto Crop Production Flag (ON by default; multiple instant kill-switches) ----------
+var _hybridScriptPromise = null;
+var HYBRID_SCRIPT_URL = '/ai-crop/ai-crop-hybrid.js?v=2_phase7_prod';
+
+function isHybridEnabled() {
+  try {
+    // Immediate global kill-switches (highest priority)
+    if (window.KADAM_AI_CROP_ENABLED === false) return false;
+    if (window.location && window.location.search && /[?&]ai_crop=0(?:&|$)/.test(window.location.search)) return false;
+    var ls = window.localStorage ? window.localStorage.getItem('kadam_ai_crop_enabled') : null;
+    if (ls === '0' || ls === 'false') return false;
+    if (window.__KADAM_SERVER_HYBRID_CROP === false) return false;
+
+    // Explicit opt-in overrides
+    if (window.KADAM_AI_CROP_ENABLED === true) return true;
+    if (ls === '1' || ls === 'true') return true;
+    if (window.location && window.location.search && /[?&]ai_crop=1(?:&|$)/.test(window.location.search)) return true;
+  } catch (e) {}
+  return true;
+}
+
+// Non-blocking server kill-switch sync (/api/crop-config)
+(function syncServerCropConfig() {
+  try {
+    if (typeof fetch === 'function') {
+      fetch('/api/crop-config', { cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(cfg) {
+          if (cfg && cfg.hybridEnabled === false) {
+            window.__KADAM_SERVER_HYBRID_CROP = false;
+          }
+        })
+        .catch(function() {});
+    }
+  } catch (e) {}
+})();
+
+function setHybridEnabled(enabled) {
+  window.KADAM_AI_CROP_ENABLED = Boolean(enabled);
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem('kadam_ai_crop_enabled', enabled ? '1' : '0');
+    }
+  } catch (e) {}
+  return isHybridEnabled();
+}
+
+function loadHybridModuleLazy(timeoutMs) {
+  if (window.KADAM_AI_CROP && window.KADAM_AI_CROP.detectWithHybrid) {
+    return Promise.resolve(window.KADAM_AI_CROP);
+  }
+  if (_hybridScriptPromise) return _hybridScriptPromise;
+  var tMs = timeoutMs || 8000;
+  _hybridScriptPromise = new Promise(function(resolve, reject) {
+    var settled = false;
+    var sc = document.createElement('script');
+    sc.src = HYBRID_SCRIPT_URL;
+    sc.async = true;
+    var timer = setTimeout(function() {
+      if (settled) return;
+      settled = true;
+      _hybridScriptPromise = null;
+      reject(new Error('HYBRID_MODULE_TIMEOUT_' + tMs + 'MS'));
+    }, tMs);
+    sc.onload = function() {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (window.KADAM_AI_CROP && window.KADAM_AI_CROP.detectWithHybrid) {
+        resolve(window.KADAM_AI_CROP);
+      } else {
+        _hybridScriptPromise = null;
+        reject(new Error('HYBRID_MODULE_INVALID'));
+      }
+    };
+    sc.onerror = function() {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      _hybridScriptPromise = null;
+      reject(new Error('HYBRID_MODULE_LOAD_FAILED'));
+    };
+    (document.head || document.documentElement).appendChild(sc);
+  });
+  return _hybridScriptPromise;
+}
+
+function detectDocumentQuadAsync(srcCanvas, opts) {
+  opts = opts || {};
+  var cvRes = opts.precomputedCv || null;
+  if (!cvRes) {
+    try {
+      cvRes = detectDocumentQuadIntelligent(srcCanvas);
+    } catch (e) {
+      console.warn('[OCV] Intelligent detection error:', e);
+      cvRes = { corners: null, confidence: 0, status: 'low_confidence', partial: false, strategy: 'cv_error', timeMs: 0 };
+    }
+  }
+  if (opts.forceDisableHybrid || !isHybridEnabled()) {
+    return Promise.resolve(cvRes);
+  }
+  var tBudgetMs = opts.timeoutMs || 8000;
+  var deadlineTs = opts.deadline || (Date.now() + tBudgetMs);
+  var callOpts = Object.assign({}, opts, { timeoutMs: tBudgetMs, deadline: deadlineTs });
+  return loadHybridModuleLazy(Math.max(100, deadlineTs - Date.now()))
+    .then(function(mod) {
+      return mod.detectWithHybrid(srcCanvas, cvRes, callOpts);
+    })
+    .then(function(hybRes) {
+      if (hybRes) {
+        lastDetectMeta = {
+          confidence: hybRes.confidence,
+          status: hybRes.status,
+          partial: Boolean(hybRes.partial),
+          strategy: hybRes.strategy,
+          confTier: hybRes.confTier,
+          aiRan: Boolean(hybRes.aiRan),
+          aiFailed: Boolean(hybRes.aiFailed),
+          timeMs: hybRes.totalMs
+        };
+      }
+      return hybRes || cvRes;
+    })
+    .catch(function(err) {
+      console.warn('[OCV] Hybrid unavailable, using Phase 3 CV fallback:', err && (err.message || err));
+      var fallback = Object.assign({}, cvRes || { corners: null, confidence: 0, status: 'low_confidence', partial: false });
+      fallback.strategy = 'cv_fallback';
+      fallback.aiFailed = true;
+      lastDetectMeta = fallback;
+      return fallback;
+    });
+}
+
 // ---------- Main detection entry point ----------
 function detectCorners(callback) {
   if (!sourceImage) { callback(null, { status: 'low_confidence', confidence: 0 }); return; }
@@ -1763,13 +1896,24 @@ function detectCorners(callback) {
       loadOpenCV(function() {});
     }
 
-    var outCorners = (res && res.corners && res.corners.length === 4) ? res.corners : [
-      { x: 0, y: 0 }, { x: iw, y: 0 }, { x: iw, y: ih }, { x: 0, y: ih }
-    ];
-    callback(
-      outCorners.map(function(c) { return imageToCanvas(c.x, c.y); }),
-      res || lastDetectMeta
-    );
+    function finish(finalRes) {
+      var outCorners = (finalRes && finalRes.corners && finalRes.corners.length === 4) ? finalRes.corners : [
+        { x: 0, y: 0 }, { x: iw, y: 0 }, { x: iw, y: ih }, { x: 0, y: ih }
+      ];
+      callback(
+        outCorners.map(function(c) { return imageToCanvas(c.x, c.y); }),
+        finalRes || lastDetectMeta
+      );
+    }
+
+    if (!isHybridEnabled()) {
+      finish(res);
+      return;
+    }
+
+    detectDocumentQuadAsync(tempCanvas, { precomputedCv: res })
+      .then(finish)
+      .catch(function() { finish(res); });
   }, 16);
 }
 
@@ -4142,6 +4286,18 @@ return {
 
   detectDocumentQuad: function(canvas) {
     return detectDocumentQuadIntelligent(canvas);
+  },
+
+  detectDocumentQuadAsync: function(canvas, opts) {
+    return detectDocumentQuadAsync(canvas, opts);
+  },
+
+  isHybridEnabled: function() {
+    return isHybridEnabled();
+  },
+
+  setHybridEnabled: function(enabled) {
+    return setHybridEnabled(enabled);
   },
 
   // For integration with existing code
