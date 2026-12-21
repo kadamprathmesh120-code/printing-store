@@ -272,7 +272,8 @@ function classifyIdDocument({ text = '', fileName = '', width = 0, height = 0, p
   // Full Aadhaar sheets commonly contain multiple printed sections, repeated
   // Aadhaar numbers/issuer marks, and instruction text. Do NOT count single-card
   // back-side URLs (help@uidai.gov.in / www.uidai.gov.in) as multi-section!
-  const aadhaarNumberCount = (cleanText.match(/\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\s?\d{4})\b/g) || []).length;
+  const textWithoutVid = cleanText.replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, ' ');
+  const aadhaarNumberCount = (textWithoutVid.match(/\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b/g) || []).length;
   const cleanedForUidaiCount = lower.replace(/help@uidai\.gov\.in|www\.uidai\.gov\.in|uidai\.gov\.in/g, '');
   const uidaiMentionCount = (cleanedForUidaiCount.match(/aadhaar|aadhar|uidai|unique identification authority/g) || []).length;
   const hasMultiSectionAadhaar = cardType === 'aadhaar' && (
