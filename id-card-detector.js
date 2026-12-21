@@ -391,38 +391,49 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
     const imgExt = ['.png', '.jpg', '.jpeg', '.webp', '.bmp'].includes(ext) ? ext : '.jpg';
     const imgTmp = path.join(tmpDir, uid + imgExt);
     const rotTmps = [];
-    const runOcrFile = async (fp, psm = '6', timeout = 7500) => {
+    const runOcrFile = async (fp, psm = '6', timeout = 4500) => {
       if (process.platform === 'win32') return await runWindowsOcr(fp);
       const res = await execFileAsync('tesseract', [fp, 'stdout', '--psm', psm], timeout);
       return (res && res.stdout) ? res.stdout.trim() : '';
     };
     try {
-      fs.writeFileSync(imgTmp, buffer);
-      extractedText = await runOcrFile(imgTmp, '6', 8500);
+      // Resize + grayscale + normalize once for fast, high-contrast OCR (2-3x faster than full RGB)
+      if (sharp) {
+        await sharp(buffer).rotate().resize({ width: 920, height: 920, fit: 'inside', withoutEnlargement: true }).grayscale().normalize().jpeg({ quality: 88 }).toFile(imgTmp);
+      } else {
+        fs.writeFileSync(imgTmp, buffer);
+      }
+      extractedText = await runOcrFile(imgTmp, '6', 4500);
       let quickCheck = classifyIdDocument({ text: extractedText, fileName, isPdf: false });
 
-      // Many phone photos of ID cards are rotated 90°/270°/180°. Try rotated OCR passes if 0° missed.
+      // If 0° missed, run 90° and 270° in parallel on 2 vCPUs (~2x faster than sequential)
       if (!quickCheck.detected && sharp) {
-        for (const deg of [90, 270, 180]) {
-          const rotPath = path.join(tmpDir, `${uid}_r${deg}.jpg`);
-          rotTmps.push(rotPath);
-          await sharp(buffer).rotate().rotate(deg).resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).normalize().jpeg({ quality: 90 }).toFile(rotPath);
-          const rotTxt = await runOcrFile(rotPath, '6', 6500);
-          if (rotTxt) {
-            const rotCheck = classifyIdDocument({ text: rotTxt, fileName, isPdf: false });
-            if (rotCheck.detected) {
-              extractedText = rotTxt;
-              quickCheck = rotCheck;
-              break;
-            }
-            extractedText = (extractedText ? extractedText + '\n' : '') + rotTxt;
-          }
+        const p90 = path.join(tmpDir, `${uid}_r90.jpg`);
+        const p270 = path.join(tmpDir, `${uid}_r270.jpg`);
+        rotTmps.push(p90, p270);
+        await Promise.all([
+          sharp(imgTmp).rotate(90).jpeg({ quality: 88 }).toFile(p90),
+          sharp(imgTmp).rotate(270).jpeg({ quality: 88 }).toFile(p270)
+        ]);
+        const [t90, t270] = await Promise.all([runOcrFile(p90, '6', 4500), runOcrFile(p270, '6', 4500)]);
+        for (const rt of [t90, t270]) {
+          if (!rt) continue;
+          const rc = classifyIdDocument({ text: rt, fileName, isPdf: false });
+          if (rc.detected) { extractedText = rt; quickCheck = rc; break; }
+          extractedText = (extractedText ? extractedText + '\n' : '') + rt;
         }
       }
 
-      if (!quickCheck.detected && process.platform !== 'win32') {
-        const res11 = await runOcrFile(imgTmp, '11', 5000);
-        if (res11) extractedText = (extractedText ? extractedText + '\n' : '') + res11;
+      if (!quickCheck.detected && sharp) {
+        const p180 = path.join(tmpDir, `${uid}_r180.jpg`);
+        rotTmps.push(p180);
+        await sharp(imgTmp).rotate(180).jpeg({ quality: 88 }).toFile(p180);
+        const t180 = await runOcrFile(p180, '6', 4000);
+        if (t180) {
+          const rc180 = classifyIdDocument({ text: t180, fileName, isPdf: false });
+          if (rc180.detected) { extractedText = t180; quickCheck = rc180; }
+          else extractedText = (extractedText ? extractedText + '\n' : '') + t180;
+        }
       }
     } catch (e) {
     } finally {

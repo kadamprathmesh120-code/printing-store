@@ -2720,11 +2720,11 @@
               var mimeLower = (file.type || '').toLowerCase();
               var nameLower = (file.name || '').toLowerCase();
               var isNativeOcrFmt = (mimeLower === 'image/jpeg' || mimeLower === 'image/png' || /\.(jpe?g|png)$/.test(nameLower));
-              if (isNativeOcrFmt && w > 0 && h > 0 && w <= 1200 && h <= 1200 && file.size && file.size <= 1200 * 1024 && file instanceof Blob) {
+              if (isNativeOcrFmt && w > 0 && h > 0 && w <= 960 && h <= 960 && file.size && file.size <= 600 * 1024 && file instanceof Blob) {
                 resolve({ blob: file, width: w, height: h });
                 return;
               }
-              var maxDim = 1200;
+              var maxDim = 920;
               var dw = w, dh = h;
               if (dw > maxDim || dh > maxDim) {
                 if (dw >= dh) { dh = Math.max(10, Math.round(dh * maxDim / dw)); dw = maxDim; }
