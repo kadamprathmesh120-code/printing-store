@@ -2886,6 +2886,36 @@
       }
     }
 
+    async function autoRotateFileClockwise(file, deg) {
+      if (!file || !deg || (deg % 360) === 0) return file;
+      try {
+        var u = URL.createObjectURL(file);
+        var img = await new Promise(function (resolve, reject) {
+          var im = new Image();
+          im.onload = function () { resolve(im); };
+          im.onerror = reject;
+          im.src = u;
+        });
+        URL.revokeObjectURL(u);
+        var w = img.naturalWidth || img.width, h = img.height || img.naturalHeight;
+        if (!w || !h) return file;
+        var c = document.createElement('canvas');
+        if (Math.abs(deg) % 180 !== 0) { c.width = h; c.height = w; } else { c.width = w; c.height = h; }
+        var ctx = c.getContext('2d');
+        ctx.translate(c.width / 2, c.height / 2);
+        ctx.rotate((deg * Math.PI) / 180);
+        ctx.drawImage(img, -w / 2, -h / 2);
+        return await new Promise(function (resolve) {
+          c.toBlob(function (blob) {
+            if (!blob) return resolve(file);
+            resolve(new File([blob], file.name || 'rotated.jpg', { type: 'image/jpeg' }));
+          }, 'image/jpeg', 0.95);
+        });
+      } catch (e) {
+        return file;
+      }
+    }
+
     async function confirmAutoSwitchToIdMode() {
       var payload = window._pendingIdDetectPayload;
       dismissAutoIdDetectModal();
@@ -2903,6 +2933,11 @@
 
       if (imgList.length >= 1) {
         frontFile = imgList[0];
+        if (detectResult.detectedRotation && !isFullPage) {
+          showProgress('Auto-rotating ID Card...', 50);
+          frontFile = await autoRotateFileClockwise(frontFile, detectResult.detectedRotation);
+          hideProgress();
+        }
         if (imgList.length === 2) {
           autoBackFile = imgList[1];
         } else if (isFullPage) {
@@ -2934,8 +2969,8 @@
       window._pendingAutoIdBackFile = autoBackFile || null;
       window._pendingSamePageBackSource = (!autoBackFile && samePageBackSource) ? samePageBackSource : null;
 
-      // Load Front File immediately into ID Card Slot & open Cropper
-      idcLoadFileDirect(frontFile, 'front');
+      // Load Front File immediately into ID Card Slot & open Cropper (already auto-rotated!)
+      idcLoadFileDirect(frontFile, 'front', true);
     }
 
     function bufferHasPdfSignatureTokens(arrBuf) {
@@ -5428,12 +5463,26 @@
       idcUpdatePreview();
     }
 
-    async function idcLoadFileDirect(f, side) {
+    async function idcLoadFileDirect(f, side, skipAutoRotate) {
       if (!f) return;
       if (typeof isHeicClientFile === 'function' && isHeicClientFile(f)) {
         var cap0 = document.getElementById('idcStep1Caption');
         if (cap0) cap0.textContent = 'Converting iPhone/HEIC photo...';
         f = await convertHeicClientFile(f);
+      }
+      // AI Auto-Rotate sideways ID card uploads upright before opening cropper
+      if (!skipAutoRotate && typeof createDetectImageBlob === 'function' && typeof callDetectIdCardApi === 'function') {
+        try {
+          var capRot = document.getElementById('idcStep1Caption');
+          if (capRot) capRot.textContent = 'Checking orientation...';
+          var dInfo = await createDetectImageBlob(f);
+          if (dInfo && dInfo.blob) {
+            var dRes = await callDetectIdCardApi({ fileBlob: dInfo.blob, fileName: f.name, mimetype: 'image/jpeg', width: dInfo.width, height: dInfo.height, pageCount: 1, isPdf: false });
+            if (dRes && dRes.detectedRotation && dRes.layoutType !== 'full_page') {
+              f = await autoRotateFileClockwise(f, dRes.detectedRotation);
+            }
+          }
+        } catch (e) {}
       }
       if (side === 'front') {
         idcFrontFile = f;

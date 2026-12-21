@@ -317,6 +317,7 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
   const isPdf = ext === '.pdf' || mimetype === 'application/pdf';
   let extractedText = '';
   let pageCount = 1;
+  let detectedRotation = 0;
 
   // On Linux/VPS, prefer native poppler pdfinfo + pdftotext (fast, handles modern PDF 1.5/1.7 & UIDAI e-Aadhaar)
   if (isPdf && buffer && buffer.length > 0 && process.platform !== 'win32') {
@@ -416,11 +417,12 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
           sharp(imgTmp).rotate(270).jpeg({ quality: 88 }).toFile(p270)
         ]);
         const [t90, t270] = await Promise.all([runOcrFile(p90, '6', 4500), runOcrFile(p270, '6', 4500)]);
-        for (const rt of [t90, t270]) {
-          if (!rt) continue;
-          const rc = classifyIdDocument({ text: rt, fileName, isPdf: false });
-          if (rc.detected) { extractedText = rt; quickCheck = rc; break; }
-          extractedText = (extractedText ? extractedText + '\n' : '') + rt;
+        const rotPairs = [{ deg: 90, txt: t90 }, { deg: 270, txt: t270 }];
+        for (const rp of rotPairs) {
+          if (!rp.txt) continue;
+          const rc = classifyIdDocument({ text: rp.txt, fileName, isPdf: false });
+          if (rc.detected) { extractedText = rp.txt; quickCheck = rc; detectedRotation = rp.deg; break; }
+          extractedText = (extractedText ? extractedText + '\n' : '') + rp.txt;
         }
       }
 
@@ -431,7 +433,7 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
         const t180 = await runOcrFile(p180, '6', 4000);
         if (t180) {
           const rc180 = classifyIdDocument({ text: t180, fileName, isPdf: false });
-          if (rc180.detected) { extractedText = t180; quickCheck = rc180; }
+          if (rc180.detected) { extractedText = t180; quickCheck = rc180; detectedRotation = 180; }
           else extractedText = (extractedText ? extractedText + '\n' : '') + t180;
         }
       }
@@ -444,13 +446,14 @@ async function extractTextFromBuffer(buffer, fileName, mimetype) {
     }
   }
 
-  return { text: extractedText, pageCount, isPdf };
+  return { text: extractedText, pageCount, isPdf, detectedRotation };
 }
 
 async function detectIdCard({ buffer = null, fileName = '', mimetype = '', clientText = '', width = 0, height = 0, pageCount = 1, isPdf = false }) {
   let text = clientText || '';
   let resolvedPages = parseInt(pageCount, 10) || 1;
   let resolvedIsPdf = !!isPdf || path.extname(fileName || '').toLowerCase() === '.pdf' || mimetype === 'application/pdf';
+  let detectedRotation = 0;
 
   if (!text || text.trim().length < 20) {
     if (buffer && buffer.length > 0) {
@@ -458,10 +461,11 @@ async function detectIdCard({ buffer = null, fileName = '', mimetype = '', clien
       if (extRes.text) text = (text ? text + ' ' : '') + extRes.text;
       if (extRes.pageCount) resolvedPages = extRes.pageCount;
       resolvedIsPdf = extRes.isPdf;
+      detectedRotation = extRes.detectedRotation || 0;
     }
   }
 
-  return classifyIdDocument({
+  const out = classifyIdDocument({
     text,
     fileName,
     width: parseInt(width, 10) || 0,
@@ -469,6 +473,10 @@ async function detectIdCard({ buffer = null, fileName = '', mimetype = '', clien
     pageCount: resolvedPages,
     isPdf: resolvedIsPdf
   });
+  if (out && out.detected) {
+    out.detectedRotation = detectedRotation;
+  }
+  return out;
 }
 
 module.exports = {
