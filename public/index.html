@@ -3167,10 +3167,10 @@
 
       showProgress('Loading documents...', 30);
 
-      // Kick off lightweight parallel ID Card Auto-Detection ONLY on fresh Step 1 upload of 1-2 files (same type)
+      // Kick off lightweight parallel ID Card Auto-Detection on Step 1 upload or Step 2/3 "Add File" of 1-2 files (same type)
       var detectSessionId = ++window._idDetectSessionId;
       var isHomogeneousSmall = (imageFiles.length >= 1 && pdfFiles.length === 0) || (pdfFiles.length === 1 && imageFiles.length === 0);
-      var shouldCheckId = (!append && window.currentFlowStep === 1 && fileArr.length >= 1 && fileArr.length <= 2 && isHomogeneousSmall);
+      var shouldCheckId = (idcMode !== 'idcopy' && fileArr.length >= 1 && fileArr.length <= 2 && isHomogeneousSmall && (window.currentFlowStep === 1 || (append && (window.currentFlowStep === 2 || window.currentFlowStep === 3))));
       var idDetectPromise = null;
       var idDetectGeometry = null;
       var pdfDetectMeta = { canRender: false };
@@ -3236,28 +3236,29 @@
             }
           } else {
             goToStep(2);
-            if (shouldCheckId && idDetectPromise) {
-              idDetectPromise.then(function (res) {
-                if (detectSessionId !== window._idDetectSessionId) return;
-                var cropEl = document.getElementById('ocvCropModal') || document.getElementById('cropModal');
-                var payEl = document.getElementById('paymentSelectionModal');
-                var cropOpen = !!(cropEl && cropEl.style.display !== 'none' && !cropEl.classList.contains('hidden'));
-                var payOpen = !!(payEl && payEl.style.display !== 'none' && !payEl.classList.contains('hidden'));
-                console.log('[ID-DETECT-UI] res:', res && res.detected, res && res.cardType, res && res.layoutType, 'step=' + window.currentFlowStep, 'cropOpen=' + cropOpen, 'payOpen=' + payOpen, 'idcMode=' + idcMode);
-                var safeCardFallback = false;
-                if ((!res || !res.detected) && imageFiles.length >= 1 && imageFiles.length <= 2 && idDetectGeometry && idDetectGeometry.width > 0 && idDetectGeometry.height > 0) {
-                  var imageRatio = idDetectGeometry.width / idDetectGeometry.height;
-                  // Offer the ID Card switch for landscape card photos (1-2 images) when OCR misses,
-                  // while keeping portrait full-page Aadhaar sheets in normal flow regardless of filename.
-                  safeCardFallback = (imageRatio >= 1.15 && imageRatio <= 2.2);
-                }
-                var isConfirmedIdCard = Boolean(res && res.detected && res.layoutType !== 'full_page');
-                if ((isConfirmedIdCard || safeCardFallback) && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
-                  var modalResult = isConfirmedIdCard ? res : { detected: true, cardType: 'id_card', cardLabel: 'ID Card', layoutType: 'card', confidence: 'low', fallback: true };
-                  showAutoIdDetectModal(modalResult, imageFiles, pdfFiles, pdfDetectMeta.canRender);
-                }
-              }).catch(function () {});
-            }
+          }
+
+          if (shouldCheckId && idDetectPromise) {
+            idDetectPromise.then(function (res) {
+              if (detectSessionId !== window._idDetectSessionId) return;
+              var cropEl = document.getElementById('ocvCropModal') || document.getElementById('cropModal');
+              var payEl = document.getElementById('paymentSelectionModal');
+              var cropOpen = !!(cropEl && cropEl.style.display !== 'none' && !cropEl.classList.contains('hidden'));
+              var payOpen = !!(payEl && payEl.style.display !== 'none' && !payEl.classList.contains('hidden'));
+              console.log('[ID-DETECT-UI] res:', res && res.detected, res && res.cardType, res && res.layoutType, 'step=' + window.currentFlowStep, 'cropOpen=' + cropOpen, 'payOpen=' + payOpen, 'idcMode=' + idcMode);
+              var safeCardFallback = false;
+              if ((!res || !res.detected) && imageFiles.length >= 1 && imageFiles.length <= 2 && idDetectGeometry && idDetectGeometry.width > 0 && idDetectGeometry.height > 0) {
+                var imageRatio = idDetectGeometry.width / idDetectGeometry.height;
+                // Offer the ID Card switch for landscape card photos (1-2 images) when OCR misses,
+                // while keeping portrait full-page Aadhaar sheets in normal flow regardless of filename.
+                safeCardFallback = (imageRatio >= 1.15 && imageRatio <= 2.2);
+              }
+              var isConfirmedIdCard = Boolean(res && res.detected && res.layoutType !== 'full_page');
+              if ((isConfirmedIdCard || safeCardFallback) && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
+                var modalResult = isConfirmedIdCard ? res : { detected: true, cardType: 'id_card', cardLabel: 'ID Card', layoutType: 'card', confidence: 'low', fallback: true };
+                showAutoIdDetectModal(modalResult, imageFiles, pdfFiles, pdfDetectMeta.canRender);
+              }
+            }).catch(function () {});
           }
         }
       }
