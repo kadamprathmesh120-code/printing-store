@@ -1490,17 +1490,28 @@
 
       <!-- STEP 3: A4 SHEET PREVIEW & SETTINGS -->
       <div id="idcStepPreview" class="idc-wizard-step hidden" style="display:none;">
+        <style>
+          @media (max-width: 600px) {
+            #idcStepPreview .flow-card { padding: 14px 14px 16px !important; }
+            #idcStepPreview .screen-header-title { font-size: 1.15em !important; margin-bottom: 2px !important; }
+            #idcStepPreview .screen-header-sub { font-size: 0.78em !important; margin-bottom: 8px !important; }
+            #idcStepPreview #idcPreviewWrap { padding: 8px !important; border-radius: 12px !important; }
+            #idcStepPreview #idcA4 { max-width: 215px !important; }
+            #idcStepPreview .idc-filter-box { margin: 8px 0 0 !important; }
+            #idcStepPreview .idc-settings-box { padding: 10px 12px !important; margin: 10px 0 12px !important; gap: 8px !important; }
+          }
+        </style>
         <div class="flow-container">
           <div class="flow-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
               <button type="button" class="back-btn" onclick="idcGoToStep(2)" style="margin-bottom:0;"><i data-lucide="arrow-left" style="width:16px;height:16px;"></i> <span>Back</span></button>
               <span style="font-size:0.82em;font-weight:700;color:#64748b;">Step 3 of 4 • A4 Sheet Preview</span>
             </div>
             <h2 class="screen-header-title">👀 A4 Print Preview</h2>
-            <div class="screen-header-sub" style="margin-bottom:14px;">Your uploaded ID card printed at actual 110×69 mm size</div>
+            <div class="screen-header-sub" style="margin-bottom:10px;">Your uploaded ID card printed at actual 110×69 mm size</div>
 
             <div id="idcPreviewWrap" style="overflow:hidden;background:#e2e8f0;border-radius:16px;padding:12px;display:flex;justify-content:center;align-items:center;touch-action:none;">
-              <div id="idcA4" style="width:100%;max-width:360px;background:white;box-shadow:0 6px 24px rgba(0,0,0,0.15);position:relative;transform-origin:top center;transition:transform 0.15s;border:1px solid rgba(0,0,0,0.08);border-radius:3px;">
+              <div id="idcA4" style="width:100%;max-width:320px;background:white;box-shadow:0 6px 24px rgba(0,0,0,0.15);position:relative;transform-origin:top center;transition:transform 0.15s;border:1px solid rgba(0,0,0,0.08);border-radius:3px;">
                 <div id="idcA4Aspect" style="width:100%;aspect-ratio:210/297;position:relative;">
                   <div id="idcA4Printable" style="position:absolute;inset:4%;border:1px dashed #cbd5e1;border-radius:2px;pointer-events:none;"></div>
                   <div id="idcA4Drop" style="position:absolute;inset:0;overflow:hidden;">
@@ -1513,23 +1524,23 @@
             </div>
 
             <!-- Original vs Magic Color Enhancement Toggle directly below A4 Preview -->
-            <div style="margin:12px 0 2px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:0 2px;">
+            <div class="idc-filter-box" style="margin:10px 0 2px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;padding:0 2px;">
                 <span style="font-size:0.78em;font-weight:700;color:#475569;">✨ Photo Quality (Card Enhancement)</span>
                 <span style="font-size:0.7em;color:#64748b;font-weight:600;">Instant A4 preview</span>
               </div>
               <div class="edit-filter-tabs" style="margin:0;">
-                <button type="button" id="idcFilterOriginal" class="edit-filter-tab" onclick="idcSelectFilter('original')" style="padding:10px 8px;font-size:0.86rem;">
+                <button type="button" id="idcFilterOriginal" class="edit-filter-tab" onclick="idcSelectFilter('original')" style="padding:8px;font-size:0.84rem;">
                   <span>📷 Original</span>
                 </button>
-                <button type="button" id="idcFilterMagic" class="edit-filter-tab active" onclick="idcSelectFilter('magic')" style="padding:10px 8px;font-size:0.86rem;">
+                <button type="button" id="idcFilterMagic" class="edit-filter-tab active" onclick="idcSelectFilter('magic')" style="padding:8px;font-size:0.84rem;">
                   <span>✨ Magic Color</span>
                 </button>
               </div>
             </div>
 
             <!-- Print Color & Copies Settings Card -->
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;margin:16px 0 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+            <div class="idc-settings-box" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;margin:14px 0 16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
               <!-- Color Mode Selector -->
               <div style="display:flex;align-items:center;justify-content:space-between;">
                 <div>
