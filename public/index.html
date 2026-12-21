@@ -1622,45 +1622,25 @@
               </div>
             </div>
 
-            <!-- Customer Name Form -->
-            <div class="contact-form" style="margin-top:14px;">
-              <label style="font-size:0.82em;font-weight:700;color:#374151;display:block;margin-bottom:6px;">Your Name (for Print Token)</label>
-              <input type="text" id="idcPayName" placeholder="Enter customer name" required style="width:100%;padding:12px 14px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:0.95em;box-sizing:border-box;">
+            <!-- Customer Name Form (same clean layout as Normal Step 4) -->
+            <div class="customer-name-field" style="margin-top:14px;">
+              <input type="text" id="idcPayName" placeholder="Your Name (Required)" required>
             </div>
 
-            <!-- Payment Action Cards -->
-            <div class="razorpay-payment-card kiosk-payment-card" style="margin-top:16px;">
-              <div class="kiosk-amount-card">
-                <div class="kiosk-amount-subtitle">Instant Printing on Payment</div>
-                <div class="kiosk-amount-hero">
-                  PAY <span class="kiosk-currency">₹</span><span id="idcPayBtnAmountDisplay">5</span>
-                </div>
-                <div class="price-badge kiosk-price-badge">
-                  <span class="badge-standard">🛡️ High Speed Print</span>
-                </div>
+            <!-- Payment Action Stack (identical to Normal Step 4) -->
+            <div class="pay-actions-stack">
+              <button type="button" class="btn-pay-online-hero" id="btnIdcOnline" onclick="idcPayOnline()">
+                <span>🔒</span><span>Pay ₹<span id="idcPayBtnAmount2">5</span> Online</span>
+              </button>
+              <div class="pay-upi-note">
+                UPI (GPay, PhonePe, Paytm, BHIM) • Instant Print
               </div>
-
-              <div class="rpc-body kiosk-body">
-                <div class="kiosk-chips-label">Supported Payment Methods</div>
-                <div class="kiosk-chips-grid">
-                  <div class="kiosk-chip"><span class="chip-dot gpay"></span> Google Pay</div>
-                  <div class="kiosk-chip"><span class="chip-dot phonepe"></span> PhonePe</div>
-                  <div class="kiosk-chip"><span class="chip-dot paytm"></span> Paytm</div>
-                  <div class="kiosk-chip"><span class="chip-dot card"></span> Cards</div>
-                  <div class="kiosk-chip"><span class="chip-dot net"></span> Net Banking</div>
-                </div>
-
-                <div class="rpc-btn-wrapper kiosk-btn-wrapper">
-                  <button class="btn-pay-online-hero" id="btnIdcOnline" onclick="idcPayOnline()">
-                    <span>🔒</span><span>Pay ₹<span id="idcPayBtnAmount2">5</span> Online</span>
-                  </button>
-                  <div class="kiosk-cta-subtext">Instant Auto-Print via UPI / Cards</div>
-                  <button type="button" class="rpc-cash-btn btn-pay-cash-clean" id="btnIdcCash" onclick="idcPayCash()" style="margin-top:10px;">
-                    💵 Cash
-                  </button>
-                </div>
+              <div class="pay-secondary-row">
+                <button type="button" class="btn-pay-back-pill" onclick="idcGoToStep(3)">← Back</button>
+                <button type="button" class="btn-pay-cash-clean" id="btnIdcCash" onclick="idcPayCash()">💵 Cash</button>
               </div>
             </div>
+            <span id="idcPayBtnAmountDisplay" style="display:none;">5</span>
 
           </div>
         </div>
