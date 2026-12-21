@@ -2953,6 +2953,21 @@
 
       if (!frontFile) return;
 
+      // Preserve any previously uploaded normal PDF/images (e.g. 5-page PDF before Add File -> Aadhaar)
+      var newlyAddedFiles = new Set(imgList.concat(pdfList));
+      var prevFiles = (selectedFiles || []).filter(function (sf) { return sf && !newlyAddedFiles.has(sf.file); });
+      var prevPages = (window.allPreviewPages || []).filter(function (pg) { return pg && !newlyAddedFiles.has(pg.file); });
+      // Re-index fileIdx cleanly for preserved pages
+      prevPages.forEach(function (pg) {
+        var idx = prevFiles.findIndex(function (sf) { return sf.file === pg.file; });
+        if (idx !== -1) pg.fileIdx = idx;
+      });
+      if (prevFiles.length > 0 && prevPages.length > 0) {
+        window._savedNormalOrderBeforeIdMode = { selectedFiles: prevFiles, allPreviewPages: prevPages };
+      } else {
+        window._savedNormalOrderBeforeIdMode = null;
+      }
+
       // Clear normal upload queue and reset flow step cleanly before entering ID Copy Wizard
       selectedFiles = [];
       window.allPreviewPages = [];
@@ -5179,6 +5194,16 @@
         idc.classList.add('hidden');
         idc.style.display = 'none';
       }
+      if (window._savedNormalOrderBeforeIdMode) {
+        selectedFiles = window._savedNormalOrderBeforeIdMode.selectedFiles || [];
+        window.allPreviewPages = window._savedNormalOrderBeforeIdMode.allPreviewPages || [];
+        window._savedNormalOrderBeforeIdMode = null;
+        goToStep(2);
+        if (typeof renderStepPreviewPage === 'function') renderStepPreviewPage();
+        if (typeof syncWhichPagesCount === 'function') syncWhichPagesCount();
+        if (typeof updatePrice === 'function') updatePrice();
+        return;
+      }
       goToStep(1);
     }
 
@@ -5228,8 +5253,20 @@
       } else if (step === 3 && s3) {
         s3.classList.remove('hidden');
         s3.style.display = 'block';
+        var nextBtnSpan = s3.querySelector('.btn-action-green span');
+        if (nextBtnSpan) {
+          if (window._savedNormalOrderBeforeIdMode && window._savedNormalOrderBeforeIdMode.allPreviewPages) {
+            nextBtnSpan.textContent = '✅ Add ID Sheet to Order (Page ' + (window._savedNormalOrderBeforeIdMode.allPreviewPages.length + 1) + ') ➔';
+          } else {
+            nextBtnSpan.textContent = 'Next: Payment (Step 4) ➔';
+          }
+        }
         idcUpdatePreview();
       } else if (step === 4 && s4) {
+        if (window._savedNormalOrderBeforeIdMode) {
+          idcMergeIntoSavedNormalOrder();
+          return;
+        }
         s4.classList.remove('hidden');
         s4.style.display = 'block';
         idcUpdatePaySummary();
@@ -5985,6 +6022,72 @@
           }
         } catch (e) { }
       }, 100);
+    }
+
+    async function idcMergeIntoSavedNormalOrder() {
+      var saved = window._savedNormalOrderBeforeIdMode;
+      if (!saved) return;
+      try {
+        showProgress('Adding ID Card sheet to your order...', 50);
+        var drop = document.getElementById('idcA4Drop');
+        var imgs = drop ? drop.querySelectorAll('.idc-preview-img') : [];
+        var w = 1240, h = 1754; // Crisp 150 DPI A4 sheet
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        imgs.forEach(function (img) {
+          var iw = (parseFloat(img.style.width) || 52.38) / 100 * w;
+          var ih = (parseFloat(img.style.height) || 23.23) / 100 * h;
+          var leftPx = (parseFloat(img.style.left) || 23.81) / 100 * w;
+          var topPx = (parseFloat(img.style.top) || 6.73) / 100 * h;
+          var rot = idcPreviewRotation || 0;
+          if (rot !== 0) {
+            ctx.save();
+            ctx.translate(leftPx + iw / 2, topPx + ih / 2);
+            ctx.rotate(rot * Math.PI / 180);
+            ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+            ctx.restore();
+          } else {
+            ctx.drawImage(img, leftPx, topPx, iw, ih);
+          }
+        });
+        var blob = await new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.94); });
+        if (!blob) throw new Error('Could not render A4 ID sheet');
+        var idFile = new File([blob], 'id_card_a4_sheet_' + Date.now() + '.jpg', { type: 'image/jpeg' });
+        var idUrl = URL.createObjectURL(idFile);
+
+        selectedFiles = saved.selectedFiles || [];
+        window.allPreviewPages = saved.allPreviewPages || [];
+        var newIdx = selectedFiles.length;
+        selectedFiles.push({ file: idFile, pages: 1, url: idUrl });
+        window.allPreviewPages.push({
+          type: 'image',
+          url: idUrl,
+          originalUrl: idUrl,
+          magicUrl: idUrl,
+          magicFile: idFile,
+          file: idFile,
+          fileIdx: newIdx,
+          pageNum: 1,
+          name: 'ID Card (110×69 mm)'
+        });
+        window._savedNormalOrderBeforeIdMode = null;
+
+        idcMode = 'normal';
+        var idc = document.getElementById('idCopySection');
+        if (idc) { idc.classList.add('hidden'); idc.style.display = 'none'; }
+        window.currentPreviewPageIndex = window.allPreviewPages.length - 1;
+        hideProgress();
+        goToStep(3);
+        if (typeof renderStepPreviewPage === 'function') renderStepPreviewPage();
+        if (typeof syncWhichPagesCount === 'function') syncWhichPagesCount();
+        if (typeof updatePrice === 'function') updatePrice();
+      } catch (e) {
+        hideProgress();
+        alert('Could not combine ID sheet: ' + (e.message || e));
+      }
     }
 
     function idcRenderA4ToImage() {
