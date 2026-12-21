@@ -3254,17 +3254,7 @@
                 var isConfirmedIdCard = Boolean(res && res.detected && res.layoutType !== 'full_page');
                 if ((isConfirmedIdCard || safeCardFallback) && (window.currentFlowStep === 2 || window.currentFlowStep === 3) && !cropOpen && !payOpen && idcMode !== 'idcopy') {
                   var modalResult = isConfirmedIdCard ? res : { detected: true, cardType: 'id_card', cardLabel: 'ID Card', layoutType: 'card', confidence: 'low', fallback: true };
-                  if (isConfirmedIdCard) {
-                    // Single Front (or Front+Back) confirmed ID card -> switch directly to ID Card Mode
-                    window._pendingIdDetectPayload = {
-                      detectResult: modalResult,
-                      imageFiles: imageFiles.slice(),
-                      pdfFiles: pdfFiles.slice()
-                    };
-                    confirmAutoSwitchToIdMode();
-                  } else {
-                    showAutoIdDetectModal(modalResult, imageFiles, pdfFiles, pdfDetectMeta.canRender);
-                  }
+                  showAutoIdDetectModal(modalResult, imageFiles, pdfFiles, pdfDetectMeta.canRender);
                 }
               }).catch(function () {});
             }
