@@ -2449,6 +2449,7 @@
 
       const active = data.activeJob || null;
       const queue = Array.isArray(data.queue) ? data.queue : [];
+      const pending = Array.isArray(data.pendingPayment) ? data.pendingPayment : [];
 
       // Trigger pickup chime when an active batch finishes
       if (lastActiveBatchId && (!active || active.batchId !== lastActiveBatchId)) {
@@ -2463,8 +2464,20 @@
       // Choose State
       if (!active) {
         switchMode('idle');
-        document.getElementById('idleQueueLabel').textContent = 'Queue: 0 Orders';
-        document.getElementById('idlePrinterReadyLabel').textContent = data.shopClosed ? 'Temporarily Paused' : 'Ready for Your Documents';
+        const qLabel = document.getElementById('idleQueueLabel');
+        const rLabel = document.getElementById('idlePrinterReadyLabel');
+        if (pending.length > 0) {
+          const names = pending.slice(0, 3).map(p => {
+            const pName = (p.customerName || 'Customer').trim();
+            const pPages = Math.max(1, Number(p.pages) || 1);
+            return `${pName} (${pPages}p)`;
+          }).join(', ');
+          qLabel.textContent = `Awaiting Payment: ${names}${pending.length > 3 ? ` +${pending.length - 3}` : ''}`;
+          rLabel.textContent = 'Complete payment on your phone';
+        } else {
+          qLabel.textContent = 'Queue: 0 Orders';
+          rLabel.textContent = data.shopClosed ? 'Temporarily Paused' : 'Ready for Your Documents';
+        }
         return;
       }
 
@@ -2586,6 +2599,11 @@
 
       if (queue.length > maxWaiting) {
         rows.push(`<div class="queue-more-badge">+${queue.length - maxWaiting} more waiting in queue</div>`);
+      }
+
+      if (pending.length > 0) {
+        const pNames = pending.slice(0, 3).map(p => escapeHtml((p.customerName || 'Customer').trim())).join(', ');
+        rows.push(`<div class="queue-more-badge">Awaiting Payment: ${pNames}${pending.length > 3 ? ` +${pending.length - 3}` : ''}</div>`);
       }
 
       listEl.innerHTML = rows.join('');
