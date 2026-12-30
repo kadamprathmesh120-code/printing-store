@@ -2482,19 +2482,160 @@
       } catch (e) { }
     }
 
-    // ---------- Completion Detection ----------
+    // ---------- Proven Kiosk Timing & 15s Pickup Delay Engine (ported from 134e01d) ----------
+    let latestCachedData = null;
     let lastActiveBatchId = null;
     let lastActiveName = '';
-    let toastTimer = null;
+    let isStartupRunning = false;
+    let startupCountdown = 0;
+    let startupInterval = null;
+    let countdownTimer = null;
+    let localSeconds = 0;
+    let isHoldingCompletion = false;
+    let completionCountdown = 0;
+    let completionInterval = null;
+    let completionSyncExtensions = 0;
+    const announcedBatchIds = new Set();
 
-    function showCompletionToast(name) {
+    function getTimingBadgeText(job) {
+      if (isStartupRunning && startupCountdown > 0) return `${startupCountdown.toFixed(1)}s`;
+      if (localSeconds > 0) return `${localSeconds}s`;
+      if (job && job.printingStarted) return 'Finishing';
+      return 'Starting';
+    }
+
+    function getTimingSubtitleText(job, isDone) {
+      if (isDone) return 'Please take your prints from the bottom tray';
+      if (isStartupRunning && startupCountdown > 0) return `Preparing printer… ${startupCountdown.toFixed(1)}s startup`;
+      if (localSeconds > 0) return `${localSeconds}s left • Collect from output tray shortly`;
+      return 'Finishing… Collect from the bottom tray shortly';
+    }
+
+    function triggerStartup(printDurationSec, printerName, customWarmup) {
+      isStartupRunning = true;
+      const targetSec = customWarmup ? parseFloat(customWarmup) : 10.0;
+      startupCountdown = targetSec;
+      clearInterval(startupInterval);
+      clearInterval(countdownTimer);
+
+      startupInterval = setInterval(() => {
+        startupCountdown = Math.max(0, Math.round((startupCountdown - 0.5) * 10) / 10);
+        if (startupCountdown > 0) {
+          refreshLiveTimerLabels();
+        } else {
+          clearInterval(startupInterval);
+          isStartupRunning = false;
+          const rawSec = parseInt(printDurationSec, 10) || 12;
+          localSeconds = Math.max(2, Math.round(rawSec > targetSec ? (rawSec - targetSec) : rawSec));
+          startCountdown();
+        }
+      }, 500);
+    }
+
+    function startCountdown() {
+      clearInterval(countdownTimer);
+      refreshLiveTimerLabels();
+      countdownTimer = setInterval(() => {
+        if (localSeconds > 0) {
+          localSeconds--;
+          refreshLiveTimerLabels();
+          if (localSeconds <= 0) {
+            clearInterval(countdownTimer);
+            // Keep showing "Finishing…" until backend /mark-printed clears the job
+            refreshLiveTimerLabels();
+          }
+        }
+      }, 1000);
+    }
+
+    function refreshLiveTimerLabels() {
+      if (isHoldingCompletion || !latestCachedData || !latestCachedData.activeJob) return;
+      const job = latestCachedData.activeJob;
+      const realPct = getRealProgress(job);
+      const isDone = realPct !== null && realPct >= 100;
+      const subEl = document.getElementById('singleStageSub');
+      if (subEl && !isDone) {
+        subEl.textContent = getTimingSubtitleText(job, false);
+      }
+      const pctLabel = document.getElementById('singlePctText');
+      if (pctLabel && realPct === null) {
+        pctLabel.textContent = getTimingBadgeText(job);
+      }
+      const qSub = document.getElementById('queueActiveTimerText');
+      if (qSub && realPct === null) {
+        qSub.textContent = (isStartupRunning && startupCountdown > 0)
+          ? `${startupCountdown.toFixed(1)}s`
+          : (localSeconds > 0 ? `${localSeconds}s` : 'Finishing');
+      }
+    }
+
+    function triggerCompletion(completedName, nextCustomerName, pendingState) {
+      let hasNextOrder = Boolean(nextCustomerName);
+      const initialServerHold = (pendingState && typeof pendingState.interCustomerHoldSec === 'number')
+        ? pendingState.interCustomerHoldSec
+        : ((latestCachedData && typeof latestCachedData.interCustomerHoldSec === 'number') ? latestCachedData.interCustomerHoldSec : 0);
+
+      isHoldingCompletion = true;
+      completionCountdown = hasNextOrder ? Math.max(3, Math.min(15, initialServerHold || 15)) : 10;
+      completionSyncExtensions = 0;
+      clearInterval(completionInterval);
+      clearInterval(countdownTimer);
+      clearInterval(startupInterval);
+      isStartupRunning = false;
+      localSeconds = 0;
+      lastActiveBatchId = null;
+      lastActiveName = '';
+
+      playPickupAudio();
+
       const toast = document.getElementById('completeToast');
       const txt = document.getElementById('completeToastText');
-      txt.textContent = `${name || 'Your'} prints are ready! Collect from the tray.`;
+      const updateToastText = (nextName) => {
+        if (hasNextOrder && nextName) {
+          txt.textContent = `${completedName || 'Customer'} Ready! Collect now • Up Next: ${nextName} (${completionCountdown}s)`;
+        } else {
+          txt.textContent = `${completedName || 'Your'} prints are ready! Please collect from the tray.`;
+        }
+      };
+      updateToastText(nextCustomerName);
       toast.classList.add('show');
-      playPickupAudio();
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('show'), 7000);
+
+      completionInterval = setInterval(() => {
+        const serverHold = (latestCachedData && typeof latestCachedData.interCustomerHoldSec === 'number') ? latestCachedData.interCustomerHoldSec : 0;
+        const nextJob = (latestCachedData && latestCachedData.activeJob) ? latestCachedData.activeJob : null;
+        const queuedNext = (latestCachedData && Array.isArray(latestCachedData.queue) && latestCachedData.queue[0]) ? latestCachedData.queue[0] : null;
+        const liveNextName = nextJob ? (nextJob.customerName || 'Customer') : (queuedNext ? (queuedNext.customerName || 'Customer') : null);
+        const nextAlreadyStarted = Boolean(nextJob && nextJob.printingStarted);
+
+        if (!hasNextOrder && liveNextName) {
+          hasNextOrder = true;
+          if (serverHold > 0) completionCountdown = Math.max(completionCountdown, Math.min(15, serverHold));
+        }
+
+        if (nextAlreadyStarted && completionCountdown <= 11) {
+          completionCountdown = 0;
+        } else if (hasNextOrder && !nextAlreadyStarted && serverHold > 0 && Math.abs(completionCountdown - serverHold) >= 2 && completionSyncExtensions < 4) {
+          completionCountdown = serverHold;
+          completionSyncExtensions++;
+        } else {
+          completionCountdown--;
+        }
+
+        if (completionCountdown > 0) {
+          updateToastText(liveNextName || nextCustomerName);
+        } else {
+          if (hasNextOrder && serverHold > 0 && !nextAlreadyStarted && completionSyncExtensions < 8) {
+            completionSyncExtensions++;
+            completionCountdown = serverHold;
+            updateToastText(liveNextName || nextCustomerName);
+            return;
+          }
+          clearInterval(completionInterval);
+          isHoldingCompletion = false;
+          toast.classList.remove('show');
+          if (latestCachedData) renderKiosk(latestCachedData);
+        }
+      }, 1000);
     }
 
     // ---------- View Renderer ----------
@@ -2517,6 +2658,7 @@
     }
 
     function renderKiosk(data) {
+      latestCachedData = data;
       if (data.qrDataUrl) setQrImage(data.qrDataUrl);
 
       // System Online Pill
@@ -2534,15 +2676,37 @@
       const queue = Array.isArray(data.queue) ? data.queue : [];
       const pending = Array.isArray(data.pendingPayment) ? data.pendingPayment : [];
 
-      // Trigger pickup chime when an active batch finishes
+      // If holding the 15s pickup delay between customers, keep showing the countdown cleanly
+      if (isHoldingCompletion) {
+        return;
+      }
+
+      // Detect completed batch (triggers /pickup.mp3 ONCE + 15s hold if next customer is waiting)
       if (lastActiveBatchId && (!active || active.batchId !== lastActiveBatchId)) {
         const stillInQueue = queue.some(q => q.batchId === lastActiveBatchId);
-        if (!stillInQueue && !demoMode) {
-          showCompletionToast(lastActiveName);
+        if (!stillInQueue && !demoMode && !announcedBatchIds.has(lastActiveBatchId)) {
+          announcedBatchIds.add(lastActiveBatchId);
+          const nextName = active ? (active.customerName || 'Customer') : (queue[0] ? (queue[0].customerName || 'Customer') : null);
+          triggerCompletion(lastActiveName, nextName, data);
+          return;
         }
       }
-      lastActiveBatchId = active ? active.batchId : null;
-      lastActiveName = active ? (active.customerName || 'Customer') : '';
+
+      // Start warmup + countdown timer when a NEW active batch begins
+      if (active && active.batchId !== lastActiveBatchId) {
+        lastActiveBatchId = active.batchId;
+        lastActiveName = active.customerName || 'Customer';
+        if (!demoMode) {
+          triggerStartup(active.remainingPrintSec, active.printerName, active.warmupSec);
+        }
+      } else if (!active) {
+        lastActiveBatchId = null;
+        lastActiveName = '';
+        isStartupRunning = false;
+        localSeconds = 0;
+        clearInterval(startupInterval);
+        clearInterval(countdownTimer);
+      }
 
       // Choose State
       if (!active) {
@@ -2592,19 +2756,18 @@
           miniFill.classList.remove('indeterminate');
           miniFill.style.width = `${realPct}%`;
         } else {
-          // Honest indeterminate animation (no fake percentage)
+          // Honest live warmup/countdown timer (no fake percentage)
           ringWrap.classList.add('is-indeterminate');
           pctLabel.classList.add('word-mode');
-          pctLabel.textContent = active.printingStarted ? 'Printing' : 'Starting';
+          pctLabel.textContent = getTimingBadgeText(active);
           ringArc.setAttribute('stroke-dashoffset', String(circ * 0.68));
           miniFill.classList.add('indeterminate');
         }
 
         const isDone = hasRealPct && realPct >= 100;
         document.getElementById('singleStageHeading').textContent =
-          isDone ? 'Ready to Collect!' : (active.printingStarted ? 'Printing in Progress...' : 'Preparing Your Print...');
-        document.getElementById('singleStageSub').textContent =
-          isDone ? 'Please take your prints from the bottom tray' : 'Your prints will be ready shortly';
+          isDone ? 'Ready to Collect!' : (isStartupRunning ? 'Preparing Your Print...' : 'Printing in Progress...');
+        document.getElementById('singleStageSub').textContent = getTimingSubtitleText(active, isDone);
 
         const trayText = document.getElementById('singleTrayText');
         const payText = document.getElementById('singlePayText');
@@ -2626,7 +2789,7 @@
       const actInitial = escapeHtml((active.customerName || 'C').trim().charAt(0).toUpperCase());
       const barHtml = hasRealPct
         ? `<div class="qsa-track"><div class="qsa-fill" style="width:${realPct}%"></div></div><span class="qsa-pct">${realPct}%</span>`
-        : `<div class="qsa-track"><div class="qsa-fill indeterminate"></div></div><span class="qsa-pct" style="font-size:clamp(12px,1vw,15px);color:#4f1ee8;">${active.printingStarted ? 'Live' : 'Next'}</span>`;
+        : `<div class="qsa-track"><div class="qsa-fill indeterminate"></div></div><span class="qsa-pct" id="queueActiveTimerText" style="font-size:clamp(12px,1vw,15px);color:#4f1ee8;">${getTimingBadgeText(active)}</span>`;
 
       rows.push(`
         <div class="queue-row is-active">
