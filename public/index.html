@@ -1048,9 +1048,8 @@
             <div class="pay-upi-note">
               UPI (GPay, PhonePe, Paytm, BHIM) • Instant Print
             </div>
-            <div class="pay-secondary-row">
-              <button type="button" class="btn-pay-back-pill" onclick="goToStep(3)">← Back</button>
-              <button type="button" class="btn-pay-cash-clean" id="btnGoToCash" onclick="payWithCash()">💵 Cash</button>
+            <div class="pay-secondary-row" style="justify-content:center;">
+              <button type="button" class="btn-pay-back-pill" style="width:100%;" onclick="goToStep(3)">← Back</button>
             </div>
           </div>
         </div>
@@ -1077,48 +1076,7 @@
             <span>🔒 Pay Online</span>
           </button>
           <div class="pay-upi-note">UPI (Google Pay, PhonePe, Paytm, BHIM) • Cards • Net Banking</div>
-
-          <!-- Cash Option -->
-          <div id="localCashTestBtn" style="display:block;">
-            <div style="display:flex;align-items:center;gap:8px;margin:4px 0 8px;">
-              <div style="flex:1;height:1px;background:#e2e8f0;"></div>
-              <span style="font-size:0.7rem;color:#94a3b8;font-weight:700;">OR</span>
-              <div style="flex:1;height:1px;background:#e2e8f0;"></div>
-            </div>
-            <button type="button" onclick="payWithCashLocalTest()" id="btnCashLocal" class="btn-pay-cash-clean">
-              💵 Cash
-            </button>
-          </div>
         </div>
-        <script>
-          (function() {
-            var el = document.getElementById('localCashTestBtn');
-            if (el) el.style.display = 'block';
-          })();
-
-          function payWithCashLocalTest() {
-            var btn = document.getElementById('btnCashLocal');
-            if (btn) { btn.disabled = true; btn.textContent = 'Processing...'; }
-            // Use the existing cash payment flow
-            if (typeof idcPayCash === 'function') {
-              idcPayCash();
-            } else if (typeof confirmCashPaid === 'function') {
-              closePaymentSelectionModal && closePaymentSelectionModal();
-              confirmCashPaid();
-            } else {
-              // Fallback: directly call pay-cash API on the current order
-              var orderId = window.currentOrderId || window.lastOrderId;
-              if (!orderId) { alert('No order found. Please upload a file first.'); return; }
-              fetch('/api/orders/' + encodeURIComponent(orderId) + '/pay-cash', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }
-              }).then(function(r){ return r.json(); }).then(function(d){
-                if (d.error) throw new Error(d.error);
-                alert('✅ Cash order confirmed! Order #' + orderId + ' is now in print queue.');
-                window.location.reload();
-              }).catch(function(e){ alert('Error: ' + e.message); });
-            }
-          }
-        </script>
 
         <div id="paymentError" class="error"
           style="color:#ef4444;font-size:0.82rem;font-weight:600;text-align:center;margin-top:10px;"></div>
@@ -1647,9 +1605,8 @@
               <div class="pay-upi-note">
                 UPI (GPay, PhonePe, Paytm, BHIM) • Instant Print
               </div>
-              <div class="pay-secondary-row">
-                <button type="button" class="btn-pay-back-pill" onclick="idcGoToStep(3)">← Back</button>
-                <button type="button" class="btn-pay-cash-clean" id="btnIdcCash" onclick="idcPayCash()">💵 Cash</button>
+              <div class="pay-secondary-row" style="justify-content:center;">
+                <button type="button" class="btn-pay-back-pill" style="width:100%;" onclick="idcGoToStep(3)">← Back</button>
               </div>
             </div>
             <span id="idcPayBtnAmountDisplay" style="display:none;">5</span>
