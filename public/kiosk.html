@@ -995,6 +995,127 @@
       color: #4f1ee8;
     }
 
+    .ring-label.digit-mode {
+      font-size: clamp(46px, 4.3vw, 84px);
+      font-weight: 800;
+      color: #4318cc;
+      letter-spacing: -0.03em;
+    }
+
+    /* ========== STATE 4: FULL GREEN COMPLETION SCREEN ========== */
+    .complete-card {
+      flex: 1;
+      min-height: 0;
+      border-radius: 30px;
+      background:
+        radial-gradient(circle at 82% 18%, rgba(167, 243, 208, 0.28) 0%, transparent 42%),
+        linear-gradient(150deg, #16a34a 0%, #059642 56%, #06632f 100%);
+      border: 2px solid #86efac;
+      box-shadow:
+        0 0 0 2.5px rgba(22, 163, 74, 0.28),
+        0 18px 46px rgba(5, 130, 62, 0.28);
+      padding: clamp(22px, 3.2vh, 38px) clamp(24px, 3vw, 44px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      color: #ffffff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cc-check {
+      width: clamp(92px, 14vh, 142px);
+      height: clamp(92px, 14vh, 142px);
+      border-radius: 50%;
+      background: #ffffff;
+      color: #059642;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 14px rgba(255, 255, 255, 0.18), 0 14px 32px rgba(4, 70, 32, 0.32);
+      flex-shrink: 0;
+    }
+
+    .cc-check svg {
+      width: 58%;
+      height: 58%;
+    }
+
+    .cc-pill {
+      background: rgba(255, 255, 255, 0.20);
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      color: #ffffff;
+      font-size: clamp(18px, 1.6vw, 26px);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: clamp(8px, 1.1vh, 12px) clamp(24px, 2.4vw, 38px);
+      border-radius: 999px;
+      margin-top: clamp(10px, 1.5vh, 18px);
+    }
+
+    .cc-name {
+      font-size: clamp(44px, 4.6vw, 84px);
+      font-weight: 800;
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      text-shadow: 0 4px 16px rgba(3, 66, 28, 0.28);
+      margin-top: clamp(8px, 1.2vh, 14px);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cc-sub {
+      font-size: clamp(19px, 1.8vw, 30px);
+      font-weight: 700;
+      color: #e7fbf0;
+      margin-top: clamp(4px, 0.8vh, 10px);
+    }
+
+    .cc-bottom-bar {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--navy);
+      border-radius: 24px;
+      padding: clamp(14px, 2vh, 24px) clamp(20px, 2.4vw, 36px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(16px, 2.2vw, 34px);
+      box-shadow: 0 12px 28px rgba(4, 70, 32, 0.24);
+      flex-shrink: 0;
+    }
+
+    .cc-next-label {
+      font-size: clamp(20px, 1.9vw, 32px);
+      font-weight: 800;
+      color: #06632f;
+      white-space: nowrap;
+    }
+
+    .cc-next-label strong {
+      color: var(--navy);
+    }
+
+    .cc-sec-badge {
+      background: linear-gradient(145deg, #16a34a 0%, #059642 100%);
+      color: #ffffff;
+      font-size: clamp(32px, 3vw, 52px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      padding: clamp(10px, 1.3vh, 16px) clamp(20px, 2vw, 32px);
+      border-radius: 18px;
+      box-shadow: 0 8px 20px rgba(5, 130, 62, 0.34);
+      min-width: clamp(92px, 8vw, 134px);
+      text-align: center;
+    }
+
     .progress-copy {
       flex: 1;
       min-width: 0;
@@ -2151,6 +2272,27 @@
             </div>
           </div>
 
+          <!-- ========== VIEW 4: FULL GREEN COMPLETION SCREEN ========== -->
+          <div class="state-view" id="viewComplete">
+            <div class="complete-card">
+              <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:0;width:100%;">
+                <div class="cc-check">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </div>
+                <div class="cc-pill">✓ PRINT READY</div>
+                <div class="cc-name" id="completeCustomerName">Customer</div>
+                <div class="cc-sub">Please collect your prints from the bottom tray</div>
+              </div>
+
+              <div class="cc-bottom-bar" id="completeBottomBar">
+                <span class="cc-next-label" id="completeBottomText">Thank you for using Kadam Xerox!</span>
+                <span class="cc-sec-badge" id="completeCountdownBadge" style="display:none;">15s</span>
+              </div>
+            </div>
+          </div>
+
         </section>
       </div>
 
@@ -2559,7 +2701,11 @@
       }
       const pctLabel = document.getElementById('singlePctText');
       if (pctLabel && realPct === null) {
-        pctLabel.textContent = getTimingBadgeText(job);
+        const badgeText = getTimingBadgeText(job);
+        const isDigit = /\ds$/.test(badgeText);
+        pctLabel.classList.toggle('digit-mode', isDigit);
+        pctLabel.classList.toggle('word-mode', !isDigit);
+        pctLabel.textContent = badgeText;
       }
       const qSub = document.getElementById('queueActiveTimerText');
       if (qSub && realPct === null) {
@@ -2588,17 +2734,24 @@
 
       playPickupAudio();
 
-      const toast = document.getElementById('completeToast');
-      const txt = document.getElementById('completeToastText');
-      const updateToastText = (nextName) => {
+      // Switch right panel to full vibrant GREEN completion screen
+      switchMode('complete');
+      const nameEl = document.getElementById('completeCustomerName');
+      const bottomTextEl = document.getElementById('completeBottomText');
+      const secBadgeEl = document.getElementById('completeCountdownBadge');
+      if (nameEl) nameEl.textContent = completedName || 'Customer';
+
+      const updateCompleteUi = (nextName) => {
         if (hasNextOrder && nextName) {
-          txt.textContent = `${completedName || 'Customer'} Ready! Collect now • Up Next: ${nextName} (${completionCountdown}s)`;
+          bottomTextEl.innerHTML = `Up Next: <strong>${escapeHtml(nextName)}</strong>`;
+          secBadgeEl.style.display = 'inline-block';
+          secBadgeEl.textContent = `${completionCountdown}s`;
         } else {
-          txt.textContent = `${completedName || 'Your'} prints are ready! Please collect from the tray.`;
+          bottomTextEl.textContent = 'Thank you for using Kadam Xerox!';
+          secBadgeEl.style.display = 'none';
         }
       };
-      updateToastText(nextCustomerName);
-      toast.classList.add('show');
+      updateCompleteUi(nextCustomerName);
 
       completionInterval = setInterval(() => {
         const serverHold = (latestCachedData && typeof latestCachedData.interCustomerHoldSec === 'number') ? latestCachedData.interCustomerHoldSec : 0;
@@ -2622,17 +2775,16 @@
         }
 
         if (completionCountdown > 0) {
-          updateToastText(liveNextName || nextCustomerName);
+          updateCompleteUi(liveNextName || nextCustomerName);
         } else {
           if (hasNextOrder && serverHold > 0 && !nextAlreadyStarted && completionSyncExtensions < 8) {
             completionSyncExtensions++;
             completionCountdown = serverHold;
-            updateToastText(liveNextName || nextCustomerName);
+            updateCompleteUi(liveNextName || nextCustomerName);
             return;
           }
           clearInterval(completionInterval);
           isHoldingCompletion = false;
-          toast.classList.remove('show');
           if (latestCachedData) renderKiosk(latestCachedData);
         }
       }, 1000);
@@ -2643,6 +2795,7 @@
       document.getElementById('viewIdle').classList.toggle('active', mode === 'idle');
       document.getElementById('viewSingle').classList.toggle('active', mode === 'single');
       document.getElementById('viewQueue').classList.toggle('active', mode === 'queue');
+      document.getElementById('viewComplete').classList.toggle('active', mode === 'complete');
 
       document.getElementById('stepsFullIdle').style.display = (mode === 'idle') ? 'flex' : 'none';
       document.getElementById('footerIdle').style.display = (mode === 'idle') ? 'flex' : 'none';
@@ -2654,6 +2807,9 @@
       } else if (mode === 'queue') {
         document.getElementById('footerOrderIcon').textContent = '✦';
         document.getElementById('footerOrderText').textContent = 'Your prints will be ready shortly. Please collect from the bottom tray.';
+      } else if (mode === 'complete') {
+        document.getElementById('footerOrderIcon').textContent = '✓';
+        document.getElementById('footerOrderText').textContent = 'Your prints are ready! Please collect from the bottom tray.';
       }
     }
 
@@ -2756,10 +2912,13 @@
           miniFill.classList.remove('indeterminate');
           miniFill.style.width = `${realPct}%`;
         } else {
-          // Honest live warmup/countdown timer (no fake percentage)
+          // Honest live warmup/countdown timer (large bold digits, no fake percentage)
+          const badgeText = getTimingBadgeText(active);
+          const isDigit = /\ds$/.test(badgeText);
           ringWrap.classList.add('is-indeterminate');
-          pctLabel.classList.add('word-mode');
-          pctLabel.textContent = getTimingBadgeText(active);
+          pctLabel.classList.toggle('digit-mode', isDigit);
+          pctLabel.classList.toggle('word-mode', !isDigit);
+          pctLabel.textContent = badgeText;
           ringArc.setAttribute('stroke-dashoffset', String(circ * 0.68));
           miniFill.classList.add('indeterminate');
         }
@@ -2789,7 +2948,7 @@
       const actInitial = escapeHtml((active.customerName || 'C').trim().charAt(0).toUpperCase());
       const barHtml = hasRealPct
         ? `<div class="qsa-track"><div class="qsa-fill" style="width:${realPct}%"></div></div><span class="qsa-pct">${realPct}%</span>`
-        : `<div class="qsa-track"><div class="qsa-fill indeterminate"></div></div><span class="qsa-pct" id="queueActiveTimerText" style="font-size:clamp(12px,1vw,15px);color:#4f1ee8;">${getTimingBadgeText(active)}</span>`;
+        : `<div class="qsa-track"><div class="qsa-fill indeterminate"></div></div><span class="qsa-pct" id="queueActiveTimerText" style="font-size:clamp(19px,1.6vw,28px);color:#4318cc;min-width:64px;">${getTimingBadgeText(active)}</span>`;
 
       rows.push(`
         <div class="queue-row is-active">
@@ -2898,6 +3057,20 @@
 
     // ---------- Live Polling ----------
     async function fetchKioskState() {
+      if (demoMode === 'complete' || demoMode === 'complete-next') {
+        fallbackLoadQr();
+        switchMode('complete');
+        document.getElementById('completeCustomerName').textContent = 'Prathamesh';
+        if (demoMode === 'complete-next') {
+          document.getElementById('completeBottomText').innerHTML = 'Up Next: <strong>Shivaji</strong>';
+          document.getElementById('completeCountdownBadge').style.display = 'inline-block';
+          document.getElementById('completeCountdownBadge').textContent = '15s';
+        } else {
+          document.getElementById('completeBottomText').textContent = 'Thank you for using Kadam Xerox!';
+          document.getElementById('completeCountdownBadge').style.display = 'none';
+        }
+        return;
+      }
       if (demoMode) {
         fallbackLoadQr();
         renderKiosk(getDemoData(demoMode));
