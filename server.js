@@ -1339,7 +1339,16 @@ app.post('/api/upload', (req, res) => {
         totalPdfPages += effectivePages;
       }
 
-      totalSheets = Math.max(1, totalSheets);
+      const IMAGE_ONLY_EXTS = new Set(['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif', '.heic', '.heif']);
+      const allFilesAreImages = files.length > 0 && files.every(f => {
+        const e = path.extname(f.originalname || '').toLowerCase();
+        return IMAGE_ONLY_EXTS.has(e);
+      });
+      const pairPhotosDuplex = (allFilesAreImages && printSide === 'both');
+
+      totalSheets = pairPhotosDuplex
+        ? Math.max(1, Math.ceil(Math.ceil(totalPdfPages / pagesPerSheet) / 2))
+        : Math.max(1, totalSheets);
       const totalSheetsWithCopies = Math.max(1, totalSheets * copyCount);
 
       let totalOrderPrice = 0;
@@ -1348,8 +1357,15 @@ app.post('/api/upload', (req, res) => {
       const isColor = (printType === 'color');
 
       if (isColor) {
-        for (const fs of fileSheets) {
-          totalOrderPrice += fs.fileSingleCopyPrice * copyCount;
+        if (pairPhotosDuplex) {
+          const totalPpsPages = Math.ceil(totalPdfPages / pagesPerSheet);
+          const completeSheets = Math.floor(totalPpsPages / 2);
+          const remainingPages = totalPpsPages % 2;
+          totalOrderPrice = ((completeSheets * 15) + (remainingPages * 10)) * copyCount;
+        } else {
+          for (const fs of fileSheets) {
+            totalOrderPrice += fs.fileSingleCopyPrice * copyCount;
+          }
         }
         totalPriceBeforeDiscount = totalOrderPrice;
         totalDiscountAmount = 0;
@@ -1363,23 +1379,39 @@ app.post('/api/upload', (req, res) => {
 
       // Distribute price to each file
       let totalDistributedPrice = 0;
+      let totalDistributedSheets = 0;
       for (let i = 0; i < fileSheets.length; i++) {
-        const { file, pages, effectivePages, sheets, fileSingleCopyPrice, signatureInfo } = fileSheets[i];
+        const { file, pages, effectivePages, sheets: perFileSheets, fileSingleCopyPrice, signatureInfo } = fileSheets[i];
         const id = uuidv4();
+
+        const sheets = pairPhotosDuplex
+          ? (i === fileSheets.length - 1
+              ? Math.max(0, totalSheets - totalDistributedSheets)
+              : Math.round(totalSheets * ((i + 1) / fileSheets.length)) - totalDistributedSheets)
+          : perFileSheets;
+        totalDistributedSheets += sheets;
 
         let price;
         let filePriceBeforeDiscount;
         let fileDiscountAmount;
 
         if (isColor) {
-          price = fileSingleCopyPrice * copyCount;
+          if (pairPhotosDuplex) {
+            price = (i === fileSheets.length - 1)
+              ? (totalOrderPrice - totalDistributedPrice)
+              : Math.round(totalOrderPrice / fileSheets.length);
+          } else {
+            price = fileSingleCopyPrice * copyCount;
+          }
           filePriceBeforeDiscount = price;
           fileDiscountAmount = 0;
         } else {
           if (i === fileSheets.length - 1) {
             price = totalOrderPrice - totalDistributedPrice;
           } else {
-            price = Math.round(totalOrderPrice * (sheets / totalSheets));
+            price = pairPhotosDuplex
+              ? Math.round(totalOrderPrice / fileSheets.length)
+              : Math.round(totalOrderPrice * (sheets / totalSheets));
           }
           filePriceBeforeDiscount = sheets * copyCount * 5;
           fileDiscountAmount = Math.round(totalDiscountAmount * (filePriceBeforeDiscount / (totalPriceBeforeDiscount || 1)));

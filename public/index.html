@@ -4069,7 +4069,11 @@
         var totalPrice1Copy = 0;
         var totalSheets1Copy = 0;
 
-        if (selectedFiles.length > 0) {
+        var allSelectedAreImages = selectedFiles.length > 0 && selectedFiles.every(function (sf) {
+          var n = ((sf && sf.file && sf.file.name) || (sf && sf.name) || '').toLowerCase();
+          return !n.endsWith('.pdf');
+        });
+        if (selectedFiles.length > 0 && !(isBoth && allSelectedAreImages)) {
           for (var fi = 0; fi < selectedFiles.length; fi++) {
             var sf = selectedFiles[fi];
             var fPages = sf.pages || 1;

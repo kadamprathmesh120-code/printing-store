@@ -147,6 +147,15 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
   const skippedItems = [];
 
   try {
+    // Detect whether the ENTIRE batch consists strictly of non-ID photos/images.
+    // PDFs and mixed PDF+photo batches keep blank pages between odd-page documents.
+    const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.jfif', '.heic', '.heif'];
+    const allNonIdImages = items.length > 0 && items.every((it) => {
+      if (!it || it.isIdCopy) return false;
+      const e = (it.ext || path.extname(it.filePath || it.fileName || '')).toLowerCase();
+      return IMAGE_EXTS.includes(e);
+    });
+
     // Pre-embed all non-ID images concurrently to eliminate sequential latency
     const imageEmbedMap = new Map();
     await Promise.all(items.map(async (item) => {
@@ -242,8 +251,8 @@ async function combineBatchFilesToPdf(items, outputPath, options = {}) {
       }
 
       // If Duplex mode (2-sided print), don't let the next document start on the back of the previous document!
-      // Add a blank page if this file has an odd number of pages and another file follows.
-      if (isDuplex && !isLast && (pagesAdded % 2 !== 0)) {
+      // Exception: when the customer uploaded ONLY photos/images, pair them Front + Back on the same sheets.
+      if (isDuplex && !allNonIdImages && !isLast && (pagesAdded % 2 !== 0)) {
         const isLandscape = (item.orientation || '').toLowerCase() === 'landscape';
         mergedDoc.addPage(isLandscape ? [841.89, 595.28] : [595.28, 841.89]);
       }
