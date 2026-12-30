@@ -1781,7 +1781,7 @@
         </div>
 
         <div class="utility-btns">
-          <button class="util-btn" id="soundBtn" title="Enable / test sound" onclick="testOrUnlockSound()">
+          <button class="util-btn" id="soundBtn" title="Enable / test sound" onclick="testOrUnlockSound(event)">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
               stroke-linecap="round" stroke-linejoin="round">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
@@ -2304,29 +2304,90 @@
     // ---------- Audio Unlock & Pickup Chime (/pickup.mp3) ----------
     let kioskAudioUnlocked = false;
     let activeAudioPlaying = false;
+    let kioskAudioContext = null;
+    let pickupAudioBuffer = null;
+    let pickupBufferLoading = false;
+    let pickupPendingPlay = false;
+
+    function getAudioCtx() {
+      if (!kioskAudioContext) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) kioskAudioContext = new AC();
+        } catch (e) { }
+      }
+      return kioskAudioContext;
+    }
+
+    function preloadPickupBuffer() {
+      if (pickupAudioBuffer || pickupBufferLoading) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      pickupBufferLoading = true;
+      fetch('/pickup.mp3')
+        .then(r => r.arrayBuffer())
+        .then(buf => ctx.decodeAudioData(buf.slice(0)))
+        .then(decoded => {
+          pickupAudioBuffer = decoded;
+          pickupBufferLoading = false;
+          if (pickupPendingPlay && ctx.state === 'running') {
+            pickupPendingPlay = false;
+            playPickupAudio();
+          }
+        })
+        .catch(() => { pickupBufferLoading = false; });
+    }
+
+    function markAudioOn() {
+      kioskAudioUnlocked = true;
+      const btn = document.getElementById('soundBtn');
+      if (btn) {
+        btn.classList.add('active');
+        btn.style.background = '#dcfce7';
+        btn.style.borderColor = '#16a34a';
+        btn.style.color = '#15803d';
+      }
+    }
 
     function unlockKioskAudio() {
-      if (kioskAudioUnlocked) return;
-      const audio = document.getElementById('pickupAudio');
-      if (!audio) return;
+      preloadPickupBuffer();
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          markAudioOn();
+          if (pickupPendingPlay) {
+            pickupPendingPlay = false;
+            playPickupAudio();
+          }
+        }).catch(() => { });
+      } else if (ctx && ctx.state === 'running') {
+        markAudioOn();
+      }
+    }
+
+    function playViaWebAudio() {
+      const ctx = getAudioCtx();
+      if (!ctx || !pickupAudioBuffer || ctx.state !== 'running') return false;
       try {
-        audio.volume = 0.01;
-        const p = audio.play();
-        if (p && typeof p.then === 'function') {
-          p.then(() => {
-            if (!activeAudioPlaying) {
-              audio.pause();
-              audio.currentTime = 0;
-            }
-            audio.volume = 1.0;
-            kioskAudioUnlocked = true;
-            document.getElementById('soundBtn').classList.add('active');
-          }).catch(() => { });
-        }
-      } catch (e) { }
+        const src = ctx.createBufferSource();
+        src.buffer = pickupAudioBuffer;
+        const gain = ctx.createGain();
+        gain.gain.value = 1.0;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        activeAudioPlaying = true;
+        src.onended = () => { activeAudioPlaying = false; };
+        src.start(0);
+        markAudioOn();
+        return true;
+      } catch (e) {
+        activeAudioPlaying = false;
+        return false;
+      }
     }
 
     function playPickupAudio() {
+      if (playViaWebAudio()) return;
       const audio = document.getElementById('pickupAudio');
       if (!audio) return;
       try {
@@ -2336,21 +2397,43 @@
         activeAudioPlaying = true;
         audio.onended = () => { activeAudioPlaying = false; };
         const p = audio.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => { activeAudioPlaying = false; });
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            markAudioOn();
+            pickupPendingPlay = false;
+          }).catch(() => {
+            activeAudioPlaying = false;
+            pickupPendingPlay = true;
+          });
         }
       } catch (e) {
         activeAudioPlaying = false;
+        pickupPendingPlay = true;
       }
     }
 
-    function testOrUnlockSound() {
-      unlockKioskAudio();
-      playPickupAudio();
+    function testOrUnlockSound(ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      pickupPendingPlay = false;
+      preloadPickupBuffer();
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          markAudioOn();
+          playPickupAudio();
+        }).catch(() => {
+          playPickupAudio();
+        });
+      } else {
+        markAudioOn();
+        playPickupAudio();
+      }
     }
 
+    preloadPickupBuffer();
     document.addEventListener('click', unlockKioskAudio, { passive: true });
     document.addEventListener('pointerdown', unlockKioskAudio, { passive: true });
+    document.addEventListener('keydown', unlockKioskAudio, { passive: true });
 
     // ---------- Helper Formatting ----------
     function escapeHtml(str) {
