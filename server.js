@@ -3743,9 +3743,11 @@ app.get('/api/kiosk/status', async (req, res) => {
       const machine = isColor ? colorPrinter : bwPrinter;
 
       let totalPdfPages = 0;
+      let totalPrice = 0;
       for (const o of headOrders) {
         const c = Math.max(1, parseInt(o.copies, 10) || 1);
         totalPdfPages += Math.max(1, parseInt(o.effective_pages || o.page_count, 10) || 1) * c;
+        totalPrice += Number(o.price) || 0;
       }
 
       const headActiveJob = getActiveJobForOrders(headOrders);
@@ -3772,6 +3774,7 @@ app.get('/api/kiosk/status', async (req, res) => {
         copies: first.copies || 1,
         pageCount: first.page_count || 1,
         totalPdfPages: totalPdfPages,
+        totalPrice: Math.round(totalPrice),
         printType: first.print_type,
         printSide: isJobDuplex ? 'both' : 'single',
         isDuplex: isJobDuplex,
@@ -3795,11 +3798,13 @@ app.get('/api/kiosk/status', async (req, res) => {
         const qOrders = batchMap.get(distinctBatches[i]);
         const qFirst = qOrders[0];
         let qPages = 0;
+        let qPrice = 0;
         let isDuplex = false;
         let isColor = false;
         for (const qo of qOrders) {
           const qc = Math.max(1, parseInt(qo.copies, 10) || 1);
           qPages += Math.max(1, parseInt(qo.effective_pages || qo.page_count, 10) || 1) * qc;
+          qPrice += Number(qo.price) || 0;
           if (qo.print_side === 'both') isDuplex = true;
           if (qo.print_type === 'color') isColor = true;
         }
@@ -3817,6 +3822,7 @@ app.get('/api/kiosk/status', async (req, res) => {
           isDuplex: isDuplex,
           copies: qFirst.copies || 1,
           pages: qPages,
+          totalPrice: Math.round(qPrice),
           estimatedWaitSec: runningWaitSec
         });
         runningWaitSec += (thisJobSec + qWarmup + 15);
