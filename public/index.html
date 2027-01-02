@@ -775,9 +775,9 @@
           </div>
 
           <!-- Fullscreen Tap-to-Zoom Modal (Step 2) -->
-          <div id="step2ZoomModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.94);flex-direction:column;align-items:center;justify-content:space-between;padding:14px;">
-            <div style="width:100%;display:flex;align-items:center;justify-content:space-between;color:#fff;flex-shrink:0;">
-              <span style="font-size:0.92rem;font-weight:700;">Preview Zoom</span>
+          <div id="step2ZoomModal" style="display:none;position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,0.96);flex-direction:column;align-items:center;justify-content:space-between;padding:12px;">
+            <div style="width:100%;display:flex;align-items:center;justify-content:space-between;color:#fff;flex-shrink:0;gap:8px;">
+              <span style="font-size:0.9rem;font-weight:800;white-space:nowrap;">Zoom</span>
               <div style="display:flex;gap:8px;align-items:center;">
                 <button type="button" onclick="adjustStep2Zoom(-0.5)" style="width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.14);color:#fff;font-size:1.25rem;font-weight:800;cursor:pointer;">−</button>
                 <button type="button" onclick="resetStep2Zoom()" id="step2ZoomPct" style="min-width:56px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.14);color:#fff;font-size:0.82rem;font-weight:800;cursor:pointer;">100%</button>
@@ -3904,6 +3904,7 @@
       var modal = document.getElementById('step2ZoomModal');
       var zoomImg = document.getElementById('step2ZoomImg');
       if (!srcImg || !srcImg.src || !modal || !zoomImg) return;
+      if (modal.parentNode !== document.body) document.body.appendChild(modal);
       zoomImg.src = srcImg.src;
       _step2ZoomScale = 1;
       zoomImg.style.transform = 'scale(1)';
