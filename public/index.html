@@ -766,16 +766,16 @@
           <div class="screen-header-sub" id="editPageSub">1 page ready to print • Tap preview to zoom</div>
 
           <!-- Option A: Larger A4 Preview (Left) + Compact Side Action Column (Right) -->
-          <div style="display:flex;align-items:center;gap:12px;margin:8px 0 10px;">
+          <div style="display:flex;align-items:center;gap:10px;margin:8px 0 10px;">
             <div class="preview-sheet-frame" style="flex:1;min-width:0;margin:0;padding:8px;background:#f5f3ff;border-radius:16px;border:1px solid #e9e3ff;display:flex;align-items:center;justify-content:center;">
-              <div class="preview-sheet-paper" id="editPreviewSheet" style="max-width:100%;max-height:42vh;position:relative;">
+              <div class="preview-sheet-paper" id="editPreviewSheet" style="max-width:100%;max-height:52vh;position:relative;">
                 <img id="editPreviewImg" src="" alt="File Preview" onclick="openStep2Zoom()" title="Tap to zoom"
-                  style="max-height:40vh;max-width:100%;width:auto;object-fit:contain;cursor:zoom-in;display:block;">
+                  style="max-height:50vh;max-width:100%;width:auto;object-fit:contain;cursor:zoom-in;display:block;">
               </div>
             </div>
 
             <!-- Right Stacked Action Buttons -->
-            <div id="quickEditToolbar" style="display:flex;flex-direction:column;gap:8px;width:118px;flex-shrink:0;">
+            <div id="quickEditToolbar" style="display:flex;flex-direction:column;gap:8px;width:106px;flex-shrink:0;">
               <button type="button" class="quick-tool-btn" id="btnQuickRotate" onclick="rotateCurrentPreviewImage(90)"
                 style="width:100%;flex-direction:column;gap:4px;padding:10px 6px;border-radius:14px;font-size:0.75rem;font-weight:700;line-height:1.15;text-align:center;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
