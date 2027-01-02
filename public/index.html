@@ -4197,9 +4197,28 @@
         isBulk = false;
       } else {
         // Tiered pricing for B&W (₹5 base, ₹3 bulk)
-        var effectivePages = Math.ceil(totalPages / pps);
-        totalSheets = isBoth ? Math.ceil(effectivePages / 2) : effectivePages;
-        if (totalSheets < 1) totalSheets = 1;
+        // Match server.js exactly: pair photos only when ALL files are images; otherwise each file prints separately
+        var allSelectedAreImagesBw = selectedFiles.length > 0 && selectedFiles.every(function (sf) {
+          var n = ((sf && sf.file && sf.file.name) || (sf && sf.name) || '').toLowerCase();
+          return !n.endsWith('.pdf');
+        });
+        if (selectedFiles.length > 0 && !(isBoth && allSelectedAreImagesBw)) {
+          var bwSheets1Copy = 0;
+          for (var bfi = 0; bfi < selectedFiles.length; bfi++) {
+            var bsf = selectedFiles[bfi];
+            var bPages = bsf.pages || 1;
+            if (selectedPageRange && selectedPageRange !== 'all') {
+              bPages = countPagesInRange(selectedPageRange, bPages);
+            }
+            var bPps = Math.ceil(bPages / pps);
+            bwSheets1Copy += Math.max(1, isBoth ? Math.ceil(bPps / 2) : bPps);
+          }
+          totalSheets = Math.max(1, bwSheets1Copy);
+        } else {
+          var effectivePages = Math.ceil(totalPages / pps);
+          totalSheets = isBoth ? Math.ceil(effectivePages / 2) : effectivePages;
+          if (totalSheets < 1) totalSheets = 1;
+        }
 
         var baseRate = 5;
         var bulkRate = 3;
