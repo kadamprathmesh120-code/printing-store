@@ -765,12 +765,36 @@
           <h2 class="screen-header-title">Check Your File</h2>
           <div class="screen-header-sub" id="editPageSub">1 page ready to print • Tap preview to zoom</div>
 
-          <div class="preview-sheet-frame" style="position:relative;">
-            <div class="preview-sheet-paper" id="editPreviewSheet" style="max-width: 240px; max-height: 31vh; position:relative;">
+          <!-- Option A: Larger A4 Preview (Left) + Compact Side Action Column (Right) -->
+          <div style="display:flex;align-items:center;gap:12px;margin:8px 0 10px;">
+            <div class="preview-sheet-frame" style="flex:1;min-width:0;margin:0;padding:8px;background:#f5f3ff;border-radius:16px;border:1px solid #e9e3ff;display:flex;align-items:center;justify-content:center;">
+              <div class="preview-sheet-paper" id="editPreviewSheet" style="max-width:100%;max-height:42vh;position:relative;">
+                <img id="editPreviewImg" src="" alt="File Preview" onclick="openStep2Zoom()" title="Tap to zoom"
+                  style="max-height:40vh;max-width:100%;width:auto;object-fit:contain;cursor:zoom-in;display:block;">
+              </div>
+            </div>
+
+            <!-- Right Stacked Action Buttons -->
+            <div id="quickEditToolbar" style="display:flex;flex-direction:column;gap:8px;width:118px;flex-shrink:0;">
+              <button type="button" class="quick-tool-btn" id="btnQuickRotate" onclick="rotateCurrentPreviewImage(90)"
+                style="width:100%;flex-direction:column;gap:4px;padding:10px 6px;border-radius:14px;font-size:0.75rem;font-weight:700;line-height:1.15;text-align:center;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                <span>Rotate 90°</span>
+              </button>
+              <button type="button" class="quick-tool-btn" id="btnQuickCrop" onclick="openCropCurrentFile()"
+                style="width:100%;flex-direction:column;gap:4px;padding:10px 6px;border-radius:14px;font-size:0.75rem;font-weight:700;line-height:1.15;text-align:center;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+                <span>Crop &amp; Adjust</span>
+              </button>
+              <button type="button" id="btnAddMoreStep2" onclick="document.getElementById('addMoreInput').click()"
+                style="width:100%;display:flex;flex-direction:column;align-items:center;gap:3px;background:#eff6ff;border:1.5px dashed #3b82f6;color:#1d4ed8;padding:9px 6px;border-radius:14px;font-size:0.75rem;font-weight:800;cursor:pointer;line-height:1.15;text-align:center;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Add File</span>
+              </button>
               <button type="button" id="btnRemoveStep2Page" onclick="removeCurrentPreviewPage(event)" title="Remove this file/page"
-                style="position:absolute;top:6px;right:6px;z-index:10;width:28px;height:28px;border-radius:50%;border:1.5px solid #fecaca;background:rgba(255,255,255,0.95);color:#dc2626;font-size:0.95rem;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,0.16);padding:0;line-height:1;">✕</button>
-              <img id="editPreviewImg" src="" alt="File Preview" onclick="openStep2Zoom()" title="Tap to zoom"
-                style="max-height: 30vh; width: auto; object-fit: contain; cursor: zoom-in;">
+                style="width:100%;display:flex;align-items:center;justify-content:center;gap:5px;background:#fef2f2;border:1.5px solid #fecaca;color:#dc2626;padding:8px 6px;border-radius:12px;font-size:0.75rem;font-weight:800;cursor:pointer;">
+                <span>✕</span><span>Remove</span>
+              </button>
             </div>
           </div>
 
@@ -788,27 +812,6 @@
             <div onclick="if(event.target===this) closeStep2Zoom()" style="flex:1;width:100%;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:center;justify-content:center;padding:10px 0;">
               <img id="step2ZoomImg" src="" alt="Zoomed Preview" style="max-width:94vw;max-height:80vh;background:#fff;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,0.45);transform-origin:center center;transition:transform 0.18s ease;">
             </div>
-          </div>
-
-          <!-- Quick 1-Tap Tool Icons (Rotate 90° & Crop/Adjust) -->
-          <div class="quick-edit-toolbar" id="quickEditToolbar">
-            <button type="button" class="quick-tool-btn" id="btnQuickRotate" onclick="rotateCurrentPreviewImage(90)">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-              <span>Rotate 90°</span>
-            </button>
-            <button type="button" class="quick-tool-btn" id="btnQuickCrop" onclick="openCropCurrentFile()">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
-              <span>Crop &amp; Adjust</span>
-            </button>
-          </div>
-
-          <!-- Add More Files Row (Works for both PDF & Images) -->
-          <div style="display:flex;justify-content:center;margin:6px 0 10px;">
-            <button type="button" id="btnAddMoreStep2" onclick="document.getElementById('addMoreInput').click()" 
-              style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;border:1.5px dashed #3b82f6;color:#2563eb;padding:7px 16px;border-radius:10px;font-size:0.82rem;font-weight:700;cursor:pointer;transition:all 0.15s ease;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Add More Files / Pages</span>
-            </button>
           </div>
 
           <!-- Page Navigator in Step 2 [ < ] Page 1 / 2 [ > ] -->
