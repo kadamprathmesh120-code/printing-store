@@ -24,6 +24,13 @@
 html { -webkit-text-size-adjust:100%; overscroll-behavior-y:contain; }
 #quickEditToolbar button, #step3EditToolbar button { transition:transform 0.09s ease, background-color 0.09s ease; -webkit-tap-highlight-color:transparent; }
 #quickEditToolbar button:active, #step3EditToolbar button:active { transform:scale(0.94); background:#f1f5f9 !important; }
+/* Compact Step 3 spacing so Preview + Color + Orientation + Duplex + Continue all fit on 1 mobile screen */
+#stepPreview .step3-sec-head { margin:6px 0 4px !important; font-size:0.82rem !important; }
+#stepPreview .step3-grid-compact { gap:8px !important; margin-bottom:6px !important; }
+#stepPreview .print-opt-card { padding:8px 10px !important; min-height:0 !important; flex-direction:row !important; justify-content:flex-start !important; gap:8px !important; }
+#stepPreview .print-opt-icon { margin-bottom:0 !important; transform:scale(0.86); }
+#stepPreview .print-opt-title { font-size:0.84rem !important; }
+#stepPreview .duplex-toggle-card { padding:8px 12px !important; margin-top:4px !important; }
 body {
   margin:0; padding:0; padding-bottom:30px;
   overscroll-behavior-y:contain;
