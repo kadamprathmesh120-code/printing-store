@@ -8665,6 +8665,18 @@
     }
     checkShopClosedState();
     setInterval(checkShopClosedState, 8000);
+
+    // Warn before accidental reload/tab close when customer has uploaded files not yet paid
+    window.addEventListener('beforeunload', function (e) {
+      var hasFiles = (typeof selectedFiles !== 'undefined' && selectedFiles && selectedFiles.length > 0)
+        || (window.allPreviewPages && window.allPreviewPages.length > 0);
+      var statusEl = document.getElementById('stepStatus');
+      var onStatusStep = statusEl && statusEl.classList.contains('active');
+      if (hasFiles && !onStatusStep) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
   </script>
 </body>
 
