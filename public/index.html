@@ -914,22 +914,49 @@
             </div>
           </div>
 
-          <!-- Live Paper Preview Stage with Circular Side Navigation Arrows -->
-          <div class="step3-preview-stage">
-            <button type="button" id="btnAddMoreStep3" onclick="document.getElementById('addMoreInput').click()"
-              style="position:absolute;top:6px;right:6px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:2px 7px;font-size:0.65rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:2px;color:#2563eb;z-index:6;">
-              <span>➕</span> <span>Add More</span>
-            </button>
-
-            <button type="button" class="step3-side-arrow prev" id="btnPrevPage" onclick="prevPreviewPage()" style="display:none;">‹</button>
-            <div class="preview-sheet-frame" style="margin-bottom:0;width:100%;">
-              <div class="preview-sheet-paper" id="mainPreviewSheet">
-                <img id="mainPreviewImg" src="" alt="Print Preview">
+          <!-- Step 3: Matching Step 2 Theme — Larger Equal-Height A4 Preview (Left) + Unified 78px Vertical Toolbar (Right) -->
+          <div style="display:flex;align-items:stretch;gap:8px;margin:8px 0 10px;">
+            <div class="step3-preview-stage" style="flex:1;min-width:0;margin:0;padding:8px;background:#f5f3ff;border-radius:16px;border:1px solid #e9e3ff;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;">
+              <div class="preview-sheet-frame" style="margin:0;width:100%;flex:1;display:flex;align-items:center;justify-content:center;">
+                <div class="preview-sheet-paper" id="mainPreviewSheet" style="width:100%;height:100%;max-height:46vh;display:flex;align-items:center;justify-content:center;">
+                  <img id="mainPreviewImg" src="" alt="Print Preview" onclick="openStep3Zoom()" title="Tap to zoom"
+                    style="width:100%;height:100%;max-height:44vh;object-fit:contain;cursor:zoom-in;display:block;">
+                </div>
               </div>
+              <div class="step3-page-badge" id="previewPageIndicator" style="position:static;margin-top:6px;">Page 1 / 1</div>
             </div>
-            <button type="button" class="step3-side-arrow next" id="btnNextPage" onclick="nextPreviewPage()" style="display:none;">›</button>
 
-            <div class="step3-page-badge" id="previewPageIndicator">Page 1 / 1</div>
+            <!-- Right Unified Modern Vertical Toolbar (Add -> Zoom -> Prev -> Next, 78px equal height) -->
+            <div id="step3EditToolbar" style="display:flex;flex-direction:column;width:78px;flex-shrink:0;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,0.06);">
+              <button type="button" id="btnAddMoreStep3" onclick="document.getElementById('addMoreInput').click()"
+                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#f8fbff;border:none;border-bottom:1px solid #f1f5f9;color:#1e40af;padding:9px 4px;border-radius:0;font-size:0.72rem;font-weight:700;cursor:pointer;line-height:1.1;text-align:center;">
+                <span style="width:30px;height:30px;border-radius:9px;background:#e0ecff;display:flex;align-items:center;justify-content:center;">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </span>
+                <span>Add</span>
+              </button>
+              <button type="button" id="btnZoomStep3" onclick="openStep3Zoom()"
+                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#ffffff;border:none;border-bottom:1px solid #f1f5f9;color:#334155;padding:9px 4px;border-radius:0;font-size:0.72rem;font-weight:700;cursor:pointer;line-height:1.1;text-align:center;">
+                <span style="width:30px;height:30px;border-radius:9px;background:#f3e8ff;display:flex;align-items:center;justify-content:center;">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                </span>
+                <span>Zoom</span>
+              </button>
+              <button type="button" id="btnPrevPage" onclick="prevPreviewPage()"
+                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#ffffff;border:none;border-bottom:1px solid #f1f5f9;color:#334155;padding:9px 4px;border-radius:0;font-size:0.72rem;font-weight:700;cursor:pointer;line-height:1.1;text-align:center;">
+                <span style="width:30px;height:30px;border-radius:9px;background:#eef2ff;display:flex;align-items:center;justify-content:center;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4338ca" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </span>
+                <span>Prev</span>
+              </button>
+              <button type="button" id="btnNextPage" onclick="nextPreviewPage()"
+                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#ffffff;border:none;color:#334155;padding:9px 4px;border-radius:0;font-size:0.72rem;font-weight:700;cursor:pointer;line-height:1.1;text-align:center;">
+                <span style="width:30px;height:30px;border-radius:9px;background:#eef2ff;display:flex;align-items:center;justify-content:center;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4338ca" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </span>
+                <span>Next</span>
+              </button>
+            </div>
           </div>
 
           <!-- Digital Signature Verification Banner (auto-shown only for signed PDFs) -->
@@ -8678,14 +8705,30 @@
     checkShopClosedState();
     setInterval(checkShopClosedState, 8000);
 
-    // Zero-load haptic tap feedback on Step 2 toolbar buttons (Android)
-    var _tb = document.getElementById('quickEditToolbar');
-    if (_tb) {
-      _tb.addEventListener('click', function (e) {
-        if (e.target && e.target.closest('button') && navigator.vibrate) {
-          try { navigator.vibrate(10); } catch (err) { }
-        }
-      }, { passive: true });
+    // Zero-load haptic tap feedback on Step 2 & Step 3 toolbar buttons (Android)
+    ['quickEditToolbar', 'step3EditToolbar'].forEach(function (tid) {
+      var _tb = document.getElementById(tid);
+      if (_tb) {
+        _tb.addEventListener('click', function (e) {
+          if (e.target && e.target.closest('button') && navigator.vibrate) {
+            try { navigator.vibrate(10); } catch (err) { }
+          }
+        }, { passive: true });
+      }
+    });
+
+    function openStep3Zoom() {
+      var srcImg = document.getElementById('mainPreviewImg');
+      var modal = document.getElementById('step2ZoomModal');
+      var zoomImg = document.getElementById('step2ZoomImg');
+      if (!srcImg || !srcImg.src || !modal || !zoomImg) return;
+      if (modal.parentNode !== document.body) document.body.appendChild(modal);
+      zoomImg.src = srcImg.src;
+      _step2ZoomScale = 1;
+      zoomImg.style.transform = 'scale(1)';
+      var pctEl = document.getElementById('step2ZoomPct');
+      if (pctEl) pctEl.textContent = '100%';
+      modal.style.display = 'flex';
     }
 
     // Warn before accidental reload/tab close when customer has uploaded files not yet paid
