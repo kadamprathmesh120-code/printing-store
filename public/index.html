@@ -3956,7 +3956,8 @@
         window.currentPreviewPageIndex = 0;
         if (typeof renderFileCards === 'function') renderFileCards();
         if (typeof updateStep3SigVerifyBadge === 'function') updateStep3SigVerifyBadge();
-        showStep('stepHome');
+        if (typeof goToStep === 'function') goToStep(1);
+        else showStep('stepUpload');
         return;
       }
       if (window.currentPreviewPageIndex >= window.allPreviewPages.length) {
@@ -3974,7 +3975,8 @@
       renderFileCards();
       if (typeof updateStep3SigVerifyBadge === 'function') updateStep3SigVerifyBadge();
       if (selectedFiles.length === 0) {
-        showStep('stepHome');
+        if (typeof goToStep === 'function') goToStep(1);
+        else showStep('stepUpload');
       }
     }
 
