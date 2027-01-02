@@ -22,6 +22,8 @@
 /* --- Base --- */
 *, *::before, *::after { box-sizing:border-box; }
 html { -webkit-text-size-adjust:100%; overscroll-behavior-y:contain; }
+#quickEditToolbar button { transition:transform 0.09s ease, background-color 0.09s ease; -webkit-tap-highlight-color:transparent; }
+#quickEditToolbar button:active { transform:scale(0.94); background:#f1f5f9 !important; }
 body {
   margin:0; padding:0; padding-bottom:30px;
   overscroll-behavior-y:contain;
