@@ -54,7 +54,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=40_step3_compact">
+  <link rel="stylesheet" href="style.css?v=41_step3_final">
   <script src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"
     onload="if(typeof lucide!=='undefined')lucide.createIcons()"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -914,48 +914,47 @@
             </div>
           </div>
 
-          <!-- Step 3: Compact Option A — Everything fits cleanly on 1 mobile screen -->
-          <div style="display:flex;align-items:stretch;gap:8px;margin:6px 0 8px;">
-            <div class="step3-preview-stage" style="flex:1;min-width:0;margin:0;padding:6px;background:#f5f3ff;border-radius:16px;border:1px solid #e9e3ff;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;">
-              <div class="preview-sheet-frame" style="margin:0;width:100%;flex:1;display:flex;align-items:center;justify-content:center;">
-                <div class="preview-sheet-paper" id="mainPreviewSheet" style="width:100%;height:100%;max-height:31vh;display:flex;align-items:center;justify-content:center;">
+          <!-- Step 3 Final: Edge-to-Edge True Portrait A4 (Swipe + Tap=Zoom + Dots) + Equal-Height 3-Slot Toolbar (Add | 2-Side | ₹ Total) -->
+          <div style="display:flex;align-items:stretch;gap:8px;margin:6px 0 10px;">
+            <div class="step3-preview-stage" id="step3SwipeArea" style="flex:1;min-width:0;margin:0;padding:0;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 2px 10px rgba(15,23,42,0.06);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;height:39vh;">
+              <div class="preview-sheet-frame" style="margin:0;padding:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;">
+                <div class="preview-sheet-paper" id="mainPreviewSheet" style="width:100%;height:100%;border:none;border-radius:0;box-shadow:none;padding:0;background:#ffffff;display:flex;align-items:center;justify-content:center;">
                   <img id="mainPreviewImg" src="" alt="Print Preview" onclick="openStep3Zoom()" title="Tap to zoom"
-                    style="width:100%;height:100%;max-height:29vh;object-fit:contain;cursor:zoom-in;display:block;">
+                    style="width:100%;height:100%;object-fit:contain;cursor:zoom-in;display:block;">
                 </div>
               </div>
-              <div class="step3-page-badge" id="previewPageIndicator" style="position:static;left:auto;bottom:auto;transform:none;margin:6px auto 0;">Page 1 / 1</div>
+              <!-- Sleek Overlaid Dots + Page Count -->
+              <div style="position:absolute;bottom:7px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;background:rgba(15,23,42,0.72);color:#fff;padding:3px 10px;border-radius:999px;backdrop-filter:blur(4px);pointer-events:none;">
+                <span id="step3SwipeDots" style="display:inline-flex;align-items:center;gap:4px;"></span>
+                <span class="step3-page-badge" id="previewPageIndicator" style="position:static;transform:none;background:none;color:#fff;padding:0;margin:0;font-size:0.68rem;font-weight:700;box-shadow:none;border:none;">Page 1 / 1</span>
+              </div>
+              <!-- Hidden prev/next kept for JS compatibility -->
+              <button type="button" id="btnPrevPage" onclick="prevPreviewPage()" style="display:none;">Prev</button>
+              <button type="button" id="btnNextPage" onclick="nextPreviewPage()" style="display:none;">Next</button>
             </div>
 
-            <!-- Right Unified Modern Vertical Toolbar (Add -> Zoom -> Prev -> Next, compact 74px) -->
-            <div id="step3EditToolbar" style="display:flex;flex-direction:column;width:74px;flex-shrink:0;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,0.06);">
+            <!-- Right Unified 3-Slot Toolbar (Add | 2-Side | ₹ Total, equal 39vh height) -->
+            <div id="step3EditToolbar" style="display:flex;flex-direction:column;width:78px;height:39vh;flex-shrink:0;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,0.06);">
               <button type="button" id="btnAddMoreStep3" onclick="document.getElementById('addMoreInput').click()"
-                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#f8fbff;border:none;border-bottom:1px solid #f1f5f9;color:#1e40af;padding:5px 3px;border-radius:0;font-size:0.66rem;font-weight:700;cursor:pointer;line-height:1.05;text-align:center;">
-                <span style="width:24px;height:24px;border-radius:7px;background:#e0ecff;display:flex;align-items:center;justify-content:center;">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#f8fbff;border:none;border-bottom:1px solid #f1f5f9;color:#1e40af;padding:8px 4px;border-radius:0;font-size:0.72rem;font-weight:700;cursor:pointer;line-height:1.1;text-align:center;">
+                <span style="width:32px;height:32px;border-radius:10px;background:#e0ecff;display:flex;align-items:center;justify-content:center;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 </span>
                 <span>Add</span>
               </button>
-              <button type="button" id="btnZoomStep3" onclick="openStep3Zoom()"
-                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#ffffff;border:none;border-bottom:1px solid #f1f5f9;color:#334155;padding:5px 3px;border-radius:0;font-size:0.66rem;font-weight:700;cursor:pointer;line-height:1.05;text-align:center;">
-                <span style="width:24px;height:24px;border-radius:7px;background:#f3e8ff;display:flex;align-items:center;justify-content:center;">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+              <button type="button" id="btnSideDuplexStep3" onclick="toggleDuplexOption(); syncStep3ToolbarState();"
+                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#ffffff;border:none;border-bottom:1px solid #f1f5f9;color:#334155;padding:8px 4px;border-radius:0;font-size:0.7rem;font-weight:700;cursor:pointer;line-height:1.1;text-align:center;">
+                <span id="step3DuplexWell" style="width:32px;height:32px;border-radius:10px;background:#f3e8ff;display:flex;align-items:center;justify-content:center;">
+                  <svg id="step3DuplexSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6d28d9" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 7h6"/><path d="M9 12h6"/><path d="M9 17h4"/></svg>
                 </span>
-                <span>Zoom</span>
+                <span>2-Side</span>
+                <span id="step3DuplexStateTxt" style="font-size:0.62rem;font-weight:800;color:#94a3b8;letter-spacing:0.3px;">OFF</span>
               </button>
-              <button type="button" id="btnPrevPage" onclick="prevPreviewPage()"
-                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#ffffff;border:none;border-bottom:1px solid #f1f5f9;color:#334155;padding:5px 3px;border-radius:0;font-size:0.66rem;font-weight:700;cursor:pointer;line-height:1.05;text-align:center;">
-                <span style="width:24px;height:24px;border-radius:7px;background:#eef2ff;display:flex;align-items:center;justify-content:center;">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4338ca" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                </span>
-                <span>Prev</span>
-              </button>
-              <button type="button" id="btnNextPage" onclick="nextPreviewPage()"
-                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#ffffff;border:none;color:#334155;padding:5px 3px;border-radius:0;font-size:0.66rem;font-weight:700;cursor:pointer;line-height:1.05;text-align:center;">
-                <span style="width:24px;height:24px;border-radius:7px;background:#eef2ff;display:flex;align-items:center;justify-content:center;">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4338ca" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                </span>
-                <span>Next</span>
-              </button>
+              <div id="step3LiveTotalBox"
+                style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#f0fdf4;color:#15803d;padding:8px 4px;text-align:center;">
+                <span id="step3LiveTotalVal" style="font-size:1.18rem;font-weight:900;line-height:1.05;color:#166534;">₹5</span>
+                <span style="font-size:0.65rem;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:0.3px;">Total</span>
+              </div>
             </div>
           </div>
 
@@ -1018,8 +1017,8 @@
             </div>
           </div>
 
-          <!-- Dual-Side (Duplex) Switch -->
-          <div class="duplex-toggle-card" id="duplexToggleCard" onclick="toggleDuplexOption()" role="switch" aria-checked="false">
+          <!-- Dual-Side (Duplex) Switch kept hidden for JS compatibility (now lives inside right 3-slot toolbar) -->
+          <div class="duplex-toggle-card" id="duplexToggleCard" onclick="toggleDuplexOption()" role="switch" aria-checked="false" style="display:none !important;">
             <div style="display:flex;align-items:center;gap:10px;">
               <span style="width:32px;height:32px;border-radius:9px;background:#eff6ff;color:#0284c7;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 7h6"/><path d="M9 12h6"/><path d="M9 17h4"/></svg>
@@ -8730,6 +8729,67 @@
       if (pctEl) pctEl.textContent = '100%';
       modal.style.display = 'flex';
     }
+
+    // Sync right toolbar 2-Side toggle, Live ₹ Price, and Swipe Dots in Step 3
+    function syncStep3ToolbarState() {
+      try {
+        var isDuplex = (typeof selectedPrintSide !== 'undefined' && selectedPrintSide === 'both');
+        var dBtn = document.getElementById('btnSideDuplexStep3');
+        var dWell = document.getElementById('step3DuplexWell');
+        var dSvg = document.getElementById('step3DuplexSvg');
+        var dTxt = document.getElementById('step3DuplexStateTxt');
+        if (dBtn && dWell && dTxt) {
+          dBtn.style.background = isDuplex ? '#f5f3ff' : '#ffffff';
+          dBtn.style.color = isDuplex ? '#5b21b6' : '#334155';
+          dWell.style.background = isDuplex ? '#6d28d9' : '#f3e8ff';
+          if (dSvg) dSvg.setAttribute('stroke', isDuplex ? '#ffffff' : '#6d28d9');
+          dTxt.textContent = isDuplex ? 'ON' : 'OFF';
+          dTxt.style.color = isDuplex ? '#6d28d9' : '#94a3b8';
+        }
+        var amtSrc = document.getElementById('btnCashfreeAmount');
+        var amtDest = document.getElementById('step3LiveTotalVal');
+        if (amtSrc && amtDest && amtSrc.textContent.trim()) {
+          amtDest.textContent = '₹' + amtSrc.textContent.trim();
+        }
+        var dotsWrap = document.getElementById('step3SwipeDots');
+        var total = (window.allPreviewPages && window.allPreviewPages.length) ? window.allPreviewPages.length : 1;
+        var cur = window.currentPreviewPageIndex || 0;
+        if (dotsWrap) {
+          if (total <= 1) {
+            dotsWrap.innerHTML = '';
+          } else {
+            var count = Math.min(total, 5);
+            var activeDot = (total <= 5) ? cur : Math.min(4, Math.floor((cur / Math.max(1, total - 1)) * 4));
+            var h = '';
+            for (var i = 0; i < count; i++) {
+              h += '<span style="width:' + (i === activeDot ? '6px' : '4px') + ';height:' + (i === activeDot ? '6px' : '4px') + ';border-radius:50%;background:' + (i === activeDot ? '#ffffff' : 'rgba(255,255,255,0.45)') + ';display:inline-block;"></span>';
+            }
+            dotsWrap.innerHTML = h;
+          }
+        }
+      } catch (e) { }
+    }
+    setInterval(syncStep3ToolbarState, 400);
+
+    // Swipe Left / Right on Step 3 preview to switch pages
+    (function () {
+      var area = document.getElementById('step3SwipeArea');
+      if (!area) return;
+      var sx = 0, sy = 0;
+      area.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches[0]) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+      }, { passive: true });
+      area.addEventListener('touchend', function (e) {
+        if (!e.changedTouches || !e.changedTouches[0]) return;
+        var dx = e.changedTouches[0].clientX - sx;
+        var dy = e.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          if (dx < 0 && typeof nextPreviewPage === 'function') nextPreviewPage();
+          else if (dx > 0 && typeof prevPreviewPage === 'function') prevPreviewPage();
+          syncStep3ToolbarState();
+        }
+      }, { passive: true });
+    })();
 
     // Warn before accidental reload/tab close when customer has uploaded files not yet paid
     window.addEventListener('beforeunload', function (e) {
