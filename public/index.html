@@ -5231,18 +5231,13 @@
           if (window._savedNormalOrderBeforeIdMode && window._savedNormalOrderBeforeIdMode.allPreviewPages) {
             nextBtnSpan.textContent = '✅ Add ID Sheet to Order (Page ' + (window._savedNormalOrderBeforeIdMode.allPreviewPages.length + 1) + ') ➔';
           } else {
-            nextBtnSpan.textContent = 'Next: Payment (Step 4) ➔';
+            nextBtnSpan.textContent = 'Next: Preview & Add Files ➔';
           }
         }
         idcUpdatePreview();
       } else if (step === 4 && s4) {
-        if (window._savedNormalOrderBeforeIdMode) {
-          idcMergeIntoSavedNormalOrder();
-          return;
-        }
-        s4.classList.remove('hidden');
-        s4.style.display = 'block';
-        idcUpdatePaySummary();
+        idcMergeIntoSavedNormalOrder();
+        return;
       }
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5998,8 +5993,7 @@
     }
 
     async function idcMergeIntoSavedNormalOrder() {
-      var saved = window._savedNormalOrderBeforeIdMode;
-      if (!saved) return;
+      var saved = window._savedNormalOrderBeforeIdMode || { selectedFiles: [], allPreviewPages: [] };
       try {
         showProgress('Adding ID Card sheet to your order...', 50);
         var drop = document.getElementById('idcA4Drop');
